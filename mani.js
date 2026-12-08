@@ -228,9 +228,14 @@
         // la cintura es el PIVOTE del tronco, no un agarre: se marca hueca
         ctx.strokeStyle = 'rgba(226,185,95,.9)'; ctx.lineWidth = 2;
         ctx.beginPath(); ctx.arc(p.x, p.y, 5.5, 0, 7); ctx.stroke();
-        ctx.fillStyle = 'rgba(226,185,95,.85)';
-        ctx.font = '10px ui-monospace, Menlo, monospace';
-        ctx.fillText('cintura · pivote', p.x + 9, p.y + 3.5);
+        ctx.fillStyle = 'rgba(226,185,95,.9)';
+        ctx.font = '12px ui-monospace, Menlo, monospace';
+        // la etiqueta del pivote se salía por la derecha del lienzo (se leía
+        // 'cintura · pi'): si no cabe a la derecha, va a la izquierda del nudo
+        const tp = 'cintura · pivote', wp = ctx.measureText(tp).width;
+        let xp = p.x + 10;
+        if (xp + wp > W - 6) xp = Math.max(4, p.x - 10 - wp);
+        ctx.fillText(tp, xp, p.y + 4);
         continue;
       }
       const esA = k === activo, esH = k === hover;
@@ -244,35 +249,49 @@
 
     // etiqueta tenue de cada asa: sin ella, tres nudos en el brazo se leen igual.
     // Si dos etiquetas se pisan (muñeca/mano), se deja la primera: texto encima
-    // de texto no se lee y es peor que no ponerlo.
-    ctx.font = '8.5px ui-monospace, Menlo, monospace';
-    ctx.fillStyle = 'rgba(167,179,201,.62)';
-    const cajas = [];
+    // de texto no se lee y es peor que no ponerlo. 12,5 px: por debajo de eso el
+    // usuario no lee el nombre del hueso en un panel normal.
+    ctx.font = '12.5px ui-monospace, Menlo, monospace';
+    ctx.fillStyle = 'rgba(186,197,216,.8)';
+    const cajas = [], puestas = [];
+    // la leyenda del pivote se dibuja antes: su caja ya ocupa sitio, o las
+    // etiquetas de codo/mano se le montan encima (se veía 'codo L' encima)
+    for (const k of Object.keys(AGARRES)) {
+      if (!AGARRES[k].soloLectura || !P[k]) continue;
+      const wp0 = ctx.measureText('cintura · pivote').width;
+      let xp0 = P[k].x + 10;
+      if (xp0 + wp0 > W - 6) xp0 = Math.max(4, P[k].x - 10 - wp0);
+      cajas.push({ x: xp0, y: P[k].y - 9, w: wp0, h: 18 });
+    }
     for (const k of Object.keys(AGARRES)) {
       const p = P[k]; if (!p || AGARRES[k].soloLectura || k === activo) continue;
-      if (p.y > H - 36) continue;   // no pisar la leyenda del pie del lienzo
+      if (p.y > H - 58) continue;   // no pisar la leyenda del pie del lienzo
+      // nudos a menos de 16 px (muñeca/mano, tobillo/punta) comparten sitio: se
+      // etiqueta uno; el otro se lee al tocarlo
+      if (puestas.some(q => Math.hypot(q.x - p.x, q.y - p.y) < 16)) continue;
       const t = ET[k] || k, w = ctx.measureText(t).width;
-      const caja = { x: p.x + 7, y: p.y - 4, w, h: 9 };
-      if (cajas.some(o => caja.x < o.x + o.w + 2 && o.x < caja.x + caja.w + 2 &&
+      const caja = { x: p.x + 8, y: p.y - 9, w, h: 18 };
+      if (cajas.some(o => caja.x < o.x + o.w + 6 && o.x < caja.x + caja.w + 6 &&
                           caja.y < o.y + o.h && o.y < caja.y + caja.h)) continue;
-      cajas.push(caja);
-      ctx.fillText(t, caja.x, p.y + 3.2);
+      cajas.push(caja); puestas.push(p);
+      ctx.fillText(t, caja.x, p.y + 4);
     }
 
-    ctx.font = '10.5px ui-monospace, Menlo, monospace';
-    // leyenda en filas: en un panel de 300 px las seis cadenas no caben en una
+    ctx.font = '12.5px ui-monospace, Menlo, monospace';
+    // leyenda en filas: en un panel de 350 px las seis cadenas no caben en una
     // sola línea y las dos últimas (cabeza, pelvis) se salían del lienzo
-    let x = 9, ly = H - 17;
+    let x = 10, ly = H - 19;
     for (const k in HUESOS) {
       const wEt = ctx.measureText(HUESOS[k].nombre).width;
-      if (x + 16 + wEt > W - 8 && x > 9) { x = 9; ly -= 13; }
+      if (x + 16 + wEt > W - 8 && x > 10) { x = 10; ly -= 16; }
       ctx.fillStyle = HUESOS[k].color; ctx.fillRect(x, ly, 12, 3);
-      ctx.fillStyle = 'rgba(167,179,201,.9)'; ctx.fillText(HUESOS[k].nombre, x + 16, ly + 5);
+      ctx.fillStyle = 'rgba(196,206,222,.95)'; ctx.fillText(HUESOS[k].nombre, x + 16, ly + 5);
       x += 16 + wEt + 13;
     }
     if (activo && P[activo]) {
       ctx.fillStyle = '#f0d089';
-      ctx.fillText(activo, Math.min(W - 70, P[activo].x + 11), Math.max(13, P[activo].y - 11));
+      const wa = ctx.measureText(activo).width;
+      ctx.fillText(activo, Math.max(4, Math.min(W - wa - 6, P[activo].x + 12)), Math.max(15, P[activo].y - 12));
     }
   }
 
@@ -352,31 +371,36 @@
     d.id = 'mani-panel';
     d.innerHTML = `
       <style>
-        #mani-panel { position: fixed; right: 14px; bottom: 14px; width: 300px; height: 470px;
-          min-width: 240px; min-height: 260px; resize: both; overflow: hidden;
+        #mani-panel { position: fixed; right: 14px; bottom: 14px; width: 356px; height: 608px;
+          min-width: 300px; min-height: 320px; resize: both; overflow: hidden;
           display: flex; flex-direction: column; z-index: 60;
           background: rgba(12,16,23,.97); border: 1px solid #3d4a63; border-radius: 12px;
-          font: 12px/1.45 ui-monospace, Menlo, monospace; color: #e6e9ef;
+          font: 15px/1.4 ui-monospace, Menlo, monospace; color: #e6e9ef;
+          max-width: calc(100vw - 28px); max-height: calc(100vh - 28px);
           box-shadow: 0 14px 40px rgba(0,0,0,.5); }
-        #mani-panel h4 { cursor: grab; user-select: none; margin: 0; padding: 9px 12px; font-size: 11px; letter-spacing: .06em;
-          text-transform: uppercase; color: #8fa0bd; border-bottom: 1px solid #232e3f;
-          display: flex; justify-content: space-between; align-items: center; }
-        #mani-canvas { width: 100%; flex: 1 1 auto; min-height: 130px; display: block; touch-action: none;
+        #mani-panel h4 { cursor: grab; user-select: none; margin: 0; padding: 10px 13px; font-size: 15px; letter-spacing: .05em;
+          text-transform: uppercase; color: #9fb0cc; border-bottom: 1px solid #232e3f;
+          display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+        #mani-canvas { width: 100%; flex: 1 1 auto; min-height: 150px; display: block; touch-action: none;
           cursor: default; background: radial-gradient(circle at 50% 38%, #16202c, #0b131b 72%); }
-        #mani-panel .cuerpo { padding: 9px 11px 11px; flex: 0 0 auto; }
+        #mani-panel .cuerpo { padding: 10px 12px 12px; flex: 0 0 auto; }
         #mani-panel button { background: #222c3d; color: #e6e9ef; border: 1px solid #3d4a63;
-          border-radius: 6px; padding: 5px 9px; font: inherit; font-size: 11.5px; cursor: pointer; }
+          border-radius: 6px; padding: 6px 10px; font: inherit; font-size: 15px; cursor: pointer; }
         #mani-panel button:hover { background: #2b3850; border-color: #55708f; }
-        #mani-panel .fila { display: flex; gap: 6px; margin-top: 7px; flex-wrap: wrap; align-items: center; }
-        #mani-panel .canales { max-height: 104px; overflow: auto; margin-top: 7px; padding: 5px 7px;
-          border: 1px solid #23303f; border-radius: 6px; background: #0a0f16; }
+        #mani-panel .fila { display: flex; gap: 7px; margin-top: 8px; flex-wrap: wrap; align-items: center; }
+        #mani-panel .canales { max-height: 120px; overflow: auto; margin-top: 8px; padding: 6px 8px;
+          border: 1px solid #23303f; border-radius: 6px; background: #0a0f16; font-size: 15px; }
         #mani-panel .canales div { display: flex; justify-content: space-between; gap: 8px; }
         #mani-panel .v { color: #e2b95f; }
-        #mani-panel .vac { color: #5f6a80; }
-        #mani-panel select { flex: 1; min-width: 88px; background: #0a0f16; color: #e6e9ef;
-          border: 1px solid #3d4a63; border-radius: 6px; padding: 4px; font: inherit; font-size: 11.5px; }
-        #mani-panel small { color: #7c8aa5; display: block; margin-top: 6px; font-size: 10.5px; }
-        #mani-panel .zoom { display: flex; gap: 4px; align-items: center; color: #7c8aa5; }
+        #mani-panel .vac { color: #7d8aa3; }
+        #mani-panel select { flex: 1; min-width: 110px; background: #0a0f16; color: #e6e9ef;
+          border: 1px solid #3d4a63; border-radius: 6px; padding: 5px; font: inherit; font-size: 15px; }
+        #mani-panel small { color: #95a3bd; display: block; margin-top: 8px; font-size: 15px; line-height: 1.35; }
+        #mani-panel .zoom { display: flex; gap: 4px; align-items: center; color: #95a3bd; }
+        @media (max-width: 820px) {
+          #mani-panel { width: min(320px, calc(100vw - 28px)); height: 62vh; min-height: 300px;
+            bottom: 104px; }
+        }
       </style>
       <h4><span>maniquí</span><span id="mani-quien" style="color:#e2b95f">—</span></h4>
       <canvas id="mani-canvas"></canvas>

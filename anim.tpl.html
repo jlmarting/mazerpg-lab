@@ -5,37 +5,71 @@
 <title>mazerpg · banco de animación de NPCs</title>
 <style>
   :root{ --bg:#0d1017; --fg:#e8ecf3; --dim:#8a94a6; --line:#232a36; --acc:#c9a227; }
+  /* Tipografía del banco: NADA por debajo de 15px. Se subió el lienzo del panel
+     (238 -> 300px) para que los botones de ranura no se partan en dos líneas. */
   html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);
-            font:13px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden}
+            font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden}
   canvas{display:block;width:100%;height:100%}
-  #ui{position:absolute;left:12px;top:12px;display:flex;flex-direction:column;gap:8px;width:238px;
-      max-height:calc(100% - 24px);overflow-y:auto;scrollbar-width:thin}
-  .panel{background:rgba(16,20,28,.9);border:1px solid var(--line);border-radius:10px;padding:8px 9px}
-  .panel h2{margin:0 0 6px;font-size:9.5px;letter-spacing:.11em;text-transform:uppercase;color:var(--dim);font-weight:600}
-  .row{display:flex;gap:4px;flex-wrap:wrap}
-  button{flex:1 1 auto;min-width:40px;background:#171d28;color:var(--fg);border:1px solid var(--line);
-         border-radius:6px;padding:4px 6px;font:inherit;font-size:11px;cursor:pointer;transition:.12s}
+  #ui{position:absolute;left:12px;top:12px;display:flex;flex-direction:column;gap:9px;width:320px;
+      max-height:calc(100% - 24px);overflow-y:auto;overflow-x:hidden;scrollbar-width:thin}
+  /* con 15px el panel de vestir no cabe entero en 800px de alto: la columna
+     hace scroll, pero cada panel conserva su alto (sin aplastarse) */
+  #ui > .panel{flex:0 0 auto}
+  /* el zoom queda pegado arriba: la columna hace scroll y el slider no se va */
+  #ui > .panel:first-child{position:sticky;top:0;z-index:2;background:#10141c}
+  .panel{background:rgba(16,20,28,.9);border:1px solid var(--line);border-radius:10px;padding:9px 11px}
+  .panel h2{margin:0 0 7px;font-size:15px;letter-spacing:.07em;text-transform:uppercase;color:var(--dim);font-weight:600}
+  .row{display:flex;gap:5px;flex-wrap:wrap}
+  button{flex:1 1 auto;min-width:44px;background:#171d28;color:var(--fg);border:1px solid var(--line);
+         border-radius:6px;padding:6px 8px;font:inherit;font-size:15px;cursor:pointer;transition:.12s}
   button:hover{background:#1f2735;border-color:#33405a}
   button.on{background:var(--acc);color:#161203;border-color:var(--acc);font-weight:600}
-  #hud{position:absolute;right:12px;top:12px;width:194px;font-size:11px;color:var(--dim);
-       background:rgba(16,20,28,.9);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+  #hud{position:absolute;right:12px;top:12px;width:252px;font-size:15px;color:var(--dim);
+       background:rgba(16,20,28,.9);border:1px solid var(--line);border-radius:10px;padding:9px 11px}
   #hud b{color:var(--fg);font-variant-numeric:tabular-nums}
-  .k{display:flex;justify-content:space-between;padding:1px 0}
-  #foot{position:absolute;left:50%;transform:translateX(-50%);bottom:10px;font-size:11px;color:var(--dim);
-        background:rgba(16,20,28,.85);border:1px solid var(--line);border-radius:20px;padding:5px 14px;white-space:nowrap}
-  .sep{height:1px;background:var(--line);margin:6px 0}
+  .k{display:flex;justify-content:space-between;padding:1px 0;gap:10px}
+  #foot{position:absolute;left:50%;transform:translateX(-50%);bottom:10px;font-size:15px;color:var(--dim);
+        background:rgba(16,20,28,.85);border:1px solid var(--line);border-radius:16px;padding:6px 14px;
+        max-width:calc(100% - 28px);text-align:center;line-height:1.35}
+  .sep{height:1px;background:var(--line);margin:7px 0}
 
-  .row.comb { display:flex; align-items:center; gap:6px; margin:2px 0; }
-  .row.comb .et { flex:0 0 66px; font-size:10px; letter-spacing:.04em; text-transform:uppercase; opacity:.65; }
-  .row.comb select { flex:1; min-width:120px; background:#151b26; color:#dfe7f4;
-    border:1px solid #2b3648; border-radius:5px; padding:2px 4px; font-size:11px; }
-  #panel-comb { max-height:52vh; overflow:auto; }
+  .row.comb { display:flex; align-items:center; gap:6px; margin:3px 0; }
+  .row.comb .et { flex:0 0 84px; font-size:15px; letter-spacing:.02em; text-transform:uppercase; opacity:.7; }
+  .row.comb select { flex:1; min-width:0; background:#151b26; color:#dfe7f4;
+    border:1px solid #2b3648; border-radius:5px; padding:3px 5px; font-size:15px; }
+  #panel-comb { max-height:44vh; overflow:auto; }
+
+  /* zoom de la escena: pista alta y pulgar grande, para arrastrar con ratón */
+  .zoombox { display:flex; align-items:center; gap:10px; }
+  .zoombox input[type=range]{ flex:1 1 auto; min-width:0; height:28px; margin:0; cursor:pointer;
+    accent-color:var(--acc); font:inherit; }
+  .zoombox input[type=range]::-webkit-slider-thumb{ width:24px; height:24px; }
+  .zoombox input[type=range]::-webkit-slider-runnable-track{ height:6px; }
+  .zoombox output{ flex:0 0 auto; font-size:15px; font-variant-numeric:tabular-nums; color:var(--fg); }
+  .zoom-ext{ display:flex; justify-content:space-between; font-size:15px; color:var(--dim); margin-top:2px; }
+
+  /* panel angosto: el HUD de estadísticas no cabe sin pisar el panel de mandos */
+  @media (max-width:820px){
+    #ui{ width:calc(100% - 28px); max-width:330px; }
+    #hud{ display:none; }
+    /* la leyenda inferior y el panel del maniquí se pisaban a 390px */
+    #foot{ display:none; }
+  }
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
 
 <div id="ui">
+  <div class="panel">
+    <h2>Zoom de la escena</h2>
+    <div class="zoombox">
+      <input id="zoom" type="range" min="0" max="100" step="0.5" value="100"
+             aria-label="zoom de la escena" title="Arrastra para acercar o alejar la cámara">
+      <output id="zoom-val" for="zoom">—</output>
+    </div>
+    <div class="zoom-ext"><span>cerca</span><span>cuerpo entero</span></div>
+  </div>
   <div class="panel">
     <h2>Quién</h2>
     <div class="row" id="quien">
@@ -1102,8 +1136,91 @@ function ubicarCamara(ronda) {
     else camera.position.set(-1.25, 0.80, 1.85);
     t.set(0, 0.34, 0);
   }
-  controls.target.copy(t); controls.update();
+  // el rango se calcula ANTES de update(): si no, controls.update() recorta el
+  // encuadre de la ronda (6,2 u) al maxDistance del personaje suelto
+  controls.target.copy(t);
+  rangoZoom();
+  controls.update();
+  sincronizarZoom();
 }
+
+// ------------------------------------------------- zoom de la ESCENA (slider)
+// El slider mueve SOLO la distancia: camera.position = target + dir·d, con la
+// misma dirección y el mismo objetivo de OrbitControls (no toca el ángulo ni el
+// target). El rango NO son números mágicos, sale del alto real del personaje en
+// escena: alto visible a distancia d = 2·d·tan(fov/2).
+//   · máximo: el personaje ocupa el 42 % del alto de la ventana (cuerpo entero
+//     con aire alrededor).
+//   · mínimo: el mayor acercamiento en el que la CORONILLA sigue dentro del
+//     cuadro. El objetivo de OrbitControls está en la cadera (y=0,34), así que
+//     acercarse más que eso deja la cabeza fuera y solo se ve el vientre: se
+//     mide cuánto hay por encima del objetivo y se deja un 8 % de aire.
+const ZOOM = { min: 0.5, max: 2.6, alto: 0.6, k: 0.73 };
+const _zdir = new THREE.Vector3();
+
+function rangoZoom() {
+  const g = gente[0];
+  if (!g || !g.root) return;
+  const caja = new THREE.Box3().setFromObject(g.root);
+  const alto = caja.getSize(_zdir).y;
+  if (!(alto > 0)) return;
+  const k = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
+  ZOOM.alto = alto; ZOOM.k = k;
+  const sobreObjetivo = Math.max(alto * 0.5, caja.max.y - controls.target.y);
+  ZOOM.min = 1.08 * sobreObjetivo / Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
+  ZOOM.max = alto / (0.42 * k);
+  if (ZOOM.max < ZOOM.min * 1.2) ZOOM.max = ZOOM.min * 1.2;
+  // el encuadre que trae el banco (ronda de 7, vista de planta) puede estar más
+  // lejos que el "cuerpo entero": el rango se estira para no recortarlo
+  const d0 = distanciaZoom();
+  if (d0 > ZOOM.max) ZOOM.max = d0;
+  if (d0 < ZOOM.min) ZOOM.min = d0;
+  // que OrbitControls no recorte por su cuenta fuera del rango del slider
+  controls.minDistance = ZOOM.min * 0.97;
+  controls.maxDistance = ZOOM.max * 1.03;
+}
+
+const distanciaZoom = () => camera.position.distanceTo(controls.target);
+
+function fijarDistanciaZoom(d) {
+  _zdir.subVectors(camera.position, controls.target);
+  if (_zdir.lengthSq() < 1e-9) _zdir.set(0, 0, 1);
+  _zdir.normalize();
+  camera.position.copy(controls.target).addScaledVector(_zdir, d);
+  controls.update();
+}
+
+function pintarZoom() {
+  const o = document.getElementById('zoom-val'); if (!o) return;
+  const d = distanciaZoom();
+  const pct = Math.round(100 * ZOOM.alto / (ZOOM.k * d));
+  o.textContent = d.toFixed(2).replace('.', ',') + ' · ' + pct + '%';
+  o.title = 'distancia de cámara ' + d.toFixed(2) + ' · el personaje ocupa el ' + pct + ' % del alto';
+}
+
+let zoomAplicando = false;
+function aplicarZoom() {
+  const inp = document.getElementById('zoom'); if (!inp) return;
+  const t = (+inp.value) / 100;
+  zoomAplicando = true;
+  fijarDistanciaZoom(ZOOM.min * Math.pow(ZOOM.max / ZOOM.min, t));
+  zoomAplicando = false;
+  pintarZoom();
+}
+
+// la rueda (y el orbitado) siguen mandando: el slider se pone donde toque
+function sincronizarZoom() {
+  if (zoomAplicando) return;
+  const inp = document.getElementById('zoom'); if (!inp) return;
+  if (!(ZOOM.max > ZOOM.min)) return;
+  const d = Math.min(ZOOM.max, Math.max(ZOOM.min, distanciaZoom()));
+  const t = 100 * Math.log(d / ZOOM.min) / Math.log(ZOOM.max / ZOOM.min);
+  inp.value = (+t).toFixed(1);
+  pintarZoom();
+}
+
+document.getElementById('zoom').addEventListener('input', aplicarZoom);
+controls.addEventListener('change', sincronizarZoom);
 
 // ---------------------------------------------------------------- UI
 const grupo = (sel, fn) => document.querySelectorAll(sel + ' button').forEach(b => b.onclick = () => {
@@ -1364,9 +1481,9 @@ window.__anim = { scene, camera, controls, gente, protos, SEL, EQUIPO, ubicarCam
                     const b = document.createElement('button');
                     b.id = 'btn-alambre';
                     b.textContent = 'wireframe';
-                    b.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:10px;z-index:99;padding:6px 10px;' +
-                      'font:12px ui-monospace,Menlo,monospace;color:#e6e9ef;background:#20242e;' +
-                      'border:1px solid #3a4152;border-radius:6px;cursor:pointer;opacity:.85';
+                    b.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:64px;z-index:99;padding:7px 14px;' +
+                      'font:15px ui-monospace,Menlo,monospace;color:#e6e9ef;background:#20242e;' +
+                      'border:1px solid #3a4152;border-radius:7px;cursor:pointer;opacity:.9';
                     let on = false;
                     b.onclick = () => { on = !on; const n = window.__anim.wireframe(on); b.style.background = on ? '#3b6ea8' : '#20242e'; b.textContent = on ? 'wireframe: ON' : 'wireframe'; return n; };
                     document.body.appendChild(b);
