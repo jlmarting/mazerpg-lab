@@ -34,9 +34,18 @@ def mtime(p: Path) -> int:
         return 0
 
 
-def _item(ident: str, ranura: str, g: str) -> dict:
+def _item(ident: str, ranura: str, g: str, piezas: int = 0) -> dict:
+    """Una pieza suelta del catálogo. El objeto NO tiene joints: la plantilla lo
+    carga por su cuenta, sin Marioneta. Se emite lo que hace falta para el
+    selector (género, ranura, nombre legible) y el tamaño del GLB en disco."""
     ruta = LAB / "items" / g / f"{ident}.glb"
-    return {"ranura": ranura, "glb": f"/glb/items/{g}/{ident}.glb?v={mtime(ruta)}"}
+    try:
+        bytes_ = ruta.stat().st_size
+    except OSError:
+        bytes_ = 0
+    return {"genero": g, "ranura": ranura, "nombre": ident.replace("_", " "),
+            "piezas": piezas, "bytes": bytes_,
+            "glb": f"/glb/items/{g}/{ident}.glb?v={mtime(ruta)}"}
 
 
 def manifiestos() -> tuple[dict, dict, dict]:
@@ -58,7 +67,7 @@ def manifiestos() -> tuple[dict, dict, dict]:
         tabla = {}
         if manifiesto.exists():
             for ident, datos in json.loads(manifiesto.read_text(encoding="utf-8")).items():
-                tabla[ident] = _item(ident, datos["ranura"], g)
+                tabla[ident] = _item(ident, datos["ranura"], g, datos.get("piezas", 0))
         items_npcs[g] = tabla
 
     # Las mismas fichas que banco.py: el alto es el del JUEGO, y sin él el
