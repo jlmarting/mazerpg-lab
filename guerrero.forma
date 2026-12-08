@@ -1,0 +1,229 @@
+units("mm")
+
+# =====================================================================
+#  banco de pruebas mazerpg — guerrero en marioneta
+#  Escala: 32 unidades = 1 celda (igual que TAMANO_CELDA).
+#  Cada pieza es un nodo con nombre propio: el visor la cuelga de un
+#  Object3D en la articulación y la rota. Las juntas son cajas
+#  redondeadas (una esfera de 512 tris a 20 px de alto no aporta nada).
+# =====================================================================
+
+
+# ---------------------------------------------------------------- piernas
+foot_l = box(3.4, 5.8, 1.9) | bevel("all", 0.55)
+  | mat("cuero", color=(0.33,0.22,0.13), roughness=0.88)
+  | move(-2.0, -0.9, 0.95)
+  | group("g/foot_l")
+
+foot_r = box(3.4, 5.8, 1.9) | bevel("all", 0.55)
+  | mat("cuero", color=(0.33,0.22,0.13), roughness=0.88)
+  | move( 2.0, -0.9, 0.95)
+  | group("g/foot_r")
+
+shin_l = box(3.0, 3.0, 5.4) | bevel("all", 0.55)
+  | mat("hierro", color=(0.31,0.33,0.38), metallic=0.60, roughness=0.52)
+  | move(-2.0, 0, 4.6)
+  | group("g/shin_l")
+
+shin_r = box(3.0, 3.0, 5.4) | bevel("all", 0.55)
+  | mat("hierro", color=(0.31,0.33,0.38), metallic=0.60, roughness=0.52)
+  | move( 2.0, 0, 4.6)
+  | group("g/shin_r")
+
+knee_l = box(3.32, 3.32, 3.32) | bevel("all", 1.08)
+  | mat("hierro", color=(0.31,0.33,0.38), metallic=0.60, roughness=0.52)
+  | move(-2.0, -0.3, 7.3)
+  | group("g/knee_l")
+
+knee_r = box(3.32, 3.32, 3.32) | bevel("all", 1.08)
+  | mat("hierro", color=(0.31,0.33,0.38), metallic=0.60, roughness=0.52)
+  | move( 2.0, -0.3, 7.3)
+  | group("g/knee_r")
+
+thigh_l = box(3.6, 3.6, 4.6) | bevel("all", 0.6)
+  | mat("cuero", color=(0.33,0.22,0.13), roughness=0.88)
+  | move(-2.0, 0, 9.4)
+  | group("g/thigh_l")
+
+thigh_r = box(3.6, 3.6, 4.6) | bevel("all", 0.6)
+  | mat("cuero", color=(0.33,0.22,0.13), roughness=0.88)
+  | move( 2.0, 0, 9.4)
+  | group("g/thigh_r")
+
+# ---------------------------------------------------------------- tronco
+pelvis = box(6.9, 5.0, 2.9) | bevel("all", 0.7)
+  | mat("cuero", color=(0.33,0.22,0.13), roughness=0.88)
+  | move(0, 0, 12.6)
+  | group("g/pelvis")
+
+faldon = box(5.4, 0.9, 4.6) | bevel("all", 0.45)
+  | mat("tela", color=(0.52,0.11,0.12), roughness=0.92)
+  | move(0, -2.4, 11.6)
+  | group("g/faldon")
+
+hebilla = box(1.2, 0.9, 3.6) | bevel("all", 0.35)
+  | mat("oro", color=(0.82,0.66,0.22), metallic=0.90, roughness=0.28)
+  | move(0, -2.85, 12.0)
+  | group("g/hebilla")
+
+torso = box(7.0, 5.0, 6.2) | bevel("all", 1.3)
+  | mat("hierro", color=(0.31,0.33,0.38), metallic=0.60, roughness=0.52)
+  | move(0, 0, 16.3)
+  | group("g/torso")
+
+peto = box(6.2, 1.5, 4.8) | bevel("all", 0.7)
+  | mat("acero", color=(0.60,0.64,0.70), metallic=0.75, roughness=0.34)
+  | move(0, -2.3, 16.5)
+  | group("g/peto")
+
+gola = cyl(2.2, 1.6, segs=12)
+  | mat("acero", color=(0.60,0.64,0.70), metallic=0.75, roughness=0.34)
+  | move(0, 0, 19.6)
+  | group("g/gola")
+
+shoulder_l = box(4.08, 4.08, 4.08) | bevel("all", 1.33)
+  | mat("acero", color=(0.60,0.64,0.70), metallic=0.75, roughness=0.34)
+  | move(-4.0, 0, 18.0)
+  | group("g/shoulder_l")
+
+shoulder_r = box(4.08, 4.08, 4.08) | bevel("all", 1.33)
+  | mat("acero", color=(0.60,0.64,0.70), metallic=0.75, roughness=0.34)
+  | move( 4.0, 0, 18.0)
+  | group("g/shoulder_r")
+
+# ---------------------------------------------------------------- brazos
+uparm_l = box(2.4, 2.4, 4.6) | bevel("all", 0.5)
+  | mat("hierro", color=(0.31,0.33,0.38), metallic=0.60, roughness=0.52)
+  | move(-4.0, 0, 15.7)
+  | group("g/uparm_l")
+
+uparm_r = box(2.4, 2.4, 4.6) | bevel("all", 0.5)
+  | mat("hierro", color=(0.31,0.33,0.38), metallic=0.60, roughness=0.52)
+  | move( 4.0, 0, 15.7)
+  | group("g/uparm_r")
+
+elbow_l = box(2.75, 2.75, 2.75) | bevel("all", 0.90)
+  | mat("acero", color=(0.60,0.64,0.70), metallic=0.75, roughness=0.34)
+  | move(-4.0, 0, 13.4)
+  | group("g/elbow_l")
+
+elbow_r = box(2.75, 2.75, 2.75) | bevel("all", 0.90)
+  | mat("acero", color=(0.60,0.64,0.70), metallic=0.75, roughness=0.34)
+  | move( 4.0, 0, 13.4)
+  | group("g/elbow_r")
+
+forearm_l = box(2.2, 2.2, 3.6) | bevel("all", 0.5)
+  | mat("cuero", color=(0.33,0.22,0.13), roughness=0.88)
+  | move(-4.0, 0, 11.4)
+  | group("g/forearm_l")
+
+forearm_r = box(2.2, 2.2, 3.6) | bevel("all", 0.5)
+  | mat("cuero", color=(0.33,0.22,0.13), roughness=0.88)
+  | move( 4.0, 0, 11.4)
+  | group("g/forearm_r")
+
+hand_l = box(2.6, 2.7, 1.9) | bevel("all", 0.45)
+  | mat("cuero", color=(0.33,0.22,0.13), roughness=0.88)
+  | move(-4.0, -0.2, 8.9)
+  | group("g/hand_l")
+
+hand_r = box(2.6, 2.7, 1.9) | bevel("all", 0.45)
+  | mat("cuero", color=(0.33,0.22,0.13), roughness=0.88)
+  | move( 4.0, -0.2, 8.9)
+  | group("g/hand_r")
+
+# ---------------------------------------------------------------- cabeza
+cuello = cyl(1.2, 1.3, segs=10)
+  | mat("piel", color=(0.74,0.56,0.42), roughness=0.80)
+  | move(0, 0, 19.4)
+  | group("g/cuello")
+
+head = box(4.4, 4.3, 4.4) | bevel("all", 1.2)
+  | mat("piel", color=(0.74,0.56,0.42), roughness=0.80)
+  | move(0, 0, 23.0)
+  | group("g/head")
+
+eye_l = box(0.65, 0.5, 0.62)
+  | mat("hierro", color=(0.31,0.33,0.38), metallic=0.60, roughness=0.52)
+  | move(-1.05, -2.2, 22.4)
+  | group("g/eye_l")
+
+eye_r = box(0.65, 0.5, 0.62)
+  | mat("hierro", color=(0.31,0.33,0.38), metallic=0.60, roughness=0.52)
+  | move( 1.05, -2.2, 22.4)
+  | group("g/eye_r")
+
+pelo = revolve([(0, 0), (2.42, 0), (2.42, 0.35), (2.30, 1.0), (1.78, 1.55), (0.95, 1.9), (0, 2.0)], segs=12)
+  | mat("pelo", color=(0.13,0.09,0.06), roughness=0.92)
+  | move(0, 0.15, 24.35)
+  | group("g/pelo")
+
+nariz = box(0.85, 1.0, 1.3) | bevel("all", 0.25)
+  | mat("piel", color=(0.74,0.56,0.42), roughness=0.80)
+  | move(0, -2.15, 22.55)
+  | group("g/nariz")
+
+casco_cupula = revolve([(0, 0), (2.85, 0), (2.85, 0.5), (2.62, 1.35), (2.02, 2.2), (1.14, 2.75), (0, 3.1)], segs=14)
+  | mat("acero", color=(0.60,0.64,0.70), metallic=0.75, roughness=0.34)
+  | move(0, 0, 24.6)
+  | group("g/casco_cupula")
+casco_faldon = cyl(2.74, 4.6, segs=14)
+  | mat("acero", color=(0.60,0.64,0.70), metallic=0.75, roughness=0.34)
+  | move(0, 0, 22.4)
+  | group("g/casco_faldon")
+casco_visera = box(3.6, 0.5, 0.62) | bevel("all", 0.15)
+  | mat("hierro", color=(0.13,0.14,0.17), metallic=0.7, roughness=0.5)
+  | move(0, -2.62, 23.9)
+  | group("g/casco_visera")
+
+casco_nasal = box(0.7, 0.9, 3.4) | bevel("all", 0.22)
+  | mat("acero", color=(0.60,0.64,0.70), metallic=0.75, roughness=0.34)
+  | move(0, -2.66, 23.6)
+  | group("g/casco_nasal")
+
+casco_cresta = box(0.7, 4.0, 1.5) | bevel("all", 0.3)
+  | mat("oro", color=(0.82,0.66,0.22), metallic=0.90, roughness=0.28)
+  | move(0, 0.2, 26.3)
+  | group("g/casco_cresta")
+
+# ---------------------------------------------------------------- espada
+sword_hoja = box(1.4, 0.55, 8.4) | bevel("all", 0.18)
+  | mat("acero", color=(0.60,0.64,0.70), metallic=0.75, roughness=0.34)
+  | move(5.0, -0.6, 3.9)
+  | group("g/sword_hoja")
+
+sword_guarda = box(3.3, 1.0, 0.8) | bevel("all", 0.25)
+  | mat("oro", color=(0.82,0.66,0.22), metallic=0.90, roughness=0.28)
+  | move(5.0, -0.6, 8.15)
+  | group("g/sword_guarda")
+
+sword_mango = cyl(0.55, 2.4, segs=8)
+  | mat("cuero", color=(0.33,0.22,0.13), roughness=0.88)
+  | move(5.0, -0.6, 9.35)
+  | group("g/sword_mango")
+
+sword_pomo = box(1.52, 1.52, 1.52) | bevel("all", 0.50)
+  | mat("oro", color=(0.82,0.66,0.22), metallic=0.90, roughness=0.28)
+  | move(5.0, -0.6, 10.75)
+  | group("g/sword_pomo")
+
+sword_filo = box(0.3, 0.3, 1.2)
+  | mat("hierro", color=(0.31,0.33,0.38), metallic=0.60, roughness=0.52)
+  | move(5.0, -0.95, 5.6)
+  | group("g/sword_filo")
+
+# ---------------------------------------------------------------- escudo
+escudo = cyl(3.4, 1.0, segs=16) | rot(90, 0, 0)
+  | mat("hierro", color=(0.31,0.33,0.38), metallic=0.60, roughness=0.52)
+  | move(-5.0, -2.6, 14.4)
+  | group("g/escudo")
+
+escudo_campo = cyl(2.6, 1.3, segs=16) | rot(90, 0, 0)
+  | mat("tela", color=(0.52,0.11,0.12), roughness=0.92)
+  | move(-5.0, -3.0, 14.4)
+  | group("g/escudo_campo")
+
+escudo_umbo = box(1.61, 1.61, 1.61) | bevel("all", 0.53)
+  | mat("oro", color=(0.82,0.66,0.22), metallic=0.90, roughness=0.28)
+  | move(-5.0, -3.5, 14.4)
+  | group("g/escudo_umbo")

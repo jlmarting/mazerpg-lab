@@ -1,0 +1,11 @@
+units("mm")
+
+# item espada_acero - ranura arma
+
+sword_hoja = box(1.30, 0.50, 8.20) | bevel("all", 0.18) | rot(0, 0, 90) | mat("acero", color=(0.600,0.640,0.700), metallic=0.75, roughness=0.34) | move(2.42, -0.55, 4.37) | group("g/sword_hoja")
+
+sword_guarda = box(2.20, 0.90, 0.70) | bevel("all", 0.20) | rot(0, 0, 90) | mat("oro", color=(0.820,0.660,0.220), metallic=0.9, roughness=0.28) | move(2.42, -0.55, 8.47) | group("g/sword_guarda")
+
+sword_mango = cyl(0.50, 2.35, segs=8) | mat("cuero", color=(0.330,0.220,0.130), metallic=0.0, roughness=0.88) | move(2.42, -0.55, 9.64) | group("g/sword_mango")
+
+sword_pomo = revolve([(0,-1),(0.6,-0.7),(1,0),(0.6,0.7),(0,1)], segs=8) | scale(0.75,0.75,0.75) | mat("oro", color=(0.820,0.660,0.220), metallic=0.9, roughness=0.28) | move(2.42, -0.55, 10.94) | group("g/sword_pomo")

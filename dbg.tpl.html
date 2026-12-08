@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>mazerpg · banco de pruebas · personaje 3D vs billboard</title>
+<style>
+  :root{ --bg:#0d1017; --fg:#e8ecf3; --dim:#8a94a6; --line:#232a36; --acc:#c9a227; }
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);
+            font:13px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden}
+  canvas{display:block;width:100%;height:100%}
+  #ui{position:absolute;left:14px;top:14px;display:flex;flex-direction:column;gap:10px;width:238px;user-select:none}
+  .panel{background:rgba(16,20,28,.86);border:1px solid var(--line);border-radius:10px;padding:9px 10px}
+  .panel h2{margin:0 0 7px;font-size:10px;letter-spacing:.11em;text-transform:uppercase;color:var(--dim);font-weight:600}
+  .row{display:flex;gap:5px;flex-wrap:wrap}
+  button{flex:1 1 auto;min-width:54px;background:#171d28;color:var(--fg);border:1px solid var(--line);
+         border-radius:7px;padding:5px 7px;font:inherit;font-size:11.5px;cursor:pointer;transition:.12s}
+  button:hover{background:#1f2735;border-color:#33405a}
+  button.on{background:var(--acc);color:#161203;border-color:var(--acc);font-weight:600}
+  #hud{position:absolute;right:14px;top:14px;width:190px;font-size:11px;color:var(--dim);
+       background:rgba(16,20,28,.86);border:1px solid var(--line);border-radius:10px;padding:9px 11px}
+  #hud b{color:var(--fg);font-weight:600}
+  #hud .k{display:flex;justify-content:space-between;padding:1px 0}
+  #hud .n{font-variant-numeric:tabular-nums}
+  #foot{position:absolute;left:50%;transform:translateX(-50%);bottom:12px;font-size:11px;color:var(--dim);
+        background:rgba(16,20,28,.8);border:1px solid var(--line);border-radius:20px;padding:5px 14px;white-space:nowrap}
+  .sep{height:1px;background:var(--line);margin:7px 0}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="ui">
+  <div class="panel">
+    <h2>Representación</h2>
+    <div class="row" id="modos">
+      <button data-modo="mixto" class="on">A/B</button>
+      <button data-modo="3d">3D</button>
+      <button data-modo="sprite">Sprite</button>
+    </div>
+  </div>
+  <div class="panel">
+    <h2>Estado</h2>
+    <div class="row" id="estados">
+      <button data-estado="idle" class="on">idle</button>
+      <button data-estado="walking">walking</button>
+      <button data-estado="attacking">attacking</button>
+      <button data-estado="defending">defending</button>
+      <button data-estado="fallen">fallen</button>
+    </div>
+  </div>
+  <div class="panel">
+    <h2>Cámara</h2>
+    <div class="row">
+      <button id="cam34" class="on">3/4</button>
+      <button id="camtop">cenital</button>
+      <button id="camlow">baja</button>
+    </div>
+    <div class="sep"></div>
+    <h2>Personajes</h2>
+    <div class="row" id="cantidad">
+      <button data-n="4">4</button>
+      <button data-n="8" class="on">8</button>
+      <button data-n="20">20</button>
+      <button data-n="40">40</button>
+    </div>
+  </div>
+</div>
+
+<div id="hud">
+  <div class="k"><span>fps</span><b class="n" id="h-fps">–</b></div>
+  <div class="k"><span>draw calls</span><b class="n" id="h-calls">–</b></div>
+  <div class="k"><span>triángulos</span><b class="n" id="h-tris">–</b></div>
+  <div class="sep"></div>
+  <div class="k"><span>en escena</span><b class="n" id="h-n">–</b></div>
+  <div class="k"><span>3D / sprite</span><b class="n" id="h-split">–</b></div>
+  <div class="k"><span>alto figura</span><b class="n" id="h-h">–</b></div>
+</div>
+
+<div id="foot">arrastra = orbitar · rueda = zoom · mismo tamaño, misma luz, misma sombra para los dos</div>
+
+<script type="importmap">
+{"imports":{
+  "three":"https://unpkg.com/three@0.160.0/build/three.module.js",
+  "three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"
+}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+
+const GLB = "__GLB_B64__";
+const SHEETS = __SHEETS__;
+
+// ------------------------------------------------ constantes tomadas del proyecto
+const ALTO_MURO = 0.85;   // src/render/escenaNodo.ts
+const ANCHO_ENT = 0.60;   // src/render/Renderer3D.ts
+const FIG_ALTO  = 0.60;   // alto de la figura 3D, en celdas (billboard real: 0,58)
+const VEL       = 1.35;   // celdas/s
+
+const FRAMES = {
+  idle:      { sheet:'players',     f:[[41,15,32,32]] },
+  walking:   { sheet:'players',     f:[[41,58,32,32],[98,15,32,32],[98,58,32,32]] },
+  attacking: { sheet:'hero_custom', f:[[226,107,40,32],[158,105,35,32],[72,104,34,32],[192,105,32,32],[40,104,30,32],[110,105,45,32]] },
+  defending: { sheet:'players',     f:[[0,96,32,32]] },
+  fallen:    { sheet:'players',     f:[[54,160,32,32],[111,160,32,32],[168,160,32,32]] }
+};
+const MS_FRAME = { walking:125, attacking:80, fallen:160, idle:1000, defending:1000 };
+
+// ------------------------------------------------ renderer
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({canvas, antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.02;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0d1017);
+scene.fog = new THREE.Fog(0x0d1017, 15, 40);
+
+const camera = new THREE.PerspectiveCamera(42, 1, 0.05, 120);
+const controls = new OrbitControls(camera, canvas);
+controls.enableDamping = true; controls.dampingFactor = 0.08;
+controls.maxPolarAngle = Math.PI * 0.495;
+controls.minDistance = 1.2; controls.maxDistance = 30;
+
+const dir = new THREE.DirectionalLight(0xfff0d0, 1.9);
+dir.position.set(3.4, 8.0, 2.6);
+dir.castShadow = true;
+dir.shadow.mapSize.set(2048, 2048);
+dir.shadow.camera.left = -10; dir.shadow.camera.right = 10;
+dir.shadow.camera.top = 10;   dir.shadow.camera.bottom = -10;
+dir.shadow.camera.near = 0.5; dir.shadow.camera.far = 34;
+dir.shadow.bias = -0.0006; dir.shadow.normalBias = 0.01;
+scene.add(dir);
+scene.add(new THREE.HemisphereLight(0x8ea6cc, 0x171b22, 0.62));
+
+// ------------------------------------------------ suelo y muros
+const MAT_SUELO = new THREE.MeshStandardMaterial({color:0x2b303b, roughness:0.95, metalness:0.0});
+const MAT_MURO  = new THREE.MeshStandardMaterial({color:0x3c4353, roughness:0.9,  metalness:0.02});
+const GEO_SUELO = new THREE.BoxGeometry(1, 0.14, 1);
+const GEO_MURO  = new THREE.BoxGeometry(1, ALTO_MURO, 1);
+
+const COLS = 14, FILAS = 7;
+const libre = (i, j) => {
+  if (i < 0 || j < 0 || i >= COLS || j >= FILAS) return false;
+  if (j >= 2 && j <= 4) return true;
+  if (i >= 5 && i <= 8 && j <= 1) return true;
+  return false;
+};
+for (let i = 0; i < COLS; i++) for (let j = 0; j < FILAS; j++) {
+  if (!libre(i, j)) continue;
+  const s = new THREE.Mesh(GEO_SUELO, MAT_SUELO);
+  s.position.set(i - COLS/2 + 0.5, -0.07, j - FILAS/2 + 0.5);
+  s.receiveShadow = true; scene.add(s);
+}
+for (let i = 0; i < COLS; i++) for (let j = 0; j < FILAS; j++) {
+  if (!libre(i, j)) continue;
+  const x = i - COLS/2 + 0.5, z = j - FILAS/2 + 0.5;
+  const muro = (px, pz, sx) => {
+    const m = new THREE.Mesh(GEO_MURO, MAT_MURO);
+    m.scale.x = sx; m.position.set(px, ALTO_MURO/2, pz);
+    m.castShadow = true; m.receiveShadow = true; scene.add(m);
+  };
+  if (!libre(i, j-1)) muro(x, z-0.5, 1);
+  if (!libre(i, j+1)) muro(x, z+0.5, 1);
+  if (!libre(i-1, j)) muro(x-0.5, z, 0.5);
+  if (!libre(i+1, j)) muro(x+0.5, z, 0.5);
+}
+
+// ------------------------------------------------ sprites
+const tex = {};
+for (const k of ['players','hero_custom']) {
+  const t = new THREE.TextureLoader().load(SHEETS[k]);
+  t.magFilter = THREE.NearestFilter;
+  t.minFilter = THREE.LinearFilter;
+  t.colorSpace = THREE.SRGBColorSpace;
+  tex[k] = t;
+}
+
+// ------------------------------------------------ billboard
+class Billboard {
+  constructor() {
+    this.tipo = 'sprite'; this.estado = 'idle'; this.t = 0; this.i = 0;
+    const g = new THREE.PlaneGeometry(ANCHO_ENT, ANCHO_ENT);
+    this.mat = new THREE.MeshBasicMaterial({map: tex.players, transparent:true,
+                                            alphaTest:0.45, side: THREE.DoubleSide});
+    this.depth = new THREE.MeshDepthMaterial({depthPacking: THREE.RGBADepthPacking,
+                                              map: tex.players, alphaTest: 0.45});
+    this.mesh = new THREE.Mesh(g, this.mat);
+    this.mesh.castShadow = true;
+    this.mesh.customDepthMaterial = this.depth;
+    this.mesh.position.y = ANCHO_ENT/2;
+    this.root = new THREE.Group();
+    this.root.add(this.mesh);
+    this.aplicar();
+  }
+  setEstado(e) { if (e !== this.estado) { this.estado = e; this.t = 0; this.i = 0; this.aplicar(); } }
+  aplicar() {
+    const d = FRAMES[this.estado], r = d.f[this.i], dim = SHEETS.__dim[d.sheet], t = tex[d.sheet];
+    this.mat.map = t;
+    this.mat.map.offset.set(r[0]/dim[0], 1 - (r[1]+r[3])/dim[1]);
+    this.mat.map.repeat.set(r[2]/dim[0], r[3]/dim[1]);
+    this.depth.map = t;
+  }
+  update(dt) {
+    this.t += dt * 1000;
+    const dur = MS_FRAME[this.estado] || 125;
+    if (this.t >= dur) {
+      this.t = 0;
+      this.i = (this.i + 1) % FRAMES[this.estado].f.length;
+      this.aplicar();
+    }
+  }
+  mirarCamara(cam) { this.mesh.quaternion.copy(cam.quaternion); }
+}
+
+// ------------------------------------------------ marioneta 3D
+const MAT_PIEL = new THREE.MeshStandardMaterial({vertexColors:true, roughness:0.76, metalness:0.20});
+
+function construirProto(gltf) {
+  const model = gltf.scene;
+  // Forma exporta a glTF en METROS; el script está en mm -> llevamos el modelo a mm
+  // para que los pivotes de articulación (11,7 / 18,0 / …) cuadren.
+  model.scale.setScalar(1000);
+  model.updateMatrixWorld(true);
+  const porNombre = {}; window.__nombres = [];
+  model.traverse(o => { if (o.isMesh) window.__nombres.push([o.name, o.type]); });
+  model.traverse(o => { if (o.isMesh) porNombre[o.name] = o; });
+
+  const caja = new THREE.Box3().setFromObject(model);
+  const altoModelo = caja.max.y - caja.min.y;
+
+  function fundir(nombres, origen) {
+    const geos = [];
+    for (const n of nombres) {
+      const m = porNombre[n]; if (!m) continue;
+      const g = m.geometry.clone();
+      g.applyMatrix4(m.matrixWorld);
+      g.translate(-origen[0], -origen[1], -origen[2]);
+      const c = (m.material && m.material.color) ? m.material.color : new THREE.Color(1,1,1);
+      const cnt = g.attributes.position.count;
+      const arr = new Float32Array(cnt * 3);
+      for (let i = 0; i < cnt; i++) { arr[i*3] = c.r; arr[i*3+1] = c.g; arr[i*3+2] = c.b; }
+      g.setAttribute('color', new THREE.BufferAttribute(arr, 3));
+      if (g.attributes.uv) g.deleteAttribute('uv');
+      geos.push(g);
+    }
+    if (!geos.length) return null;
+    const merged = mergeGeometries(geos, false);
+    geos.forEach(g => g.dispose());
+    const mesh = new THREE.Mesh(merged, MAT_PIEL);
+    mesh.castShadow = true; mesh.receiveShadow = true;
+    return mesh;
+  }
+
+  return {
+    alto: altoModelo,
+    escala: FIG_ALTO / altoModelo,
+    ptr:       fundir(['pelvis','faldon','hebilla','torso','peto','gola','shoulder_l','shoulder_r'], [0,0,0]),
+    cuello:    fundir(['cuello','head','eye_l','eye_r','helmet','yelmo','visera','nasal','cresta'], [0,19.8,0]),
+    muslo:     [fundir(['thigh_l'],[-2,11.7,0]), fundir(['thigh_r'],[2,11.7,0])],
+    espinilla: [fundir(['shin_l','knee_l'],[-2,7.3,0]), fundir(['shin_r','knee_r'],[2,7.3,0])],
+    pie:       [fundir(['foot_l'],[-2,1.9,0]), fundir(['foot_r'],[2,1.9,0])],
+    brazo:     [fundir(['uparm_l'],[-4,18,0]), fundir(['uparm_r'],[4,18,0])],
+    antebrazo: [fundir(['forearm_l','elbow_l'],[-4,13.4,0]), fundir(['forearm_r','elbow_r'],[4,13.4,0])],
+    mano:      [fundir(['hand_l'],[-4,9.6,0]), fundir(['hand_r'],[4,9.6,0])],
+    escudo:    [fundir(['escudo','escudo_campo','escudo_umbo'],[-4,9.6,0])],
+    espada:    [fundir(['sword_hoja','sword_guarda','sword_mango','sword_pomo','sword_filo'],[4,9.6,0])]
+  };
+}
+
+class Marioneta {
+  constructor(proto) {
+    this.tipo = '3d'; this.estado = 'idle'; this.t = 0; this.fase = 0; this.atk = 0; this.tFall = 0;
+    this.root = new THREE.Group();
+    this.root.scale.setScalar(proto.escala);
+
+    const P = (x,y,z,parent) => { const g = new THREE.Group(); g.position.set(x,y,z); parent.add(g); return g; };
+    const put = (piv, m) => { if (m) piv.add(m.clone()); };
+    const R = this.root;
+
+    this.ptr    = P(0,0,0,R);      put(this.ptr, proto.ptr);
+    this.cuello = P(0,19.8,0,R);   put(this.cuello, proto.cuello);
+
+    this.cadL = P(-2.0,11.7,0,R); this.cadR = P(2.0,11.7,0,R);
+    this.rodL = P(0,-4.4,0,this.cadL); this.rodR = P(0,-4.4,0,this.cadR);
+    this.tobL = P(0,-5.4,0,this.rodL); this.tobR = P(0,-5.4,0,this.rodR);
+    put(this.cadL, proto.muslo[0]);     put(this.cadR, proto.muslo[1]);
+    put(this.rodL, proto.espinilla[0]); put(this.rodR, proto.espinilla[1]);
+    put(this.tobL, proto.pie[0]);       put(this.tobR, proto.pie[1]);
+
+    this.homL = P(-4.0,18.0,0,R); this.homR = P(4.0,18.0,0,R);
+    this.codL = P(0,-4.6,0,this.homL); this.codR = P(0,-4.6,0,this.homR);
+    this.munL = P(0,-3.8,0,this.codL); this.munR = P(0,-3.8,0,this.codR);
+    put(this.homL, proto.brazo[0]);     put(this.homR, proto.brazo[1]);
+    put(this.codL, proto.antebrazo[0]); put(this.codR, proto.antebrazo[1]);
+    put(this.munL, proto.mano[0]);      put(this.munR, proto.mano[1]);
+    put(this.munL, proto.escudo[0]);    put(this.munR, proto.espada[0]);
+  }
+
+  setEstado(e) {
+    if (e === this.estado) return;
+    this.estado = e; this.t = 0; this.atk = 0; this.tFall = 0;
+  }
+
+  update(dt, mover) {
+    this.t += dt;
+    const S = this.estado;
+    if (mover) this.fase += VEL * dt * 12.0;
+
+    let cadL = 0, cadR = 0, rodL = 0, rodR = 0, brazo = 0, bob = 0, lean = 0;
+
+    if (S === 'walking') {
+      const s = Math.sin(this.fase);
+      cadL =  s * 0.62; cadR = -s * 0.62;
+      rodL = Math.max(0, -Math.sin(this.fase)) * 0.95;
+      rodR = Math.max(0,  Math.sin(this.fase)) * 0.95;
+      brazo = -s * 0.5;
+      bob = Math.abs(Math.sin(this.fase)) * 0.45;
+      lean = Math.sin(this.fase) * 0.03;
+    } else if (S === 'idle') {
+      const b = Math.sin(this.t * 1.8);
+      cadL = 0.02 * b; cadR = -0.02 * b; rodL = 0.03; rodR = 0.03;
+      bob = b * 0.10;
+    } else if (S === 'defending') {
+      rodL = 0.30; rodR = 0.26; cadL = 0.10; cadR = -0.06; bob = -0.45;
+    } else if (S === 'attacking') {
+      this.atk = Math.min(1, this.atk + dt / 0.62);
+      const a = this.atk;
+      const back = a < 0.34 ? a / 0.34 : Math.max(0, 1 - (a - 0.34) / 0.10);
+      const golpe = a >= 0.34 ? Math.min(1, (a - 0.34) / 0.16) : 0;
+      const rec = a > 0.58 ? (a - 0.58) / 0.42 : 0;
+      this.cadL.rotation.x = 0.22; this.cadR.rotation.x = -0.12;
+      this.rodL.rotation.x = -0.22; this.rodR.rotation.x = -0.10;
+      this.tobL.rotation.x = 0.11; this.tobR.rotation.x = 0.05;
+      this.homR.rotation.x = -1.35 * back + 2.5 * golpe - 1.15 * rec;
+      this.homR.rotation.z = -0.18 + 0.25 * golpe;
+      this.codR.rotation.x = -1.15 * back - 0.15 + 0.9 * golpe;
+      this.homL.rotation.x = 0.22 * golpe; this.homL.rotation.z = 0.42;
+      this.codL.rotation.x = -0.7;
+      this.ptr.position.y = 0; this.ptr.rotation.z = 0.08 * golpe;
+      return;
+    } else if (S === 'fallen') {
+      this.tFall = Math.min(1, this.tFall + dt / 0.45);
+      const a = this.tFall * this.tFall;
+      this.root.rotation.x = -Math.PI * 0.5 * a;
+      this.ptr.rotation.set(0, 0, 0); this.ptr.position.y = 0;
+      this.cadL.rotation.x = 0.12; this.cadR.rotation.x = -0.10;
+      this.rodL.rotation.x = -0.20; this.rodR.rotation.x = -0.10;
+      this.tobL.rotation.x = this.tobR.rotation.x = 0;
+      this.homL.rotation.set(0.2, 0, 0.95); this.homR.rotation.set(0.2, 0, -0.95);
+      this.codL.rotation.x = -0.3; this.codR.rotation.x = -0.3;
+      return;
+    }
+
+    this.cadL.rotation.x = cadL; this.cadR.rotation.x = cadR;
+    this.rodL.rotation.x = -rodL; this.rodR.rotation.x = -rodR;
+    this.tobL.rotation.x = rodL * 0.5; this.tobR.rotation.x = rodR * 0.5;
+
+    if (S === 'defending') {
+      this.homL.rotation.x = -1.30; this.homL.rotation.z = 0.62; this.codL.rotation.x = -1.05;
+      this.homR.rotation.x = 0.10;  this.homR.rotation.z = -0.20; this.codR.rotation.x = -0.25;
+    } else {
+      this.homL.rotation.x = -brazo; this.homL.rotation.z = 0.34; this.codL.rotation.x = -0.38;
+      this.homR.rotation.x =  brazo; this.homR.rotation.z = -0.12; this.codR.rotation.x = -0.20;
+    }
+    this.ptr.position.y = bob;
+    this.ptr.rotation.z = lean;
+    this.root.rotation.x = 0;
+  }
+}
+
+// ------------------------------------------------ población
+const personajes = [];
+let proto = null, modo = 'mixto', estado = 'idle', cantidad = 8;
+
+function poblar() {
+  for (const p of personajes) scene.remove(p.root);
+  personajes.length = 0;
+  for (let i = 0; i < cantidad; i++) {
+    const es3d = modo === '3d' || (modo === 'mixto' && i % 2 === 0);
+    const p = (es3d && proto) ? new Marioneta(proto) : new Billboard();
+    p.fila = (i % 2 === 0) ? 3 : 4;
+    p.x = -6.0 + ((i * 1.32) % 12.0);
+    p.dir = (Math.floor(i / 2) % 2 === 0) ? 1 : -1;
+    p.root.position.set(p.x, 0, p.fila - 3.5);
+    p.setEstado(estado);
+    scene.add(p.root);
+    personajes.push(p);
+  }
+  actualizarHud();
+}
+
+function camPreset(c) {
+  const t = new THREE.Vector3(0, 0.28, 0.35);
+  if (c === 'top') camera.position.set(0, 6.4, 0.45);
+  if (c === '34')  camera.position.set(-3.4, 2.55, 4.3);
+  if (c === 'low') camera.position.set(-2.2, 0.95, 3.2);
+  controls.target.copy(t);
+  controls.update();
+}
+
+// ------------------------------------------------ UI
+document.querySelectorAll('#modos button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('#modos button').forEach(o => o.classList.remove('on'));
+  b.classList.add('on'); modo = b.dataset.modo; poblar();
+});
+document.querySelectorAll('#estados button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('#estados button').forEach(o => o.classList.remove('on'));
+  b.classList.add('on'); estado = b.dataset.estado;
+  personajes.forEach(p => p.setEstado(estado));
+});
+document.querySelectorAll('#cantidad button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('#cantidad button').forEach(o => o.classList.remove('on'));
+  b.classList.add('on'); cantidad = +b.dataset.n; poblar();
+});
+document.getElementById('camtop').onclick = () => camPreset('top');
+document.getElementById('cam34').onclick  = () => camPreset('34');
+document.getElementById('camlow').onclick = () => camPreset('low');
+
+const el = id => document.getElementById(id);
+function actualizarHud() {
+  const n3d = personajes.filter(p => p.tipo === '3d').length;
+  el('h-n').textContent = personajes.length;
+  el('h-split').textContent = `${n3d} / ${personajes.length - n3d}`;
+}
+let frames = 0, tFps = performance.now();
+function tickHud() {
+  frames++;
+  const now = performance.now();
+  if (now - tFps >= 500) {
+    el('h-fps').textContent = Math.round(frames * 1000 / (now - tFps));
+    el('h-calls').textContent = renderer.info.render.calls;
+    el('h-tris').textContent = renderer.info.render.triangles.toLocaleString('es-ES');
+    frames = 0; tFps = now;
+  }
+}
+
+// ------------------------------------------------ arranque
+function resize() {
+  renderer.setSize(innerWidth, innerHeight, false);
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize);
+resize();
+
+const b64 = Uint8Array.from(atob(GLB), c => c.charCodeAt(0));
+new GLTFLoader().parse(b64.buffer, '', gltf => {
+  proto = construirProto(gltf);
+  el('h-h').textContent = FIG_ALTO.toFixed(2).replace('.', ',') + ' celdas';
+  poblar();
+  camPreset('34');
+  window.__ready = true;
+  window.__proto = proto;
+}, err => { el('foot').textContent = 'Error al cargar el GLB: ' + err; });
+
+const reloj = new THREE.Clock();
+function loop() {
+  const dt = Math.min(reloj.getDelta(), 0.05);
+  const andando = estado === 'walking';
+  for (const p of personajes) {
+    if (andando) {
+      p.x += p.dir * VEL * dt;
+      if (p.x > 6.1)  { p.x = 6.1;  p.dir = -1; }
+      if (p.x < -6.1) { p.x = -6.1; p.dir = 1; }
+    }
+    p.root.position.x = p.x;
+    p.root.position.z = p.fila - 3.5;
+    if (p.tipo === '3d') {
+      if (andando) p.root.rotation.y = p.dir > 0 ? -Math.PI/2 : Math.PI/2;
+      p.update(dt, andando);
+    } else {
+      p.update(dt);
+      p.mirarCamara(camera);
+    }
+  }
+  controls.update();
+  renderer.render(scene, camera);
+  tickHud();
+  requestAnimationFrame(loop);
+}
+loop();
+
+window.__lab = {
+  camera, controls, scene, renderer, camPreset,
+  get personajes(){ return personajes; },
+  setEstado: e => { estado = e; personajes.forEach(p => p.setEstado(e)); }
+};
+</script>
+</body>
+</html>

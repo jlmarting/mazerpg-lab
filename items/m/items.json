@@ -1,0 +1,134 @@
+{
+ "arco_madera": {
+  "genero": "m",
+  "glb": "arco_madera.glb",
+  "piezas": 4,
+  "ranura": "arma"
+ },
+ "baston_madera": {
+  "genero": "m",
+  "glb": "baston_madera.glb",
+  "piezas": 2,
+  "ranura": "arma"
+ },
+ "botas_cuero": {
+  "genero": "m",
+  "glb": "botas_cuero.glb",
+  "piezas": 8,
+  "ranura": "pies"
+ },
+ "brazales_acero": {
+  "genero": "m",
+  "glb": "brazales_acero.glb",
+  "piezas": 6,
+  "ranura": "brazos"
+ },
+ "capirote_tela": {
+  "genero": "m",
+  "glb": "capirote_tela.glb",
+  "piezas": 3,
+  "ranura": "cabeza"
+ },
+ "capucha_cuero": {
+  "genero": "m",
+  "glb": "capucha_cuero.glb",
+  "piezas": 2,
+  "ranura": "cabeza"
+ },
+ "carcaj_cuero": {
+  "genero": "m",
+  "glb": "carcaj_cuero.glb",
+  "piezas": 4,
+  "ranura": "espalda"
+ },
+ "casco_acero": {
+  "genero": "m",
+  "glb": "casco_acero.glb",
+  "piezas": 7,
+  "ranura": "cabeza"
+ },
+ "cinturon_cuero": {
+  "genero": "m",
+  "glb": "cinturon_cuero.glb",
+  "piezas": 1,
+  "ranura": "cintura"
+ },
+ "escudo_acero": {
+  "genero": "m",
+  "glb": "escudo_acero.glb",
+  "piezas": 3,
+  "ranura": "escudo"
+ },
+ "espada_acero": {
+  "genero": "m",
+  "glb": "espada_acero.glb",
+  "piezas": 4,
+  "ranura": "arma"
+ },
+ "espaldar_acero": {
+  "genero": "m",
+  "glb": "espaldar_acero.glb",
+  "piezas": 3,
+  "ranura": "espalda"
+ },
+ "gorjal_acero": {
+  "genero": "m",
+  "glb": "gorjal_acero.glb",
+  "piezas": 1,
+  "ranura": "cuello"
+ },
+ "grebas_acero": {
+  "genero": "m",
+  "glb": "grebas_acero.glb",
+  "piezas": 4,
+  "ranura": "espinilla"
+ },
+ "guanteletes_acero": {
+  "genero": "m",
+  "glb": "guanteletes_acero.glb",
+  "piezas": 4,
+  "ranura": "manos"
+ },
+ "hombreras_acero": {
+  "genero": "m",
+  "glb": "hombreras_acero.glb",
+  "piezas": 6,
+  "ranura": "hombros"
+ },
+ "mochila_cuero": {
+  "genero": "m",
+  "glb": "mochila_cuero.glb",
+  "piezas": 5,
+  "ranura": "espalda"
+ },
+ "peto_acero": {
+  "genero": "m",
+  "glb": "peto_acero.glb",
+  "piezas": 2,
+  "ranura": "torso"
+ },
+ "quijotes_acero": {
+  "genero": "m",
+  "glb": "quijotes_acero.glb",
+  "piezas": 4,
+  "ranura": "muslo"
+ },
+ "rodilleras_acero": {
+  "genero": "m",
+  "glb": "rodilleras_acero.glb",
+  "piezas": 2,
+  "ranura": "rodilla"
+ },
+ "tunica_tela": {
+  "genero": "m",
+  "glb": "tunica_tela.glb",
+  "piezas": 1,
+  "ranura": "torso"
+ },
+ "vaina_cuero": {
+  "genero": "m",
+  "glb": "vaina_cuero.glb",
+  "piezas": 3,
+  "ranura": "cadera"
+ }
+}

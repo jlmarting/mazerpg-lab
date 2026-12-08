@@ -1,0 +1,6 @@
+# El banco se regenera; lo que se versiona son las fuentes y los GLB exportados.
+anim.html
+*.glb
+*.png
+__pycache__/
+.venv/

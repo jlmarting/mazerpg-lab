@@ -1,0 +1,7 @@
+units("mm")
+
+# item baston_madera - ranura arma
+
+baston = cyl(0.15, 25.5, segs=8) | mat("madera", color=(0.420,0.280,0.130), metallic=0.0, roughness=0.86) | move(3.01, -0.45, 13.9) | group("g/baston")
+
+baston_puno = revolve([(0,0),(0.42,0),(0.46,0.5),(0.20,0.95),(0,1.15)], segs=10) | mat("madera", color=(0.420,0.280,0.130), metallic=0.0, roughness=0.86) | move(3.01, -0.45, 25.9) | group("g/baston")

@@ -1,0 +1,33 @@
+{
+ "tipo": "esqueleto",
+ "z": {
+  "suelo": 0.0,
+  "tobillo": 1.9,
+  "rodilla": 7.3,
+  "cadera": 11.7,
+  "cintura": 14.2,
+  "pecho": 17.0,
+  "hombro": 18.0,
+  "cuello": 19.6,
+  "barbilla": 20.8,
+  "boca": 22.3,
+  "nariz": 23.2,
+  "ojos": 23.9,
+  "sien": 24.3,
+  "coronilla": 26.7,
+  "muneca": 9.6,
+  "codo": 13.4
+ },
+ "hombro_x": 3.408,
+ "cadera_x": 1.68,
+ "escala": 0.95,
+ "arma": "espada",
+ "pelo": "calvo",
+ "nariz": "recta",
+ "boca": "fina",
+ "ojos": [
+  0.04,
+  0.04,
+  0.04
+ ]
+}

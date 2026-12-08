@@ -1,0 +1,9 @@
+units("mm")
+
+# item espaldar_acero - ranura espalda
+
+espalda = cyl(5.44, 0.95, segs=16) | rot(90,0,0) | mat("hierro", color=(0.440,0.470,0.530), metallic=0.6, roughness=0.52) | move(0, 1.55, 15.50) | group("g/espalda")
+
+espalda_campo = cyl(4.34, 1.25, segs=16) | rot(90,0,0) | mat("tela", color=(0.520,0.110,0.120), metallic=0.0, roughness=0.92) | move(0, 1.95, 15.50) | group("g/espalda")
+
+espalda_umbo = revolve([(0,-1),(0.6,-0.7),(1,0),(0.6,0.7),(0,1)], segs=8) | scale(1.45,1.45,1.45) | mat("oro", color=(0.820,0.660,0.220), metallic=0.9, roughness=0.28) | move(0, 2.40, 15.50) | group("g/espalda")

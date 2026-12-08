@@ -1,0 +1,1275 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>mazerpg · banco de animación de NPCs</title>
+<style>
+  :root{ --bg:#0d1017; --fg:#e8ecf3; --dim:#8a94a6; --line:#232a36; --acc:#c9a227; }
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);
+            font:13px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden}
+  canvas{display:block;width:100%;height:100%}
+  #ui{position:absolute;left:12px;top:12px;display:flex;flex-direction:column;gap:8px;width:238px;
+      max-height:calc(100% - 24px);overflow-y:auto;scrollbar-width:thin}
+  .panel{background:rgba(16,20,28,.9);border:1px solid var(--line);border-radius:10px;padding:8px 9px}
+  .panel h2{margin:0 0 6px;font-size:9.5px;letter-spacing:.11em;text-transform:uppercase;color:var(--dim);font-weight:600}
+  .row{display:flex;gap:4px;flex-wrap:wrap}
+  button{flex:1 1 auto;min-width:40px;background:#171d28;color:var(--fg);border:1px solid var(--line);
+         border-radius:6px;padding:4px 6px;font:inherit;font-size:11px;cursor:pointer;transition:.12s}
+  button:hover{background:#1f2735;border-color:#33405a}
+  button.on{background:var(--acc);color:#161203;border-color:var(--acc);font-weight:600}
+  #hud{position:absolute;right:12px;top:12px;width:194px;font-size:11px;color:var(--dim);
+       background:rgba(16,20,28,.9);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+  #hud b{color:var(--fg);font-variant-numeric:tabular-nums}
+  .k{display:flex;justify-content:space-between;padding:1px 0}
+  #foot{position:absolute;left:50%;transform:translateX(-50%);bottom:10px;font-size:11px;color:var(--dim);
+        background:rgba(16,20,28,.85);border:1px solid var(--line);border-radius:20px;padding:5px 14px;white-space:nowrap}
+  .sep{height:1px;background:var(--line);margin:6px 0}
+
+  .row.comb { display:flex; align-items:center; gap:6px; margin:2px 0; }
+  .row.comb .et { flex:0 0 66px; font-size:10px; letter-spacing:.04em; text-transform:uppercase; opacity:.65; }
+  .row.comb select { flex:1; min-width:120px; background:#151b26; color:#dfe7f4;
+    border:1px solid #2b3648; border-radius:5px; padding:2px 4px; font-size:11px; }
+  #panel-comb { max-height:52vh; overflow:auto; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="ui">
+  <div class="panel">
+    <h2>Quién</h2>
+    <div class="row" id="quien">
+      <button data-q="todos">todos</button>
+      <button data-q="heroe" class="on">héroe</button>
+      <button data-q="heroina">heroína</button>
+      <button data-q="goblin">goblin</button>
+      <button data-q="esqueleto">esqueleto</button>
+      <button data-q="orco">orco</button>
+      <button data-q="minotauro">minotauro</button>
+      <button data-q="balrog">balrog</button>
+      <button data-q="combinacion">combinar</button>
+    </div>
+  </div>
+  <div class="panel">
+    <h2>Movimiento</h2>
+    <div class="row" id="estados">
+      <button data-e="idle" class="on">quieto</button>
+      <button data-e="walking">andar</button>
+      <button data-e="attacking">atacar</button>
+      <button data-e="defending">defender</button>
+      <button data-e="fallen">caer</button>
+      <button data-e="dance">bailar</button>
+      <button data-e="bachata">bachata</button>
+    </div>
+    <div class="sep"></div>
+    <div class="row" id="vel">
+      <button data-v="0.5">×0,5</button>
+      <button data-v="1" class="on">×1</button>
+      <button data-v="1.6">×1,6</button>
+    </div>
+    <div class="sep"></div>
+    <div class="row" id="paso">
+      <button data-p="0.5">paso lento</button>
+      <button data-p="1.0" class="on">normal</button>
+      <button data-p="1.8">rápido</button>
+    </div>
+  </div>
+  <div class="panel">
+    <h2>Equipo</h2>
+    <div class="row" id="equipo">
+      <button data-slot="casco" class="on">casco</button>
+      <button data-slot="peto" class="on">peto</button>
+      <button data-slot="armadura" class="on">armadura</button>
+      <button data-slot="mochila" class="on">mochila</button>
+      <button data-slot="escudo">escudo</button>
+      <button data-slot="arma" class="on">arma</button>
+    </div>
+  </div>
+  <div class="panel" id="panel-comb">
+    <h2>Vestir el personaje</h2>
+    <div class="row" id="sel-cuerpo">
+      <button data-c="m" class="on">héroe</button>
+      <button data-c="f">heroína</button>
+    </div>
+    <div class="sep"></div>
+    <div class="row" id="presets">
+      <button data-pre="guerrero">guerrero</button>
+      <button data-pre="explorador">explorador</button>
+      <button data-pre="mago">mago</button>
+    </div>
+    <div class="sep"></div>
+    <div id="sel-ranuras"></div>
+  </div>
+  <div class="panel">
+    <h2>Vista</h2>
+    <div class="row">
+      <button id="camLado">lado</button>
+      <button id="cam34" class="on">3/4</button>
+      <button id="camFrente">frente</button>
+      <button id="camPlanta">planta</button>
+    </div>
+  </div>
+</div>
+
+<div id="hud">
+  <div class="k"><span>draw calls</span><b id="h-calls">–</b></div>
+  <div class="k"><span>triángulos</span><b id="h-tris">–</b></div>
+  <div class="k"><span>mallas visibles</span><b id="h-huesos">–</b></div>
+  <div class="sep"></div>
+  <div class="k"><span>fps</span><b id="h-fps">–</b></div>
+  <div class="k"><span>variante</span><b id="h-variante">–</b></div>
+</div>
+
+<div id="foot">las articulaciones son procedurales: no hay clips horneados, el estado manda</div>
+
+<script type="importmap">
+{"imports":{
+  "three":"https://unpkg.com/three@0.160.0/build/three.module.js",
+  "three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"
+}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+
+const NPC = __NPC__;
+const CUERPOS = __CUERPOS__;   // cuerpos sin equipo
+const ITEMS = __ITEMS__;       // items por género: id -> {ranura, glb}
+
+// Entrada virtual: la combinación no tiene un GLB fijo — se monta al vuelo con
+// cuerpo + items. No entra en ORDEN, así que el precargado no la toca.
+// Las articulaciones Z son las mismas en los dos cuerpos (las fija la forja),
+// así que sirve el esqueleto del héroe.
+NPC.combinacion = { ataque: 'tajo', variantes: { pelo: 'corto' }, escala: 1,
+  joints: (CUERPOS.m || {}).joints || null, glb: null };
+
+// ---------------------------------------------------------------- escena
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({canvas, antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.00;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x1b212b);
+scene.fog = new THREE.Fog(0x1b212b, 11, 30);
+
+const camera = new THREE.PerspectiveCamera(40, 1, 0.02, 80);
+const controls = new OrbitControls(camera, canvas);
+controls.enableDamping = true; controls.dampingFactor = 0.07;
+controls.maxPolarAngle = Math.PI * 0.495;
+controls.minDistance = 0.4; controls.maxDistance = 18;
+
+const dir = new THREE.DirectionalLight(0xfff0d6, 1.22);
+dir.position.set(2.0, 8.2, 1.6);
+dir.castShadow = true;
+dir.shadow.mapSize.set(2048, 2048);
+const sc = dir.shadow.camera;
+sc.left = -6; sc.right = 6; sc.top = 5; sc.bottom = -5; sc.near = 0.5; sc.far = 22;
+dir.shadow.radius = 3.5;
+dir.shadow.bias = -0.0007; dir.shadow.normalBias = 0.008;
+// Relleno: sin el, todo lo que no toca la direccional (o sea, la sombra
+// entera) se quedaba en negro y el suelo desaparecia.
+scene.add(dir, new THREE.HemisphereLight(0xaec4e3, 0x3a4252, 0.72),
+          new THREE.AmbientLight(0x93a6c4, 0.34));
+
+// El suelo iba tan oscuro (0x30364a) que con la niebla se leía como un vacío
+// negro. Sube a gris azulado medio, que es lo que hace legible la figura.
+const suelo = new THREE.Mesh(new THREE.BoxGeometry(24, 0.12, 16),
+  new THREE.MeshStandardMaterial({color:0x6d7794, roughness:0.92}));
+suelo.position.y = -0.06; suelo.receiveShadow = true; scene.add(suelo);
+const rejilla = new THREE.GridHelper(24, 48, 0x9aa5bd, 0x5f6a80);
+rejilla.position.y = 0.002; scene.add(rejilla);
+
+// ---------------------------------------------------------------- proto
+const MAT_SKIN = () => new THREE.MeshStandardMaterial({vertexColors:true, roughness:0.76, metalness:0.10});
+let VARIANTES = { pelo: 'corto' };
+
+// a qué articulación va cada pieza
+function destino(n){
+  if (n === 'peto') return 'petoT';
+  // piezas de armadura con grupo propio (cuelgan del hueso que cubren)
+  // el lado va como token suelto: bota_l_suela, hombrera_r_lame1, codal_l
+  const lado = n.split('_').includes('l') ? 'L' : 'R';
+  if (n === 'gorjal') return 'casco';
+  if (n === 'faldar') return 'petoT';   // faldón de arnés: cuelga del peto
+  if (n.startsWith('hombrera_')) return 'homT';
+  if (n.startsWith('rerebrazal_')) return lado === 'L' ? 'homAL' : 'homAR';
+  if (n.startsWith('guantelete_')) return lado === 'L' ? 'guantL' : 'guantR';
+  if (n.startsWith('brazal_') || n.startsWith('codal_')) return lado === 'L' ? 'bracL' : 'bracR';
+  if (n.startsWith('quijote_') || n.startsWith('faldon_') || n.startsWith('escarcela_')) return lado === 'L' ? 'faldL' : 'faldR';
+  if (n.startsWith('greba_') || n.startsWith('rodillera_')) return lado === 'L' ? 'grebL' : 'grebR';
+  if (n.startsWith('bota_')) return lado === 'L' ? 'botL' : 'botR';
+  if (n.startsWith('mochila')) return 'mochila';
+  if (n.startsWith('casco_')) return 'casco';
+  // items de tela y cuero: capirote y capucha van a la cabeza, la tunica al
+  // torso, el cinturon a la cintura y el baston a la mano. Sin esto el rig los
+  // descarta en silencio y el item "desaparece".
+  if (n.startsWith('capirote') || n.startsWith('capucha')) return 'casco';
+  if (n.startsWith('tunica')) return 'torso';
+  if (n.startsWith('cinturon')) return 'torso';
+  if (n.startsWith('baston') || n.startsWith('arco')) return 'armaR';
+  if (n.startsWith('carcaj')) return 'mochila';
+  if (n.startsWith('espalda')) return 'espalda';
+  if (n.startsWith('escudo')) return 'escL';
+  if (n.startsWith('arma_') || n.startsWith('sword_')) return 'armaR';
+  if (n === 'vaina' || n.startsWith('vaina_')) return 'vaina';
+  if (n === 'torso' || n.startsWith('costilla_') || n === 'columna'
+      || n === 'cola' || n === 'borla' || n.startsWith('ala_')) return 'torso';
+  // rótulas: la esfera va con el hueso PADRE, como en el juego
+  if (n === 'rotula_cuello' || n.startsWith('rotula_cadera_') || n.startsWith('rotula_hombro_')) return 'torso';
+  if (n.startsWith('rotula_rodilla_')) return n.endsWith('_l') ? 'cadL' : 'cadR';
+  if (n.startsWith('rotula_tobillo_')) return n.endsWith('_l') ? 'rodL' : 'rodR';
+  if (n.startsWith('rotula_codo_'))    return n.endsWith('_l') ? 'homL' : 'homR';
+  if (n.startsWith('rotula_muneca_'))  return n.endsWith('_l') ? 'codL' : 'codR';
+  if (n === 'cuello' || n === 'craneo' || n.startsWith('oreja_') || n.startsWith('ojo_')
+      || n.startsWith('iris_') || n.startsWith('pupila_') || n.startsWith('labio_')   // se descartaban: ojo sin iris y boca sin labios
+      || n.startsWith('brillo_') || n.startsWith('ceja_') || n.startsWith('nariz') || n.startsWith('boca')
+      || n.startsWith('cuerno_') || n === 'hocico' || n.startsWith('colmillo_')) return 'cuello';
+  // pelo: solo la variante pedida, como en el juego
+  // el pelo va a su propio grupo: con el casco puesto no puede asomar
+  if (n === 'pelo') return 'pelo';
+  if (n.startsWith('pelo_')) return n.startsWith('pelo_' + VARIANTES.pelo + '__') ? 'pelo' : null;
+  if (n === 'thigh_l') return 'cadL'; if (n === 'thigh_r') return 'cadR';
+  if (n === 'shin_l') return 'rodL'; if (n === 'shin_r') return 'rodR';
+  if (n === 'foot_l' || n === 'pezuna_l') return 'tobL';
+  if (n === 'foot_r' || n === 'pezuna_r') return 'tobR';
+  if (n === 'uparm_l') return 'homL'; if (n === 'uparm_r') return 'homR';
+  if (n === 'forearm_l') return 'codL'; if (n === 'forearm_r') return 'codR';
+  if (n === 'hand_l' || n === 'pulgar_l') return 'munL';
+  if (n === 'hand_r' || n === 'pulgar_r') return 'munR';
+  return null;
+}
+
+function construir(escenas, J, escala){
+  // Cuerpo + items: cada pieza es un GLB suelto y se fusiona igual que en el
+  // juego (por nombre de pieza -> grupo del rig).
+  const lista = Array.isArray(escenas) ? escenas : [escenas];
+  // El GLB viene en metros y las articulaciones de la forja en milímetros:
+  // se pasa todo a milímetros para que pivotes y geometría hablen igual.
+  const por = {};
+  for (const model of lista) {
+    model.scale.setScalar(1000);
+    model.updateMatrixWorld(true);
+    model.traverse(o => { if (o.isMesh) { por[o.name] = o; por[o.name.replace(/_\d+$/, '')] = o; } });
+  }
+
+  // El alto sale del CUERPO (la primera escena): un capirote de tres palmos
+  // por encima de la cabeza no debe cambiar la escala del personaje.
+  const bb = new THREE.Box3().setFromObject(lista[0]);
+  const alto = bb.max.y;
+
+  const orig = {
+    torso:[0,J.z.cintura,0], cuello:[0,J.z.cuello,0],
+    petoT:[0,J.z.cintura,0], casco:[0,J.z.cuello,0], espalda:[0,J.z.cintura,0],
+    escL:[-J.hombro_x, J.z.muneca, 0], armaR:[J.hombro_x, J.z.muneca, 0], vaina:[0, J.z.cadera, 0],
+    cadL:[-J.cadera_x, J.z.cadera, 0], cadR:[J.cadera_x, J.z.cadera, 0],
+    rodL:[-J.cadera_x, J.z.rodilla, 0], rodR:[J.cadera_x, J.z.rodilla, 0],
+    tobL:[-J.cadera_x, J.z.tobillo, 0], tobR:[J.cadera_x, J.z.tobillo, 0],
+    homL:[-J.hombro_x, J.z.hombro, 0], homR:[J.hombro_x, J.z.hombro, 0],
+    codL:[-J.hombro_x, J.z.codo, 0],  codR:[J.hombro_x, J.z.codo, 0],
+    munL:[-J.hombro_x, J.z.muneca, 0], munR:[J.hombro_x, J.z.muneca, 0],
+    homT:[0, J.z.cintura, 0], mochila:[0, J.z.cintura, 0],
+    pelo:[0, J.z.cuello, 0],
+    homAL:[-J.hombro_x, J.z.hombro, 0], homAR:[J.hombro_x, J.z.hombro, 0],
+    guantL:[-J.hombro_x, J.z.muneca, 0], guantR:[J.hombro_x, J.z.muneca, 0],
+    bracL:[-J.hombro_x, J.z.codo, 0], bracR:[J.hombro_x, J.z.codo, 0],
+    faldL:[-J.cadera_x, J.z.cadera, 0], faldR:[J.cadera_x, J.z.cadera, 0],
+    grebL:[-J.cadera_x, J.z.rodilla, 0], grebR:[J.cadera_x, J.z.rodilla, 0],
+    botL:[-J.cadera_x, J.z.tobillo, 0], botR:[J.cadera_x, J.z.tobillo, 0]
+  };
+
+  const grupos = {};
+  for (const k of Object.keys(orig)) grupos[k] = [];
+  for (const [nombre, mesh] of Object.entries(por)) {
+    const d = destino(nombre); if (!d) continue;
+    const o = orig[d];
+    const g = mesh.geometry.clone();
+    g.applyMatrix4(mesh.matrixWorld);
+    g.translate(-o[0], -o[1], -o[2]);
+    const c = (mesh.material && mesh.material.color) ? mesh.material.color : new THREE.Color(0.7,0.6,0.5);
+    const n = g.attributes.position.count;
+    const arr = new Float32Array(n*3);
+    for (let i=0;i<n;i++){ arr[i*3]=c.r; arr[i*3+1]=c.g; arr[i*3+2]=c.b; }
+    g.setAttribute('color', new THREE.BufferAttribute(arr,3));
+    if (g.attributes.uv) g.deleteAttribute('uv');
+    grupos[d].push(g);
+  }
+  const proto = { alto, escala: 0.60 * escala / alto, mallas: {} };
+  for (const [k, lista] of Object.entries(grupos)) {
+    if (!lista.length) continue;
+    const merged = mergeGeometries(lista, false);
+    lista.forEach(g => g.dispose());
+    proto.mallas[k] = merged;
+  }
+  return proto;
+}
+
+// ---------------------------------------------------------------- estilos de ataque
+const ATAQUES = {
+  estocada:  { nombre:'estocada',     ritmo:1.15, cuerpo:0.10, brazo:-0.55, ante:-1.55, giro:0.10, dosManos:false, paso:0.55 },
+  tajo:      { nombre:'tajo vertical',ritmo:0.95, cuerpo:0.16, brazo:-2.05, ante:-0.30, giro:0.05, dosManos:false, paso:0.30 },
+  lateral:   { nombre:'hachazo',      ritmo:0.85, cuerpo:0.22, brazo:-1.10, ante:-0.55, giro:0.85, dosManos:false, paso:0.40 },
+  mazazo:    { nombre:'mazazo',       ritmo:0.70, cuerpo:0.30, brazo:-2.45, ante:-0.20, giro:0.40, dosManos:true,  paso:0.25 },
+  barrido:   { nombre:'barrido',      ritmo:0.62, cuerpo:0.26, brazo:-0.30, ante:-0.90, giro:1.15, dosManos:true,  paso:0.45 }
+};
+
+const POSE_BASE = {
+  cadL:0, cadR:0, rodL:0, rodR:0, tobL:0, tobR:0,
+  homLx:0, homLz:-0.30, homRx:0, homRz:0.16, codL:-0.42, codR:-0.90,
+  torsoX:0, torsoY:0, torsoZ:0, bob:0, sway:0
+};
+const POSE_QUIETA = POSE_BASE;
+function mezclar(a, b, k){ const o = {}; for (const c in a) o[c] = (a[c]||0) + ((b[c]||0)-(a[c]||0))*k; if (b.munR === undefined) o.munR = a.munR; o.giroL = (a.giroL||0) + ((b.giroL||0)-(a.giroL||0))*k; o.giroLz = (a.giroLz||0) + ((b.giroLz||0)-(a.giroLz||0))*k; o.hoja = b.hoja; return o; }
+const easeOutCubic = x => 1 - Math.pow(1-x, 3);
+const easeInQuad   = x => x*x;
+
+// Espejo de una pose de baile: izquierda<->derecha, y los canales laterales
+// (z, giro, balanceo) cambian de signo. munR no se espeja: la espada sigue en
+// la mano derecha.
+function espejoBaile(p) {
+  return {
+    cadL: p.cadR, cadR: p.cadL, cadLz: -p.cadRz, cadRz: -p.cadLz,
+    rodL: p.rodR, rodR: p.rodL, tobL: p.tobR, tobR: p.tobL,
+    homLx: p.homRx, homRx: p.homLx, homLz: -p.homRz, homRz: -p.homLz,
+    codL: p.codR, codR: p.codL,
+    torsoX: p.torsoX, torsoY: -p.torsoY, torsoZ: -p.torsoZ,
+    bob: p.bob || 0, sway: -p.sway, caida: 0,
+    munR: p.munR, cuelloX: p.cuelloX,
+  };
+}
+
+class Marioneta {
+  constructor(tipo, proto) {
+    this.tipo = tipo; this.estado = 'idle'; this.t = 0; this.fase = 0; this.atk = 0; this.tFall = 0;
+    this.estilo = ATAQUES[NPC[tipo].ataque];
+    this.pose = { ...POSE_QUIETA };
+    this.equipo = { arma: true, escudo: false };
+    this.clavePorte = '';
+    this.velPaso = 2.6;
+    this.root = new THREE.Group();
+    this.root.scale.setScalar(proto.escala);
+
+    const P = (x,y,z,parent) => { const g = new THREE.Group(); g.position.set(x,y,z); parent.add(g); return g; };
+    const put = (piv, key) => {
+      const g = proto.mallas[key]; if (!g) return null;
+      const m = new THREE.Mesh(g, MAT_SKIN());
+      m.castShadow = true; m.receiveShadow = true;
+      piv.add(m); return m;
+    };
+    const J = NPC[tipo].joints;
+    const R = this.root;
+
+    // cuerpo → pelvis → {piernas, torso → {brazos, cuello}}, igual que el juego
+    this.cuerpo = P(0,0,0,R);
+    this.pelvis = P(0, J.z.cadera, 0, this.cuerpo);
+
+    this.torso = P(0, J.z.cintura - J.z.cadera, 0, this.pelvis);
+    this.mTorso = put(this.torso,'torso');
+    this.peto = put(this.torso,'petoT');
+    this.espaldaG = P(0, 0, 0, this.torso);
+    put(this.espaldaG, 'espalda');
+
+    this.homT = put(this.torso,'homT');
+    this.mochilaP = put(this.torso,'mochila');
+    this.cuello = P(0, J.z.cuello - J.z.cintura, 0, this.torso);
+    put(this.cuello,'cuello');
+    this.casco = put(this.cuello,'casco');
+    this.peloG = put(this.cuello,'pelo');
+    if (this.casco) this.casco.scale.setScalar(0.94);
+
+    this.vainaG = P(0, 0, 0, this.pelvis);
+    put(this.vainaG, 'vaina');
+
+    this.cadL = P(-J.cadera_x, 0, 0, this.pelvis); this.cadR = P(J.cadera_x, 0, 0, this.pelvis);
+    this.rodL = P(0, J.z.rodilla - J.z.cadera, 0, this.cadL);
+    this.rodR = P(0, J.z.rodilla - J.z.cadera, 0, this.cadR);
+    this.tobL = P(0, J.z.tobillo - J.z.rodilla, 0, this.rodL);
+    this.tobR = P(0, J.z.tobillo - J.z.rodilla, 0, this.rodR);
+    put(this.cadL,'cadL'); put(this.cadR,'cadR');
+    put(this.rodL,'rodL'); put(this.rodR,'rodR');
+    put(this.tobL,'tobL'); put(this.tobR,'tobR');
+    this.faldL = put(this.cadL,'faldL'); this.faldR = put(this.cadR,'faldR');
+    this.grebL = put(this.rodL,'grebL'); this.grebR = put(this.rodR,'grebR');
+    this.botL = put(this.tobL,'botL'); this.botR = put(this.tobR,'botR');
+    this.pies = [];
+    for (const g of [this.tobL, this.tobR]) {
+      const malla = g.children.find(o => o.isMesh);
+      if (malla) { malla.geometry.computeBoundingBox(); this.pies.push({grupo: g, malla}); }
+    }
+
+    this.homL = P(-J.hombro_x, J.z.hombro - J.z.cintura, 0, this.torso);
+    this.homR = P(J.hombro_x, J.z.hombro - J.z.cintura, 0, this.torso);
+    this.codL = P(0, J.z.codo - J.z.hombro, 0, this.homL);
+    this.codR = P(0, J.z.codo - J.z.hombro, 0, this.homR);
+    this.munL = P(0, J.z.muneca - J.z.codo, 0, this.codL);
+    this.munR = P(0, J.z.muneca - J.z.codo, 0, this.codR);
+    put(this.homL,'homL'); put(this.homR,'homR');
+    put(this.codL,'codL'); put(this.codR,'codR');
+    this.bracL = put(this.codL,'bracL'); this.bracR = put(this.codR,'bracR');
+    this.homAL = put(this.homL,'homAL'); this.homAR = put(this.homR,'homAR');
+    this.manoL = put(this.munL,'munL');
+    this.manoR = put(this.munR,'munR');
+    this.guantL = put(this.munL,'guantL'); this.guantR = put(this.munR,'guantR');
+    this.escudoG = P(0, 0, 0, this.munL);   // grupo propio: gira el escudo, no el brazo
+    this.escudo = put(this.escudoG,'escL');
+    this.armaG = P(0, 0, 0, this.munR);
+    this.armaG.rotation.x = 0.30;           // positiva = hoja hacia atrás: no barre el suelo
+    this.armaP = put(this.armaG,'armaR');
+
+    this.aplicarEquipo();
+  }
+
+  setEstado(e) {
+    if (e === this.estado) return;
+    if (this.estado === 'dance' || this.estado === 'bachata') {   // el baile mueve la raíz
+      this.armaG.visible = true;
+      this.root.position.x = 0; this.root.position.z = 0; this.root.rotation.x = 0; this.root.rotation.y = 0;
+    }
+    this.estado = e; this.t = 0; this.atk = 0; this.tFall = 0;
+    if (e === 'attacking') this.elegirVariante(this.equipo.arma ? 3 : 4);
+    if (e === 'defending') this.elegirVariante(2);
+  }
+
+  aplicarEquipo() {
+    this.equipo = { arma: EQUIPO.arma, escudo: EQUIPO.escudo };
+    if (this.peto) this.peto.visible = EQUIPO.peto;
+    if (this.casco) this.casco.visible = EQUIPO.casco;
+    // El pelo solo se oculta con el casco CERRADO. Un capirote o una capucha van
+  // al mismo grupo de la cabeza y no deben dejar al personaje calvo.
+  if (this.peloG) this.peloG.visible = !(EQUIPO.casco && EQUIPO.cascoCierra !== false);
+    if (this.escudo) this.escudo.visible = EQUIPO.escudo;
+    if (this.armaP) this.armaP.visible = EQUIPO.arma;
+    for (const k of ['homT','homAL','homAR','guantL','guantR','bracL','bracR','faldL','faldR','grebL','grebR','botL','botR']) {
+      if (this[k]) this[k].visible = EQUIPO.armadura;
+    }
+    if (this.mochilaP) this.mochilaP.visible = EQUIPO.mochila;
+  }
+
+  update(dt) {
+    this.t += dt;
+    const S = this.estado;
+    if (S === 'walking') this.fase += dt * Math.min(21, Math.max(3.2, Math.PI * this.velPaso / 0.282));
+    // En el banco el ataque SE REPITE: la pose vuelve al reposo hacia a = 0,80,
+  // así que reiniciar en a = 0 no da salto. En el juego dura 500 ms y para.
+  if (S === 'attacking') {
+    this.atk += dt / (0.55 / this.estilo.ritmo);
+    if (this.atk >= 1) {                     // en el banco el golpe se repite:
+      this.atk = 0;                          // cada vuelta estrena variante
+      this.elegirVariante(this.equipo.arma ? 3 : 4);
+    }
+  }
+    if (S === 'fallen') this.tFall = Math.min(1, this.tFall + dt / 0.55);
+
+    if (S === 'fallen') {
+      this.root.rotation.x = -Math.PI * 0.5 * easeOutCubic(this.tFall);
+    } else {
+      this.root.rotation.x += (0 - this.root.rotation.x) * Math.min(1, dt / 0.12);
+    }
+
+    // El baile no se suaviza: la pose ya es una función continua del tiempo y
+    // el filtro de 85 ms se come justo los acentos del ritmo.
+    this.pose = (S === 'dance')
+      ? this.poseObjetivo()
+      : mezclar(this.pose, this.poseObjetivo(), Math.min(1, dt / 0.085));
+    this.aplicar(this.pose);
+    if (S !== 'fallen') this.apoyarEnSuelo();
+  }
+
+  /** Sin IK el pie es rígido: se mide el punto más bajo y se sube el cuerpo lo justo. */
+  apoyarEnSuelo() {
+    if (!this.pies || !this.pies.length) return;
+    this.root.updateMatrixWorld(true);
+    const v = new THREE.Vector3();
+    let bajo = Infinity;
+    for (const { grupo, malla } of this.pies) {
+      const caja = malla.geometry.boundingBox;
+      if (!caja) continue;
+      for (let i = 0; i < 8; i++) {
+        v.set(i & 1 ? caja.max.x : caja.min.x, i & 2 ? caja.max.y : caja.min.y, i & 4 ? caja.max.z : caja.min.z);
+        grupo.localToWorld(v);
+        if (v.y < bajo) bajo = v.y;
+      }
+    }
+    if (isFinite(bajo)) this.cuerpo.position.y -= bajo / this.root.scale.y;
+  }
+
+
+  // --- baile ---------------------------------------------------------------
+  // Cuatro poses por ciclo de ocho tiempos a 120 ppm (4 s). Cada pose se
+  // SOSTIENE el 45 % de sus dos tiempos y entra en el 55 % restante: sostener
+  // es lo que hace que se lea como baile y no como una masa que oscila. El
+  // acento de cada tiempo lo llevan las rodillas; el cuerpo baja solo porque
+  // `apoyarEnSuelo` lo deja en el suelo pase lo que pase.
+  // --- baile: cuatro gestos de Michael Jackson -----------------------------
+  // 16 tiempos a 120 ppm (8 s). El baile necesita mover la RAÍZ (desplazar,
+  // inclinar y girar el muñeco entero), y la raíz no es una pose: se toca
+  // desde aquí, antes de aplicar, y se devuelve a cero al salir del estado.
+  static BAILES = [
+    // 1 · MOONWALK: peso en una pierna, puntera de la otra marcando el tiempo
+    { cadL: -0.02, cadR: -0.02, rodL: 0.30, rodR: 0.12, tobL: 0.10, tobR: 0.34,
+      homRx: -0.12, homRz: 0.34, codR: -0.55,
+      homLx: -0.16, homLz: -0.36, codL: -0.60,
+      torsoX: 0.06, torsoY: -0.10, torsoZ: -0.06, bob: 0, sway: -0.014, caida: 0,
+      munR: 0.40, cuelloX: 0.12 },
+    // 2 · ANTI-GRAVEDAD: cuerpo recto, brazos abiertos, pies planos
+    { cadL: 0, cadR: 0, rodL: 0.08, rodR: 0.08, tobL: 0, tobR: 0,
+      homRx: -0.30, homRz: 1.35, codR: -0.15,
+      homLx: -0.30, homLz: -1.35, codL: -0.15,
+      torsoX: -0.10, torsoY: 0, torsoZ: 0, bob: 0, sway: 0, caida: 0,
+      munR: 0.10, cuelloX: -0.18 },
+    // 3 · GIRO: brazos recogidos, pierna cruzada
+    { cadL: -0.10, cadR: 0.06, rodL: 0.34, rodR: 0.10, tobL: 0.16, tobR: 0.06,
+      homRx: -0.55, homRz: 0.55, codR: -1.70,
+      homLx: -0.40, homLz: -0.70, codL: -1.40,
+      torsoX: 0.04, torsoY: 0.18, torsoZ: 0, bob: 0, sway: 0, caida: 0,
+      munR: 0.20, cuelloX: 0 },
+    // 4 · PUNTA + mano al sombrero
+    { cadL: -0.04, cadR: -0.04, rodL: 0.10, rodR: 0.10, tobL: 0.62, tobR: 0.62,
+      homRx: -1.35, homRz: 0.30, codR: -2.00,
+      homLx: -0.20, homLz: -1.05, codL: -0.35,
+      torsoX: -0.06, torsoY: 0.14, torsoZ: -0.10, bob: 0, sway: 0.010, caida: 0,
+      munR: 0.55, cuelloX: -0.10 },
+  ];
+
+  // --- bachata: paso básico lateral, 8 tiempos a 120 ppm -------------------
+  // Un paso por tiempo: derecha, cierra, derecha, TAP. La segunda mitad es el
+  // mismo barrido al otro lado (espejoBaile). El "pop" de bachata va en el
+  // tiempo 4 y en el 8: cadera al lado, hombro al contrario, y el pie que no
+  // pesa marca con la puntera.
+  static BACHATA = [
+    // 1 · abre derecha
+    { cadL: -0.04, cadR: -0.02, cadLz: -0.02, cadRz: 0.26, rodL: 0.18, rodR: 0.22,
+      tobL: 0.06, tobR: 0.12,
+      homRx: -1.05, homRz: 0.85, codR: -1.35, homLx: -0.35, homLz: -0.85, codL: -1.05,
+      torsoX: 0.04, torsoY: -0.06, torsoZ: 0.06, bob: 0, sway: -0.010, caida: 0,
+      munR: 0.35, cuelloX: 0.02 },
+    // 2 · cierra izquierda, el peso viaja
+    { cadL: -0.02, cadR: -0.06, cadLz: -0.14, cadRz: 0.10, rodL: 0.30, rodR: 0.10,
+      tobL: 0.18, tobR: 0.05,
+      homRx: -1.15, homRz: 0.75, codR: -1.45, homLx: -0.30, homLz: -0.75, codL: -0.95,
+      torsoX: 0.03, torsoY: 0.08, torsoZ: -0.08, bob: 0, sway: 0.014, caida: 0,
+      munR: 0.25, cuelloX: -0.04 },
+    // 3 · abre otra vez
+    { cadL: -0.04, cadR: -0.02, cadLz: -0.02, cadRz: 0.22, rodL: 0.16, rodR: 0.28,
+      tobL: 0.05, tobR: 0.14,
+      homRx: -1.02, homRz: 0.88, codR: -1.32, homLx: -0.38, homLz: -0.86, codL: -1.08,
+      torsoX: 0.04, torsoY: -0.08, torsoZ: 0.08, bob: 0, sway: -0.008, caida: 0,
+      munR: 0.38, cuelloX: 0.03 },
+    // 4 · TAP izquierda y cadera al aire (el pop)
+    { cadL: -0.06, cadR: -0.02, cadLz: -0.16, cadRz: 0.08, rodL: 0.36, rodR: 0.06,
+      tobL: 0.40, tobR: 0.02,
+      homRx: -0.92, homRz: 0.98, codR: -1.22, homLx: -0.48, homLz: -0.92, codL: -1.15,
+      torsoX: 0.02, torsoY: 0.16, torsoZ: -0.16, bob: 0, sway: 0.024, caida: 0,
+      munR: 0.15, cuelloX: -0.08 },
+  ];
+
+  poseBachata() {
+    this.armaG.visible = false;              // bailar con espada se lee como esgrima
+    const P = Marioneta.BACHATA;
+    const c = (this.t * 2) % 8;                       // 8 tiempos = 4 s
+    const i = Math.floor(c) % 8, f = c % 1;
+    const k = Math.min(1, Math.max(0, (f - 0.30) / 0.70));
+    const s = k * k * (3 - 2 * k);
+    const lista = [P[0], P[1], P[2], P[3], espejoBaile(P[0]), espejoBaile(P[1]),
+                   espejoBaile(P[2]), espejoBaile(P[3])];
+    const a = lista[i], b = lista[(i + 1) % 8];
+    const p = {};
+    for (const clave in a) p[clave] = a[clave] + (b[clave] - a[clave]) * s;
+    // el cuerpo viaja a un lado y al otro: eso es lo que se ve de bachata
+    const R = this.root;
+    const vaiven = Math.PI * c / 4;                 // un barrido por compás
+    R.position.x = 0.15 * Math.sin(vaiven);
+    R.position.z = 0; R.rotation.x = 0; R.rotation.y = 0;
+    // La cadera va por delante del paso y el pecho la persigue con desfase:
+    // eso es el ocho de bachata. Sin desfase solo se balancea de lado.
+    p.sway = 0.052 * Math.sin(vaiven);                 // la cadera, ancha
+    p.torsoZ = -0.06 * Math.sin(vaiven);               // el hombro, casi quieto
+    p.torsoY = 0.22 * Math.sin(vaiven + Math.PI / 2);   // la pelvis gira en ochos
+    // acento de cada tiempo, algo más seco que en el vals
+    const golpe = Math.abs(Math.sin(Math.PI * c));
+    p.rodL += 0.08 * golpe; p.rodR += 0.08 * golpe;
+    return p;
+  }
+
+  poseBaile() {
+    this.armaG.visible = false;
+    const c = (this.t * 2) % 16;                    // tiempos
+    const P = Marioneta.BAILES || this.constructor.BAILES;
+    const n = P.length;
+    const sec = Math.floor(c / 4) % n;
+    const u = (c % 4) / 4;
+    const f = (c % 4) / 4;
+    const k = Math.min(1, Math.max(0, (f - 0.30) / 0.70));
+    const s = k * k * (3 - 2 * k);
+    const a = P[sec], b = P[(sec + 1) % n];
+    const p = {};
+    for (const clave in a) p[clave] = a[clave] + (b[clave] - a[clave]) * s;
+    // acento de cada tiempo
+    const golpe = Math.abs(Math.sin(Math.PI * c));
+    p.rodL += 0.10 * golpe; p.rodR += 0.10 * golpe;
+
+    // --- raíz ---
+    const R = this.root;
+    if (sec === 0) {                                  // moonwalk: desliza atrás
+      R.position.z = -0.42 * u; R.rotation.x = 0; R.rotation.y = 0;
+      p.tobL = 0.10 + 0.30 * u; p.tobR = 0.34 - 0.24 * u;
+    } else if (sec === 1) {                           // antigravedad: inclina
+      R.position.z = -0.42 * (1 - u);
+      const lean = 0.60 * Math.sin(Math.PI * u);
+      R.rotation.x = lean; R.rotation.y = 0;
+      p.tobL -= lean; p.tobR -= lean;                 // el pie se queda plano
+    } else if (sec === 2) {                           // giro completo
+      R.position.z = 0; R.rotation.x = 0;
+      R.rotation.y = 2 * Math.PI * (u * u * (3 - 2 * u));
+    } else {                                          // punta
+      R.position.z = 0; R.rotation.x = 0; R.rotation.y = 0;
+    }
+    return p;
+  }
+
+  poseObjetivo() {
+    switch (this.estado) {
+      case 'dance':     return this.poseBaile();
+      case 'bachata':   return this.poseBachata();
+      case 'walking':   return this.poseAndar();
+      case 'attacking': return this.poseAtacar();
+      case 'defending': return this.poseDefender();
+      case 'fallen':    return this.poseCaido();
+      default:          return this.poseQuieto();
+    }
+  }
+
+  poseAndar() {
+    const k = Math.min(1.35, (this.estilo.cuerpo || 0.16) / 0.16);
+    const f = this.fase;
+    const pierna = th => ({
+      cad: 0.44 * Math.sin(th) * k,
+      rod: 0.10 + 1.05 * Math.pow(Math.max(0, -Math.cos(th)), 2),
+      tob: -0.22 + 0.34 * Math.max(0, Math.sin(th - 0.5))
+    });
+    const izq = pierna(f), der = pierna(f + Math.PI);
+    const dos = Math.cos(2*f);
+    return {
+      cadL: izq.cad, cadR: der.cad, rodL: izq.rod, rodR: der.rod, tobL: izq.tob, tobR: der.tob,
+      homLx: -0.55*Math.sin(f), homLz: -0.30,
+      homRx: -0.32 + 0.16*Math.sin(f), homRz: 0.26,
+      codL: -0.34 - 0.30*Math.max(0, Math.sin(f)),
+      codR: -0.88 - 0.14*Math.max(0, -Math.sin(f)),
+      torsoX: 0.05, torsoY: -0.09*Math.sin(f), torsoZ: 0.02*dos,
+      bob: -0.80*Math.abs(Math.sin(f)), sway: 0.30*Math.sin(f), hoja: 0.85  // igual que en reposo
+    };
+  }
+
+  poseAtacar() {
+    // Con arco no hay tajo: hay disparo, y ese sí usa los dos brazos.
+    if (EQUIPO.arco) return this.poseArco();
+    // Variantes: con filo tajo, lateral y estocada; sin nada jab, cruzado,
+    // gancho y patada. La variante se sortea al EMPEZAR el golpe.
+    const vs = this.equipo.arma
+      ? [this.poseTajo, this.poseTajoLateral, this.poseEstocada]
+      : [this.poseJab, this.posePunetazo, this.poseGancho, this.posePatada];
+    return vs[this.variante % vs.length].call(this);
+  }
+
+  nombreVariante() {
+    const arma = this.equipo.arma ? ['tajo', 'lateral', 'estocada']
+                                  : ['jab', 'cruzado', 'gancho', 'patada'];
+    const def = this.equipo.escudo ? ['escudo', 'escudo-alto'] : ['guardia', 'esquiva'];
+    if (this.estado === 'attacking') {
+      if (EQUIPO.arco) return 'disparo';
+      return arma[this.variante % arma.length];
+    }
+    if (this.estado === 'defending') return def[this.variante % def.length];
+    return this.estado;
+  }
+
+  /** Otra variante distinta de la anterior: se sortea entre las n-1 restantes. */
+  elegirVariante(n) {
+    if (n < 2) { this.variante = 0; return; }
+    const previa = this.variante % n;
+    const otra = Math.floor(Math.random() * (n - 1));
+    this.variante = otra >= previa ? otra + 1 : otra;
+  }
+
+  /**
+   * Disparo de arco. No es un golpe: el arco se levanta con el brazo de la
+   * empuñadura, la otra mano engancha y TIRA de la cuerda hasta la cara, se
+   * sostiene la puntería y al soltar la mano de la cuerda sale hacia atrás
+   * mientras el arco pega un tirón. Intervienen los dos brazos y el torso.
+   *
+   *   0,00-0,28  sube el arco, la mano de cuerda va al enganche
+   *   0,28-0,56  apertura: el codo de cuerda se cierra hasta la mejilla
+   *   0,56-0,66  puntería (se sostiene, con un temblor mínimo)
+   *   0,66-0,74  suelta: la mano de cuerda sale atrás, el arco pega el tirón
+   *   0,74-1,00  vuelve al reposo
+   */
+  poseArco() {
+    const a = this.atk;
+    const alza = easeOutCubic(Math.min(1, a / 0.28));
+    const abre = a > 0.28 ? easeOutCubic(Math.min(1, (a - 0.28) / 0.28)) : 0;
+    const suelta = a > 0.66 ? easeOutCubic(Math.min(1, (a - 0.66) / 0.08)) : 0;
+    const vuelve = a > 0.74 ? easeOutCubic(Math.min(1, (a - 0.74) / 0.26)) : 0;
+    const peso = 1 - vuelve;
+    const tenso = abre * (1 - suelta);              // cuerda tensa
+    const temblor = tenso * Math.sin(this.t * 34) * 0.012;
+    return {
+      // piernas abiertas, peso repartido: el arco se abre con el cuerpo
+      cadL: 0.12 * alza * peso, cadR: -0.10 * alza * peso,
+      rodL: 0.16 * alza * peso, rodR: 0.10 * alza * peso,
+      tobL: 0.05 * alza * peso, tobR: 0.04 * alza * peso,
+      // BRAZO DEL ARCO (derecho): sube estirado al frente y aguanta
+      homRx: (-1.56 * alza - 0.05 * suelta) * peso,
+      homRz: (0.16 - 0.14 * alza) * peso,
+      codR: (-0.55 + 0.46 * alza) * peso,
+      // BRAZO DE LA CUERDA (izquierdo): sube, engancha y se cierra a la cara
+      homLx: (-1.46 * alza - 0.12 * abre + 0.40 * suelta) * peso,
+      homLz: (-0.30 + 0.22 * alza) * peso,
+      codL: (-0.42 - 0.72 * alza - 1.62 * abre + 1.20 * suelta) * peso,
+      // el torso se atraviesa y se abre al soltar; el pecho va delante
+      torsoX: (-0.07 * alza + 0.20 * suelta) * peso,
+      torsoY: (0.34 * alza - 0.12 * tenso) * peso + temblor,
+      torsoZ: 0.04 * alza * peso,
+      // el tirón del arco al soltar
+      bob: (-0.14 * alza + 0.10 * suelta) * peso,
+      sway: 0.05 * alza * peso,
+      // el arco va casi vertical en la mano (hoja = ángulo en el mundo)
+      hoja: (0.16 + 0.10 * suelta) * peso,
+      munR: 0.05 * peso,
+    };
+  }
+
+  poseTajo() {
+    const a = this.atk;
+    // 0,00-0,30 carga · 0,30-0,44 golpe · 0,44-1 vuelta
+    const arriba = easeOutCubic(Math.min(1, a / 0.30));
+    const golpe = a > 0.30 ? easeInQuad(Math.min(1, (a - 0.30) / 0.14)) : 0;
+    // el golpe se sostiene 0,44-0,52 para que el ojo vea la punta al frente;
+    // la vuelta ocupa el resto y termina justo en a = 0,80
+    const vuelve = a > 0.52 ? easeOutCubic(Math.min(1, (a - 0.52) / 0.28)) : 0;
+    const peso = 1 - vuelve;                    // vuelve ENTERO al reposo
+    const alza = arriba * (1 - golpe);           // mano arriba y abierta
+    return {
+      cadL: 0.10 * alza - 0.26 * golpe, cadR: -0.08 * alza + 0.16 * golpe,
+      rodL: 0.14 * alza + 0.26 * golpe, rodR: 0.10 * alza,
+      tobL: 0.04 * alza, tobR: 0.03 * alza,
+      // El hombro sube POR FUERA (homRz positivo lo separa del cuerpo): la hoja
+      // barre por el costado, no por delante del pecho ni por las piernas.
+      homRx: (-2.10 * alza - 1.05 * golpe) * peso,
+      // ...y al golpear CRUZA al otro lado: sin esto el tajo es un hachazo
+      // vertical pegado al costado, que era lo que se veía como 'clavarse la espada'.
+      homRz: (0.18 + 0.58 * alza - 0.62 * golpe) * peso,
+      codR: (-1.75 * alza - 0.30 * golpe) * peso,
+      homLx: (0.14 * alza - 0.24 * golpe) * peso, homLz: -0.34,
+      codL: -0.90,
+      // el pecho se abre al cargar y se cierra al golpear; la cadera, al revés
+      torsoX: (-0.12 * alza + 0.26 * golpe) * peso,
+      torsoY: (-0.26 * alza + 0.52 * golpe) * peso,
+      torsoZ: 0.05 * golpe,
+      bob: -0.20 * golpe, sway: -0.14 * golpe, caida: 0,
+      // La muñeca SNAP en el golpe: medido, con munR = -0,60 la punta queda a la
+      // altura de la mano y 0,30 delante = hoja horizontal apuntando al frente.
+      // Eso es lo que busca un tajo: terminar con el filo delante, no colgando.
+      munR: 0.16 - 0.76 * golpe * peso,
+    };
+  }
+
+  poseTajoLateral() {
+    const a = this.atk;
+    const carga = easeOutCubic(Math.min(1, a / 0.26));
+    const golpe = a > 0.26 ? easeInQuad(Math.min(1, (a - 0.26) / 0.14)) : 0;
+    const vuelve = a > 0.50 ? easeOutCubic(Math.min(1, (a - 0.50) / 0.30)) : 0;
+    const peso = 1 - vuelve;
+    const atras = carga * (1 - golpe);
+    return {
+      cadL: 0.10 * atras - 0.18 * golpe, cadR: -0.08 * atras + 0.14 * golpe,
+      rodL: 0.14 * atras + 0.20 * golpe, rodR: 0.10 * atras,
+      tobL: 0.04 * atras, tobR: 0.03 * atras,
+      homRx: (-1.10 * atras - 1.25 * golpe) * peso,
+      homRz: (1.45 * atras - 1.05 * golpe) * peso,
+      codR: (-1.05 * atras - 0.25 * golpe) * peso,
+      homLx: (0.20 * atras - 0.30 * golpe) * peso, homLz: -0.30,
+      codL: -0.70,
+      torsoX: (-0.06 * atras + 0.10 * golpe) * peso,
+      torsoY: (-0.40 * atras + 0.62 * golpe) * peso,
+      torsoZ: 0.05 * golpe,
+      bob: -0.14 * golpe, sway: -0.10 * golpe, caida: 0,
+      munR: 0.20 * atras - 0.45 * golpe,
+    };
+  }
+
+  poseEstocada() {
+    const a = this.atk;
+    const carga = easeOutCubic(Math.min(1, a / 0.30));
+    const golpe = a > 0.30 ? easeInQuad(Math.min(1, (a - 0.30) / 0.12)) : 0;
+    const vuelve = a > 0.50 ? easeOutCubic(Math.min(1, (a - 0.50) / 0.30)) : 0;
+    const peso = 1 - vuelve;
+    const atras = carga * (1 - golpe);
+    return {
+      cadL: -0.55 * golpe - 0.10 * atras, cadR: 0.28 * golpe,
+      rodL: 0.10 * atras + 0.34 * golpe, rodR: 0.18 * golpe,
+      tobL: 0.10 * golpe, tobR: 0.16 * golpe,
+      homRx: (-0.55 * atras - 1.55 * golpe) * peso,
+      homRz: (0.10 + 0.10 * atras) * peso,
+      codR: -1.85 * atras * peso,
+      homLx: (0.30 * atras - 0.40 * golpe) * peso, homLz: -0.45,
+      codL: -1.30 + 0.30 * golpe,
+      torsoX: (-0.10 * atras + 0.22 * golpe) * peso,
+      torsoY: (-0.25 * atras + 0.30 * golpe) * peso,
+      torsoZ: 0,
+      bob: -0.10 * golpe, sway: 0, caida: 0,
+      munR: 0.20 - 0.80 * golpe,   // medido: en el brazo extendido la hoja necesita -0,60
+    };
+  }
+
+  poseJab() {
+    const a = this.atk;
+    const carga = easeOutCubic(Math.min(1, a / 0.16));
+    const golpe = a > 0.16 ? easeInQuad(Math.min(1, (a - 0.16) / 0.12)) : 0;
+    const vuelve = a > 0.42 ? easeOutCubic(Math.min(1, (a - 0.42) / 0.36)) : 0;
+    const peso = 1 - vuelve;
+    const atras = carga * (1 - golpe);
+    return {
+      cadL: 0.06 * carga - 0.16 * golpe, cadR: -0.05 * carga + 0.10 * golpe,
+      rodL: 0.14 * carga + 0.14 * golpe, rodR: 0.12 * carga,
+      tobL: 0.04 * carga, tobR: 0.04 * carga,
+      homLx: (-1.10 * atras - 1.60 * golpe) * peso, homLz: -0.30,
+      codL: -1.95 * atras * peso,
+      homRx: (-0.75 - 0.10 * golpe) * peso, homRz: 0.30,
+      codR: -2.10 * peso,
+      torsoX: (0.05 * carga + 0.10 * golpe) * peso,
+      torsoY: (0.20 * atras - 0.30 * golpe) * peso,
+      torsoZ: 0.03 * golpe,
+      bob: -0.10 * golpe, sway: 0.04 * golpe, caida: 0, munR: 0.20,
+    };
+  }
+
+  poseGancho() {
+    const a = this.atk;
+    const carga = easeOutCubic(Math.min(1, a / 0.22));
+    const golpe = a > 0.22 ? easeInQuad(Math.min(1, (a - 0.22) / 0.14)) : 0;
+    const vuelve = a > 0.46 ? easeOutCubic(Math.min(1, (a - 0.46) / 0.34)) : 0;
+    const peso = 1 - vuelve;
+    const atras = carga * (1 - golpe);
+    return {
+      cadL: 0.08 * carga - 0.10 * golpe, cadR: -0.08 * carga + 0.16 * golpe,
+      rodL: 0.16 * carga + 0.10 * golpe, rodR: 0.14 * carga,
+      tobL: 0.05 * carga, tobR: 0.06 * carga,
+      homLx: (-0.90 * atras - 1.05 * golpe) * peso,
+      homLz: (-1.05 * atras - 0.25 * golpe) * peso,
+      codL: -1.45 * peso,
+      homRx: (-0.80 - 0.10 * golpe) * peso, homRz: 0.28,
+      codR: -2.05 * peso,
+      torsoX: (0.06 * carga + 0.06 * golpe) * peso,
+      torsoY: (0.30 * atras - 0.55 * golpe) * peso,
+      torsoZ: 0.05 * golpe,
+      bob: -0.12 * golpe, sway: 0.05 * golpe, caida: 0, munR: 0.25,
+    };
+  }
+
+  posePatada() {
+    const a = this.atk;
+    const carga = easeOutCubic(Math.min(1, a / 0.26));
+    const golpe = a > 0.26 ? easeInQuad(Math.min(1, (a - 0.26) / 0.14)) : 0;
+    const vuelve = a > 0.52 ? easeOutCubic(Math.min(1, (a - 0.52) / 0.30)) : 0;
+    const peso = 1 - vuelve;
+    const sube = Math.min(1, carga + 0.6 * golpe) * peso;
+    return {
+      cadL: 0.10 * sube, rodL: 0.30 * sube, tobL: 0.10 * sube,
+      cadR: -1.40 * sube, rodR: 1.15 * sube * (1 - 1.00 * golpe), tobR: -0.20 * golpe,
+      homRx: 0.30 * sube, homRz: (0.45 + 0.40 * sube) * peso, codR: -0.75 * peso,
+      homLx: (-0.95 * sube) * peso, homLz: -0.75 * peso, codL: -0.90 * peso,
+      torsoX: -0.30 * sube * peso, torsoY: 0.10 * sube * peso, torsoZ: 0,
+      bob: -0.05 * sube, sway: -0.06 * sube, caida: 0, hoja: -0.05,
+    };
+  }
+  posePunetazo() {
+    const a = this.atk;
+    const carga  = easeOutCubic(Math.min(1, a / 0.22));
+    const golpe  = a > 0.22 ? easeInQuad(Math.min(1, (a - 0.22) / 0.14)) : 0;
+    const vuelve = a > 0.48 ? easeOutCubic(Math.min(1, (a - 0.48) / 0.40)) : 0;
+    const peso = 1 - 0.5*vuelve, atras = carga*(1 - golpe);
+    return {
+      cadL: 0.10*carga - 0.26*golpe, cadR: -0.10*carga + 0.16*golpe,
+      rodL: 0.18*carga + 0.22*golpe, rodR: 0.12*carga,
+      tobL: 0.04*carga, tobR: 0.04*carga,
+      homRx: (-0.95*atras - 1.55*golpe)*peso, homRz: (0.20 - 0.26*golpe)*peso,
+      codR:  (-2.00*carga + 2.00*golpe)*peso,
+      homLx: (-0.55*carga - 0.25*golpe)*peso, homLz: -0.40,
+      codL:  -1.95*carga - 0.30,
+      torsoX: (0.10*carga + 0.16*golpe)*peso,
+      torsoY: (0.26*atras - 0.44*golpe)*peso,
+      torsoZ: 0.04*golpe, bob: -0.18*golpe, sway: -0.14*golpe
+    };
+  }
+
+  poseDefender() {
+    const vs = this.equipo.escudo
+      ? [this.poseBloqueoEscudo, this.poseBloqueoAlto]
+      : [this.poseGuardiaBrazos, this.poseEsquiva];
+    return vs[this.variante % vs.length].call(this);
+  }
+
+  poseBloqueoEscudo() {
+    const r = Math.sin(this.t * 1.5);
+    return {
+      cadL: 0.22, cadR: -0.14, rodL: 0.34, rodR: 0.14, tobL: 0.12, tobR: 0.04,
+      homLx: -1.10 - 0.03*r, homLz: 0.55, giroL: 5.32, giroLz: 0.76, homRx: -0.35, homRz: 0.26,
+      codL: -1.45, codR: -0.90,
+      torsoX: 0.14, torsoY: -0.20, torsoZ: 0.02*r,
+      bob: -0.45 + 0.02*r, sway: -0.12, hoja: -0.05
+    };
+  }
+
+  poseBloqueoAlto() {
+    const r = Math.sin(this.t * 1.5);
+    return {
+      cadL: 0.18, cadR: -0.10, rodL: 0.30, rodR: 0.16, tobL: 0.10, tobR: 0.05,
+      homLx: -2.15 - 0.03 * r, homLz: 0.45, giroL: -1.18, giroLz: 0.44,
+      codL: -0.55,
+      homRx: -0.40, homRz: 0.30, codR: -0.95,
+      torsoX: 0.10, torsoY: -0.16, torsoZ: 0.02 * r,
+      bob: -0.40 + 0.02 * r, sway: -0.10, caida: 0, hoja: -0.05,
+    };
+  }
+
+  poseEsquiva() {
+    const r = Math.sin(this.t * 1.8);
+    return {
+      cadL: 0.34, cadR: -0.22, rodL: 0.42, rodR: 0.26, tobL: 0.16, tobR: 0.10,
+      homLx: -0.55, homLz: -0.45, codL: -1.85,
+      homRx: -0.45, homRz: 0.35, codR: -1.95,
+      torsoX: -0.30 + 0.02 * r, torsoY: -0.12, torsoZ: 0.10,
+      bob: -0.55, sway: -0.16, caida: 0, hoja: -0.05,
+    };
+  }
+  poseGuardiaBrazos() {
+    const r = Math.sin(this.t * 1.7);
+    return {
+      cadL: 0.20, cadR: -0.12, rodL: 0.36, rodR: 0.22, tobL: 0.12, tobR: 0.06,
+      homLx: -1.20 - 0.03*r, homLz: -0.34, homRx: -1.05 - 0.03*r, homRz: 0.30,
+      codL: -2.05, codR: -2.05,
+      torsoX: 0.18, torsoY: -0.06, torsoZ: 0.02*r,
+      bob: -0.60 + 0.02*r, sway: -0.06, hoja: -0.05
+    };
+  }
+
+  poseQuieto() {
+    const r = Math.sin(this.t * 1.9);
+    return {
+      cadL: 0.04, cadR: -0.03, rodL: 0.06, rodR: 0.04, tobL: 0, tobR: 0,
+      // El brazo cuelga y la espada va atrás, inclinada: con el codo doblado
+      // hasta delante de la barriga y la hoja recta hacia abajo, el tipo
+      // parecía llevar un paraguas.
+      homLx: 0.04*r, homLz: -0.30, homRx: -0.06 + 0.03*r, homRz: 0.16,
+      codL: -0.42, codR: -0.55,
+      torsoX: 0.02*r, torsoY: 0.02*Math.sin(this.t*0.7), torsoZ: 0,
+      bob: 0.05*r, sway: 0.02*r
+    };
+  }
+
+  poseCaido() {
+    return {
+      cadL: 0.16, cadR: -0.12, rodL: 0.30, rodR: 0.16, tobL: 0.10, tobR: 0.06,
+      homLx: 0.20, homLz: -1.00, homRx: 0.20, homRz: 1.00,
+      codL: -0.45, codR: -0.45,
+      torsoX: 0, torsoY: 0, torsoZ: 0, bob: 0, sway: 0
+    };
+  }
+
+  aplicar(p) {
+    this.cadL.rotation.set(p.cadL, 0, p.cadLz || 0);
+    this.cadR.rotation.set(p.cadR, 0, p.cadRz || 0);
+    // rodilla: hacia atrás = rotación positiva en este modelo
+    this.rodL.rotation.x = p.rodL; this.rodR.rotation.x = p.rodR;
+    this.tobL.rotation.x = p.tobL;  this.tobR.rotation.x = p.tobR;
+    // hoja = muñeca + hombro + codo: si la pose fija el ángulo de la hoja, se despeja
+    // porte: al pelear, espada en mano y escudo en el brazo; el resto,
+    // espada envainada y escudo a la espalda
+    const peleando = this.estado === 'attacking' || this.estado === 'defending';
+    const clave = this.estado + '|' + this.equipo.arma + '|' + this.equipo.escudo;
+    if (clave !== this.clavePorte) {
+      this.clavePorte = clave;
+      // sin vaina no hay dónde guardar el arma: se queda en la mano
+      this.armaG.visible = this.equipo.arma && (peleando || EQUIPO.sinVaina === true);
+      if (this.vainaG) this.vainaG.visible = this.equipo.arma && !peleando;
+      if (this.espaldaG) this.espaldaG.visible = this.equipo.escudo && !peleando;
+      if (this.escudo) this.escudo.visible = this.equipo.escudo && peleando;
+    }
+    this.armaG.rotation.x = (p.hoja !== undefined)
+      ? p.hoja - (p.homRx + p.codR)
+      : 0.30 + (p.munR === undefined ? -2.19 : p.munR);
+    this.homL.rotation.set(p.homLx, 0, p.homLz);
+    this.homR.rotation.set(p.homRx, 0, p.homRz);
+    if (this.escudoG) this.escudoG.rotation.set(0, p.giroL || 0, p.giroLz || 0);
+    this.codL.rotation.x = p.codL; this.codR.rotation.x = p.codR;
+    this.torso.rotation.set(p.torsoX, p.torsoY, p.torsoZ);
+    this.cuello.rotation.x = p.cuelloX ?? -p.torsoX * 0.55;   // la cabeza no cabecea con el pecho
+    this.pelvis.rotation.y = -p.torsoY;
+    this.cuerpo.position.y = p.bob;
+    this.cuerpo.position.x = p.sway;
+  }
+}
+
+// ---------------------------------------------------------------- población
+const protos = {}, gente = [];
+const SEL = { quien:'heroe', estado:'idle', vel:1, paso:1.0 };   // celdas/s
+const EQUIPO = { casco:true, cascoCierra:true, peto:true, escudo:false, arma:true, armadura:true, mochila:true };
+const ORDEN = ['heroe','heroina','goblin','esqueleto','orco','minotauro','balrog'];
+
+function colocar() {
+  while (gente.length) { scene.remove(gente.pop().root); }
+  const lista = SEL.quien === 'todos' ? ORDEN : [SEL.quien];
+  const sep = SEL.quien === 'todos' ? 1.00 : 0;
+  lista.forEach((t, i) => {
+    if (!protos[t]) return;
+    const m = new Marioneta(t, protos[t]);
+    m.root.position.x = (i - (lista.length-1)/2) * sep;
+    m.root.position.z = 0;
+    m.velPaso = SEL.paso;
+    m.setEstado(SEL.estado);
+    scene.add(m.root);
+    gente.push(m);
+  });
+  ubicarCamara(SEL.quien === 'todos');
+}
+
+let camModo = '34';
+function ubicarCamara(ronda) {
+  const t = new THREE.Vector3(0, 0.28, 0);
+  if (ronda) {
+    if (camModo === 'lado')  camera.position.set(0.1, 0.72, 6.0);
+    else if (camModo === 'frente') camera.position.set(0, 0.70, 6.0);
+    else if (camModo === 'planta') camera.position.set(0.1, 5.4, 2.0);
+    else camera.position.set(0, 1.30, 6.20);
+    t.set(-0.55, 0.42, 0);
+  } else {
+    if (camModo === 'lado')  camera.position.set(0.07, 0.60, 2.05);
+    else if (camModo === 'frente') camera.position.set(0, 0.58, 2.10);
+    else if (camModo === 'planta') camera.position.set(0.5, 2.4, 1.2);
+    else camera.position.set(-1.25, 0.80, 1.85);
+    t.set(0, 0.34, 0);
+  }
+  controls.target.copy(t); controls.update();
+}
+
+// ---------------------------------------------------------------- UI
+const grupo = (sel, fn) => document.querySelectorAll(sel + ' button').forEach(b => b.onclick = () => {
+  document.querySelectorAll(sel + ' button').forEach(o => o.classList.remove('on'));
+  b.classList.add('on'); fn(b);
+});
+grupo('#quien',   b => {
+  SEL.quien = b.dataset.q;
+  const esComb = SEL.quien === 'combinacion';
+  document.getElementById('panel-comb').style.display = esComb ? '' : 'none';
+  if (esComb && !Object.keys(COMB.puesto).length) {
+    // arranca con el juego de acero, no con "todo lo que haya"
+    equipar(ACERO);
+  }
+  colocar();
+});
+grupo('#estados', b => { SEL.estado = b.dataset.e; gente.forEach(g => g.setEstado(SEL.estado)); });
+grupo('#vel',     b => { SEL.vel = parseFloat(b.dataset.v); });
+grupo('#paso',    b => { SEL.paso = parseFloat(b.dataset.p); gente.forEach(g => g.velPaso = SEL.paso); });
+document.querySelectorAll('#equipo button').forEach(b => b.onclick = () => {
+  const k = b.dataset.slot;
+  EQUIPO[k] = !EQUIPO[k];
+  b.classList.toggle('on', EQUIPO[k]);
+  gente.forEach(g => g.aplicarEquipo());
+});
+const cam = m => { camModo = m; ubicarCamara(SEL.quien === 'todos'); };
+document.getElementById('camLado').onclick = () => cam('lado');
+document.getElementById('cam34').onclick = () => cam('34');
+document.getElementById('camFrente').onclick = () => cam('frente');
+document.getElementById('camPlanta').onclick = () => cam('planta');
+
+// ---------------------------------------------------------------- combinaciones
+// El equipo no pertenece a ninguna clase: se elige por RANURA y se monta sobre
+// el cuerpo. Aquí se prueban todas las mezclas con los mismos GLB del juego.
+const COMB = { cuerpo: 'm', puesto: {} };
+const RANURAS = ['cabeza','cuello','torso','espalda','hombros','brazos','manos',
+                 'cintura','cadera','muslo','rodilla','espinilla','pies','arma','escudo'];
+const escenasGLB = new Map();
+const cargadorGLB = new GLTFLoader();
+
+function escenaDe(clave, b64) {
+  if (escenasGLB.has(clave)) return Promise.resolve(escenasGLB.get(clave));
+  return new Promise((ok, fallo) => {
+    const bin = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+    cargadorGLB.parse(bin.buffer, '', g => { escenasGLB.set(clave, g.scene); ok(g.scene); }, fallo);
+  });
+}
+
+function catalogo(ranura) {
+  const tabla = ITEMS[COMB.cuerpo] || {};
+  return Object.entries(tabla).filter(([, v]) => v.ranura === ranura).map(([k]) => k);
+}
+
+function pintarRanuras() {
+  const caja = document.getElementById('sel-ranuras');
+  caja.innerHTML = '';
+  for (const ranura of RANURAS) {
+    const ids = catalogo(ranura);
+    if (!ids.length) continue;
+    const fila = document.createElement('div');
+    fila.className = 'row comb';
+    const et = document.createElement('span');
+    et.className = 'et';
+    et.textContent = ranura;
+    const sel = document.createElement('select');
+    sel.innerHTML = '<option value="">—</option>' + ids.map(i => `<option value="${i}">${i}</option>`).join('');
+    sel.value = COMB.puesto[ranura] || '';
+    sel.onchange = () => { COMB.puesto[ranura] = sel.value || null; marcarPreset(null); montarCombinacion(); };
+    fila.appendChild(et); fila.appendChild(sel);
+    caja.appendChild(fila);
+  }
+}
+
+let montando = null;
+async function montarCombinacion() {
+  const c = CUERPOS[COMB.cuerpo];
+  if (!c) return;
+  montando = (montando || Promise.resolve()).then(async () => {
+    const escenas = [await escenaDe('cuerpo/' + COMB.cuerpo, c.glb)];
+    for (const [ranura, id] of Object.entries(COMB.puesto)) {
+      if (!id) continue;
+      const it = (ITEMS[COMB.cuerpo] || {})[id];
+      if (it) escenas.push(await escenaDe(COMB.cuerpo + '/' + id, it.glb));
+    }
+    VARIANTES = { pelo: COMB.cuerpo === 'f' ? 'largo' : 'corto' };
+    // Cada cuerpo tiene sus hombros y su cadera: el bastón o el escudo se
+    // colgaban del pivote del héroe y acababan dentro de la túnica.
+    NPC.combinacion.joints = c.joints;
+    // El pelo solo se oculta con el casco cerrado; un capirote o una capucha
+    // lo dejan a la vista (y si no, el personaje sale calvo bajo el sombrero).
+    EQUIPO.sinVaina = !COMB.puesto.cadera;
+    // con arco no hay tajo: el ataque pasa a ser un disparo
+    EQUIPO.arco = COMB.puesto.arma === 'arco_madera';
+    EQUIPO.casco = !!COMB.puesto.cabeza;
+    // casco cerrado y capucha tapan el pelo: es lo que hace un gorro de tela
+    // (el capirote no, que deja el pelo a la vista).
+    EQUIPO.cascoCierra = COMB.puesto.cabeza === 'casco_acero'
+                      || COMB.puesto.cabeza === 'capucha_cuero';
+    document.querySelectorAll('#equipo button[data-slot="casco"]')
+      .forEach(b => b.classList.toggle('on', EQUIPO.casco));
+    protos.combinacion = construir(escenas, c.joints, c.escala);
+    if (SEL.quien === 'combinacion') colocar();
+    window.__comb = { cuerpo: COMB.cuerpo, puesto: { ...COMB.puesto } };
+  }).catch(err => {
+    window.__dbg = window.__dbg || {};
+    window.__dbg.combinacion = String(err && err.stack || err);
+  });
+  return montando;
+}
+
+function equipar(conjunto, nombrePreset) {
+  for (const k of Object.keys(COMB.puesto)) delete COMB.puesto[k];
+  Object.assign(COMB.puesto, conjunto);
+  marcarPreset(nombrePreset);
+  pintarRanuras();
+  montarCombinacion();
+}
+
+/** Resalta el preset puesto; si tocas un desplegable, ninguno queda activo. */
+function marcarPreset(nombre) {
+  document.querySelectorAll('#presets button').forEach(b => b.classList.toggle('on', b.dataset.pre === nombre));
+}
+
+document.querySelectorAll('#sel-cuerpo button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('#sel-cuerpo button').forEach(o => o.classList.remove('on'));
+  b.classList.add('on');
+  COMB.cuerpo = b.dataset.c;
+  // se mantiene lo que lleve puesto; solo se re-monta con el cuerpo nuevo
+  pintarRanuras();
+  montarCombinacion();
+});
+const ACERO = {
+  cabeza:'casco_acero', cuello:'gorjal_acero', torso:'peto_acero', espalda:'espaldar_acero',
+  hombros:'hombreras_acero', brazos:'brazales_acero', manos:'guanteletes_acero',
+  cintura:'cinturon_cuero', cadera:'vaina_cuero', muslo:'quijotes_acero',
+  rodilla:'rodilleras_acero', espinilla:'grebas_acero', pies:'botas_cuero',
+  arma:'espada_acero', escudo:'escudo_acero',
+};
+// Cada preset es solo una elección del mismo catálogo: nada es "de una clase".
+const PRESETS = {
+  guerrero:   ACERO,
+  // Explorador: cuero y arco. No hay preset "arquera": es el mismo explorador
+  // con cuerpo femenino — el género no está en el equipo.
+  explorador: { cabeza:'capucha_cuero', torso:'tunica_tela', cintura:'cinturon_cuero',
+                pies:'botas_cuero', espalda:'carcaj_cuero', arma:'arco_madera' },
+  mago:       { cabeza:'capirote_tela', torso:'tunica_tela', cintura:'cinturon_cuero',
+                pies:'botas_cuero', arma:'baston_madera' },
+};
+document.querySelectorAll('#presets button').forEach(b => b.onclick = () => equipar(PRESETS[b.dataset.pre], b.dataset.pre));
+
+// ---------------------------------------------------------------- arranque
+// El banco abre en modo "vestir": un cuerpo y un desplegable por ranura. Los
+// NPCs siguen en la fila de arriba para cuando se quiere comparar con ellos.
+function arrancar() {
+  COMB.puesto = { ...PRESETS.guerrero };
+  marcarPreset('guerrero');
+  pintarRanuras();
+  SEL.quien = 'combinacion';
+  document.querySelectorAll('#quien button').forEach(b => b.classList.toggle('on', b.dataset.q === 'combinacion'));
+
+  document.getElementById('panel-comb').style.display = '';
+  montarCombinacion().then(() => colocar());
+}
+
+function resize() {
+  renderer.setSize(innerWidth, innerHeight, false);
+  camera.aspect = innerWidth/innerHeight;
+  camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize); resize();
+
+let listos = 0;
+for (const t of ORDEN) {
+  const bin = Uint8Array.from(atob(NPC[t].glb), c => c.charCodeAt(0));
+  new GLTFLoader().parse(bin.buffer, '', gltf => {
+    try {
+      VARIANTES = NPC[t].variantes || VARIANTES;
+      protos[t] = construir([gltf.scene], NPC[t].joints, NPC[t].escala);
+    } catch (err) {
+      window.__dbg = window.__dbg || {};
+      window.__dbg[t] = String(err && err.stack || err);
+    }
+    if (++listos === ORDEN.length) { arrancar(); window.__ready = true; }
+  }, e => { window.__dbg = window.__dbg || {}; window.__dbg[t] = 'load: ' + e; });
+}
+
+const reloj = new THREE.Clock();
+let frames = 0, tPrev = performance.now();
+function loop() {
+  const dt = Math.min(reloj.getDelta(), 0.05) * SEL.vel;
+  for (const g of gente) g.update(dt);
+  // depuración: window.__atk = 0.45 congela el ataque en ese instante
+  if (window.__atk !== undefined) {
+    for (const g of gente) { g.estado = 'attacking'; g.atk = window.__atk; g.update(0); }
+  }
+  controls.update();
+  renderer.render(scene, camera);
+  if (++frames % 20 === 0) {
+    document.getElementById('h-calls').textContent = renderer.info.render.calls;
+    document.getElementById('h-tris').textContent = renderer.info.render.triangles.toLocaleString('es-ES');
+    let mallas = 0;
+    for (const g of gente) g.root.traverse(o => { if (o.isMesh && o.visible) mallas++; });
+    document.getElementById('h-huesos').textContent = mallas;
+    const now = performance.now();
+    document.getElementById('h-fps').textContent = Math.round(20000/(now - tPrev)); tPrev = now;
+    if (gente[0]) document.getElementById('h-variante').textContent = gente[0].nombreVariante();
+  }
+  requestAnimationFrame(loop);
+}
+loop();
+
+window.__anim = { scene, camera, controls, gente, protos, SEL, EQUIPO, ubicarCamara,
+                  setEstado: e => { SEL.estado = e; gente.forEach(g => g.setEstado(e)); } };
+</script>
+</body>
+</html>

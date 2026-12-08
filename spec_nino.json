@@ -1,0 +1,27 @@
+{
+ "genero": "m",
+ "cuerpo": {
+  "hombros": 3.3,
+  "cadera": 3.3,
+  "cintura": 2.7,
+  "pecho": 2.1,
+  "cuello": 1.4,
+  "mandibula": 1.06,
+  "cabeza": 1.0,
+  "talle": 1.0
+ },
+ "estilo": {
+  "rotula": 1.06,
+  "tapa": 1.0,
+  "cabeza": 1.3,
+  "cuello": 1.0,
+  "muslo": 0.82,
+  "brazo": 1.0
+ },
+ "cara": {
+  "pelo": "corto",
+  "nariz": "recta",
+  "boca": "neutra",
+  "ojos": "marron"
+ }
+}
