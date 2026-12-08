@@ -1097,11 +1097,24 @@ const RANURAS = ['cabeza','cuello','torso','espalda','hombros','brazos','manos',
 const escenasGLB = new Map();
 const cargadorGLB = new GLTFLoader();
 
+/* Un GLB llega de dos maneras: en base64 dentro del propio HTML (banco
+   autocontenido, banco.py) o por URL (servidor en vivo, servir.py). El resto
+   del banco no sabe de dónde viene. */
+function bufferDe(src) {
+  if (typeof src === 'string' && /^(\/|https?:)/.test(src)) {
+    return fetch(src).then(r => {
+      if (!r.ok) throw new Error('no carga ' + src);
+      return r.arrayBuffer();
+    });
+  }
+  return Promise.resolve(Uint8Array.from(atob(src), c => c.charCodeAt(0)).buffer);
+}
+
 function escenaDe(clave, b64) {
   if (escenasGLB.has(clave)) return Promise.resolve(escenasGLB.get(clave));
   return new Promise((ok, fallo) => {
-    const bin = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
-    cargadorGLB.parse(bin.buffer, '', g => { escenasGLB.set(clave, g.scene); ok(g.scene); }, fallo);
+    bufferDe(b64).then(buf => cargadorGLB.parse(buf, '',
+      g => { escenasGLB.set(clave, g.scene); ok(g.scene); }, fallo), fallo);
   });
 }
 
@@ -1230,8 +1243,7 @@ addEventListener('resize', resize); resize();
 
 let listos = 0;
 for (const t of ORDEN) {
-  const bin = Uint8Array.from(atob(NPC[t].glb), c => c.charCodeAt(0));
-  new GLTFLoader().parse(bin.buffer, '', gltf => {
+  bufferDe(NPC[t].glb).then(buf => new GLTFLoader().parse(buf, '', gltf => {
     try {
       VARIANTES = NPC[t].variantes || VARIANTES;
       protos[t] = construir([gltf.scene], NPC[t].joints, NPC[t].escala);
@@ -1240,7 +1252,16 @@ for (const t of ORDEN) {
       window.__dbg[t] = String(err && err.stack || err);
     }
     if (++listos === ORDEN.length) { arrancar(); window.__ready = true; }
-  }, e => { window.__dbg = window.__dbg || {}; window.__dbg[t] = 'load: ' + e; });
+  }, e => { window.__dbg = window.__dbg || {}; window.__dbg[t] = 'load: ' + e; }))
+    .catch(e => { window.__dbg = window.__dbg || {}; window.__dbg[t] = 'fetch: ' + e; });
+}
+
+/* En vivo: servir.py avisa por SSE en cuanto se reexporta un GLB. Se recarga
+   sola, así que no hace falta volver a abrir con ?v=NNN. Para medir sin que la
+   página se mueva por debajo: window.__noRecargar = true. */
+if (__SERVIDOR__) {
+  const eventos = new EventSource('/eventos');
+  eventos.onmessage = () => { if (!window.__noRecargar) location.reload(); };
 }
 
 const reloj = new THREE.Clock();

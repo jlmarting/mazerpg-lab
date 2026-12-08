@@ -80,6 +80,8 @@ def main() -> int:
     html = tpl.replace('__NPC__', json.dumps(datos, ensure_ascii=False))
     html = html.replace('__CUERPOS__', json.dumps(cuerpos, ensure_ascii=False))
     html = html.replace('__ITEMS__', json.dumps(items, ensure_ascii=False))
+    # sin servidor: nada de abrir el SSE ni de recargarse solo
+    html = html.replace('__SERVIDOR__', 'false')
     salida = LAB / 'anim.html'
     salida.write_text(html, encoding='utf-8')
     print(f'{salida.name}: {len(html)/1024:.0f} KB, {len(datos)} personajes '
