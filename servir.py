@@ -88,7 +88,7 @@ def pagina() -> bytes:
     html = html.replace("__NPC__", json.dumps(npcs, ensure_ascii=False))
     html = html.replace("__SERVIDOR__", "true")
     # el editor de poses solo tiene sentido con servidor (necesita guardar)
-    html = html.replace("</body>", '<script src="/pose.js"></script></body>')
+    html = html.replace("</body>", '<script src="/mani.js"></script></body>')
     return html.encode("utf-8")
 
 
@@ -172,8 +172,8 @@ class Handler(BaseHTTPRequestHandler):
 
         if ruta in ("/", "/index.html"):
             return self._bytes(pagina(), "text/html; charset=utf-8")
-        if ruta == "/pose.js":
-            f = LAB / "pose.js"
+        if ruta == "/mani.js":
+            f = LAB / "mani.js"
             if not f.is_file():
                 return self._bytes(b"no", "text/plain", 404)
             return self._bytes(f.read_bytes(), "text/javascript; charset=utf-8")
