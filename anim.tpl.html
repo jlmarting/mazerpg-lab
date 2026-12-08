@@ -1428,6 +1428,226 @@ if (__SERVIDOR__) {
   eventos.onmessage = () => { if (!window.__noRecargar) location.reload(); };
 }
 
+// ------------------------------------------------- nudos: pivotes del rig SOBRE el modelo
+// Leer el rig en el alambre pide ver DÓNDE dobla cada hueso, no la silueta. Cada
+// marcador es una esfera en el pivote REAL del grupo (getWorldPosition), no una
+// posición deducida de la malla: si el hueso se mueve, el marcador se mueve.
+//  · color por cadena, el MISMO del maniquí, para que las dos vistas concuerden
+//  · depthTest=false + renderOrder 900: se ven a través de la malla y del alambre
+//  · radio = 1,5 % del alto del personaje, medido en la caja del root (una
+//    constante deja los nudos diminutos en el goblin o enormes en el balrog)
+//  · etiquetas: UNA a la vez, la del marcador que se toca en la leyenda; 22
+//    etiquetas encima del modelo es justo el amontonamiento que había que evitar
+const CADENAS_NUDO = {
+  pelvis:    { color: '#79cbb0', nombre: 'pelvis' },
+  tronco:    { color: '#7fc79a', nombre: 'tronco' },
+  clavicula: { color: '#8fb8e0', nombre: 'clavícula' },
+  brazo:     { color: '#e2b95f', nombre: 'brazo' },
+  pierna:    { color: '#b99ccc', nombre: 'pierna' },
+  cabeza:    { color: '#e6e9ef', nombre: 'cabeza' },
+};
+// grupos del rig que se marcan -> cadena del maniquí. `pies` NO entra: es una
+// lista de {grupo, malla} sobre tobL/tobR, no un grupo con pivote propio, y sus
+// dos pivotes ya salen como tobL y tobR (marcarlos otra vez sería el mismo punto).
+const CLAVES_NUDO = [
+  ['pelvis','pelvis'], ['vainaG','pelvis'],
+  ['torso','tronco'],
+  ['cuello','cabeza'], ['casco','cabeza'], ['peloG','cabeza'],
+  ['homL','clavicula'], ['homR','clavicula'],
+  ['codL','brazo'], ['codR','brazo'], ['munL','brazo'], ['munR','brazo'],
+  ['manoL','brazo'], ['manoR','brazo'], ['armaG','brazo'], ['escudoG','brazo'],
+  ['cadL','pierna'], ['cadR','pierna'], ['rodL','pierna'], ['rodR','pierna'],
+  ['tobL','pierna'], ['tobR','pierna'],
+];
+const VISTA = { alambre: false, nudos: false };
+const NUDOS = { on:false, grupo:null, items:[], malla:null, alto:0, radio:0, halo:0,
+                gruposConGeometria:0, selCadena:null, _v:null, _v2:null };
+
+function tieneGeometria(o){
+  let hay = false;
+  o.traverse(n => { if (!hay && n.isMesh && n.geometry && n.geometry.attributes.position
+                        && n.geometry.attributes.position.count) hay = true; });
+  return hay;
+}
+function limpiarNudos(){
+  if (!NUDOS.grupo) { NUDOS.items = []; NUDOS.malla = null; return; }
+  scene.remove(NUDOS.grupo);
+  NUDOS.grupo.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } });
+  NUDOS.grupo = null; NUDOS.items = []; NUDOS.malla = null; NUDOS.selCadena = null;
+}
+function medirNudos(m){
+  const alto = new THREE.Box3().setFromObject(m.root).getSize(new THREE.Vector3()).y;
+  NUDOS.alto = alto;
+  NUDOS.radio = Math.max(1e-4, alto * 0.015);   // 1,5 % del alto = radio; 3 % = diámetro
+  NUDOS.halo  = NUDOS.radio * 2.2;
+  return alto;
+}
+function construirNudos(m){
+  limpiarNudos();
+  if (!m || !m.root) { pintarLeyenda(); return 0; }
+  medirNudos(m);
+  const g = new THREE.Group(); g.name = 'nudos';
+  NUDOS._v = NUDOS._v || new THREE.Vector3();
+  let conGeo = 0;
+  for (const [clave, cadena] of CLAVES_NUDO) {
+    const obj = m[clave];
+    if (!obj || !obj.isObject3D) continue;
+    if (!tieneGeometria(obj)) continue;
+    conGeo++;
+    const c = CADENAS_NUDO[cadena];
+    // dos esferas por nudo: el punto (opaco) y un halo que solo se enciende al
+    // señalar la fila de la leyenda, para localizarlo sin llenar la vista
+    const doto = new THREE.Mesh(new THREE.SphereGeometry(NUDOS.radio, 14, 10),
+      new THREE.MeshBasicMaterial({ color: c.color, depthTest: false, depthWrite: false,
+                                    transparent: true, opacity: 0.98 }));
+    doto.renderOrder = 901;
+    const halo = new THREE.Mesh(new THREE.SphereGeometry(NUDOS.halo, 16, 12),
+      new THREE.MeshBasicMaterial({ color: c.color, depthTest: false, depthWrite: false,
+                                    transparent: true, opacity: 0.28 }));
+    halo.renderOrder = 900; halo.visible = false;
+    g.add(doto); g.add(halo);
+    obj.getWorldPosition(doto.position); halo.position.copy(doto.position);
+    NUDOS.items.push({ clave, cadena, color: c.color, grupo: obj, doto, halo });
+  }
+  NUDOS.gruposConGeometria = conGeo;
+  NUDOS.malla = m; NUDOS.grupo = g;
+  g.visible = NUDOS.on;
+  scene.add(g);
+  pintarLeyenda();
+  return NUDOS.items.length;
+}
+/** Cada fotograma: el marcador vuelve a leer el pivote del grupo. Si se posa
+ *  desde el maniquí, el nudo se va con el hueso. */
+function actualizarNudos(){
+  if (!NUDOS.on) return;
+  const m = gente[0];
+  if (!m) return;
+  if (m !== NUDOS.malla || !NUDOS.grupo || NUDOS.grupo.parent !== scene) construirNudos(m);
+  if (!NUDOS.items.length) return;
+  const v = NUDOS._v || (NUDOS._v = new THREE.Vector3());
+  for (const it of NUDOS.items) {
+    it.grupo.getWorldPosition(v);
+    it.doto.position.copy(v);
+    it.halo.position.copy(v);
+  }
+  colocarEtiqueta(aplicarResalte());
+}
+// El ratón sobre el lienzo elige el nudo más próximo EN PANTALLA (16 px): así la
+// etiqueta sale al pasar por encima aunque el nudo quede dentro de la malla, sin
+// raycastear la geometría del cuerpo, que es la que ganaría siempre.
+const RATON = { x: -1e4, y: -1e4, dentro: false };
+renderer.domElement.addEventListener('pointermove', e => { RATON.x = e.clientX; RATON.y = e.clientY; RATON.dentro = true; });
+renderer.domElement.addEventListener('pointerleave', () => { RATON.dentro = false; });
+
+function nudoBajoRaton(){
+  if (!RATON.dentro || !NUDOS.items.length) return null;
+  const v = NUDOS._v2 || (NUDOS._v2 = new THREE.Vector3());
+  let mejor = null, best = 16;
+  for (const it of NUDOS.items) {
+    v.copy(it.doto.position).project(camera);
+    if (v.z > 1) continue;
+    const sx = (v.x * 0.5 + 0.5) * innerWidth, sy = (-v.y * 0.5 + 0.5) * innerHeight;
+    const d = Math.hypot(sx - RATON.x, sy - RATON.y);
+    if (d < best) { best = d; mejor = it; }
+  }
+  return mejor;
+}
+function aplicarResalte(){
+  const it = NUDOS.on ? nudoBajoRaton() : null;
+  for (const x of NUDOS.items) {
+    const porCadena = !it && NUDOS.selCadena && x.cadena === NUDOS.selCadena;
+    x.halo.visible = !!(porCadena || (it && x.clave === it.clave));
+    x.doto.scale.setScalar(it && x.clave === it.clave ? 1.4 : 1);
+  }
+  return it;
+}
+function colocarEtiqueta(it){
+  const el = document.getElementById('nudos-etq');
+  if (!el) return;
+  if (!it || !NUDOS.on) { el.style.display = 'none'; return; }
+  const v = (NUDOS._v2 || (NUDOS._v2 = new THREE.Vector3())).copy(it.doto.position).project(camera);
+  if (v.z > 1) { el.style.display = 'none'; return; }   // detrás de la cámara
+  el.style.display = 'block';
+  el.textContent = it.clave + ' · ' + CADENAS_NUDO[it.cadena].nombre;
+  el.style.left = ((v.x * 0.5 + 0.5) * innerWidth + 12) + 'px';
+  el.style.top  = ((-v.y * 0.5 + 0.5) * innerHeight - 10) + 'px';
+}
+function estiloNudos(){
+  if (document.getElementById('nudos-css')) return;
+  const s = document.createElement('style'); s.id = 'nudos-css';
+  s.textContent = `
+    #nudos-leyenda { position:fixed; left:50%; transform:translateX(-50%); bottom:106px;
+      z-index:98; display:none; align-items:center; gap:8px; padding:5px 10px;
+      max-width:min(96vw, 620px); flex-wrap:wrap; justify-content:center;
+      background:rgba(12,16,23,.90); border:1px solid #3d4a63; border-radius:8px;
+      font:15px/1.3 ui-monospace,Menlo,monospace; color:#e6e9ef; }
+    #nudos-leyenda .n-chip { display:flex; align-items:center; gap:5px; padding:1px 6px;
+      font:15px ui-monospace,Menlo,monospace; color:#dbe2ee; background:#161b26;
+      border:1px solid #2c3648; border-radius:6px; cursor:pointer; }
+    #nudos-leyenda .n-chip:hover, #nudos-leyenda .n-chip.sel { background:#233046; border-color:#4d6a92; }
+    #nudos-leyenda .n-chip i { width:9px; height:9px; border-radius:50%; background:var(--c); display:block; }
+    #nudos-leyenda .n-cuenta { font-size:15px; color:#7f8ea8; }
+    #nudos-etq { position:fixed; z-index:99; display:none; pointer-events:none;
+      padding:2px 7px; border-radius:6px; background:rgba(10,14,20,.92);
+      border:1px solid #4d6a92; font:15px ui-monospace,Menlo,monospace; color:#e6e9ef; }`;
+  document.head.appendChild(s);
+}
+function pintarLeyenda(){
+  estiloNudos();
+  let d = document.getElementById('nudos-leyenda');
+  if (!d) { d = document.createElement('div'); d.id = 'nudos-leyenda'; document.body.appendChild(d); }
+  if (!document.getElementById('nudos-etq')) {
+    const e = document.createElement('div'); e.id = 'nudos-etq'; document.body.appendChild(e);
+  }
+  if (!VISTA.nudos) { d.style.display = 'none'; return; }
+  d.style.display = 'flex';
+  // leyenda = las 6 cadenas del maniquí, con su color: pulsar una enciende sus
+  // halos. Los nombres de los 22 nudos, en cambio, solo salen al pasar el ratón
+  // por el marcador (22 etiquetas a la vez es amontonar).
+  d.innerHTML = Object.entries(CADENAS_NUDO).map(([k, c]) =>
+      `<button class="n-chip${NUDOS.selCadena === k ? ' sel' : ''}" data-c="${k}" style="--c:${c.color}" title="${c.nombre}: enciende sus ${NUDOS.items.filter(i => i.cadena === k).length} nudos"><i></i>${c.nombre}</button>`).join('') +
+    '<span class="n-cuenta">' + NUDOS.items.length + ' nudos · 1,5 %</span>';
+  d.title = 'pasa el ratón por un nudo del modelo para leer su nombre';
+  for (const b of d.querySelectorAll('.n-chip')) {
+    b.addEventListener('click', () => {
+      NUDOS.selCadena = NUDOS.selCadena === b.dataset.c ? null : b.dataset.c;
+      pintarLeyenda();
+    });
+  }
+}
+function pintarBotones(){
+  const b1 = document.getElementById('btn-alambre'), b2 = document.getElementById('btn-nudos');
+  if (b1) { b1.style.background = VISTA.alambre ? '#3b6ea8' : '#20242e'; b1.textContent = VISTA.alambre ? 'wireframe: ON' : 'wireframe'; }
+  if (b2) { b2.style.background = VISTA.nudos ? '#3b6ea8' : '#20242e'; b2.textContent = VISTA.nudos ? 'nudos: ON' : 'nudos'; }
+}
+function ponerAlambre(on){
+  let n = 0;
+  for (const g of gente) {
+    if (!g.root) continue;
+    g.root.traverse(o => {
+      if (!o.isMesh || !o.material) return;
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      for (const mt of mats) { mt.wireframe = !!on; mt.needsUpdate = true; }
+      n++;
+    });
+  }
+  VISTA.alambre = !!on;
+  return n;
+}
+function ponerNudos(on){
+  VISTA.nudos = !!on; NUDOS.on = VISTA.nudos;
+  if (VISTA.nudos) {
+    if (!NUDOS.grupo || NUDOS.malla !== gente[0]) construirNudos(gente[0]);
+    if (NUDOS.grupo) NUDOS.grupo.visible = true;
+  } else {
+    if (NUDOS.grupo) NUDOS.grupo.visible = false;
+    const e = document.getElementById('nudos-etq'); if (e) e.style.display = 'none';
+  }
+  pintarLeyenda(); pintarBotones();
+  return NUDOS.items.length;
+}
+pintarLeyenda();          // deja la leyenda y la etiqueta en el DOM, ocultas
+
 const reloj = new THREE.Clock();
 let frames = 0, tPrev = performance.now();
 function loop() {
@@ -1437,6 +1657,7 @@ function loop() {
   if (window.__atk !== undefined) {
     for (const g of gente) { g.estado = 'attacking'; g.atk = window.__atk; g.update(0); }
   }
+  actualizarNudos();          // los pivotes se releen del grupo cada fotograma
   controls.update();
   renderer.render(scene, camera);
   if (++frames % 20 === 0) {
@@ -1462,31 +1683,58 @@ window.__anim = { scene, camera, controls, gente, protos, SEL, EQUIPO, ubicarCam
                   // Vista de alambre: para indicar ajustes se ve la malla y las
                   // costuras, no el color. Toca los materiales EN USO (no los
                   // originales), asi que se puede quitar y poner sin recargar.
+                  // Enciende y apaga los nudos con ella, que es como se leen los
+                  // pivotes; luego cada boton manda por su cuenta.
                   wireframe(on) {
-                    let n = 0;
-                    for (const g of gente) {
-                      if (!g.root) continue;
-                      g.root.traverse(o => {
-                        if (!o.isMesh || !o.material) return;
-                        const mats = Array.isArray(o.material) ? o.material : [o.material];
-                        for (const mt of mats) { mt.wireframe = !!on; mt.needsUpdate = true; }
-                        n++;
-                      });
-                    }
+                    const n = ponerAlambre(on);
+                    ponerNudos(on);
                     return n;
                   },
-                  // boton flotante, abajo a la izquierda del lienzo
+                  // Nudos: pivotes reales del rig sobre el modelo, por cadena.
+                  nudos: on => ponerNudos(on),
+                  get nudosOn(){ return VISTA.nudos; },
+                  // diagnóstico medido: cada marcador contra el getWorldPosition
+                  // de SU grupo (distancia en unidades de escena), alto y radio
+                  nudosInfo() {
+                    const v = new THREE.Vector3();
+                    const items = NUDOS.items.map(it => {
+                      it.grupo.getWorldPosition(v);
+                      return { clave: it.clave, cadena: it.cadena, color: it.color,
+                               d: +v.distanceTo(it.doto.position).toFixed(6),
+                               p: [+v.x.toFixed(3), +v.y.toFixed(3), +v.z.toFixed(3)] };
+                    });
+                    return { on: VISTA.nudos, marcadores: NUDOS.items.length,
+                             gruposConGeometria: NUDOS.gruposConGeometria,
+                             claves: NUDOS.items.map(i => i.clave),
+                             alto: +NUDOS.alto.toFixed(4), radio: +NUDOS.radio.toFixed(5),
+                             radioPctAlto: +(NUDOS.radio / NUDOS.alto * 100).toFixed(2),
+                             material: NUDOS.items.length ? {
+                               depthTest: NUDOS.items[0].doto.material.depthTest,
+                               depthWrite: NUDOS.items[0].doto.material.depthWrite,
+                               renderOrder: NUDOS.items[0].doto.renderOrder } : null,
+                             distMax: +items.reduce((a, b) => Math.max(a, b.d), 0).toFixed(6),
+                             items };
+                  },
+                  // botones flotantes, abajo en el centro del lienzo
                   botonAlambre() {
                     if (document.getElementById('btn-alambre')) return;
-                    const b = document.createElement('button');
-                    b.id = 'btn-alambre';
-                    b.textContent = 'wireframe';
-                    b.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:64px;z-index:99;padding:7px 14px;' +
-                      'font:15px ui-monospace,Menlo,monospace;color:#e6e9ef;background:#20242e;' +
-                      'border:1px solid #3a4152;border-radius:7px;cursor:pointer;opacity:.9';
-                    let on = false;
-                    b.onclick = () => { on = !on; const n = window.__anim.wireframe(on); b.style.background = on ? '#3b6ea8' : '#20242e'; b.textContent = on ? 'wireframe: ON' : 'wireframe'; return n; };
-                    document.body.appendChild(b);
+                    const wrap = document.createElement('div');
+                    wrap.id = 'hud-vista';
+                    wrap.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:64px;z-index:99;' +
+                      'display:flex;gap:8px;';
+                    const boton = (id, txt, fn) => {
+                      const b = document.createElement('button');
+                      b.id = id; b.textContent = txt;
+                      b.style.cssText = 'padding:7px 14px;font:15px ui-monospace,Menlo,monospace;color:#e6e9ef;' +
+                        'background:#20242e;border:1px solid #3a4152;border-radius:7px;cursor:pointer;opacity:.9';
+                      b.onclick = fn; wrap.appendChild(b); return b;
+                    };
+                    boton('btn-alambre', 'wireframe', () => {
+                      const on = !VISTA.alambre;
+                      ponerAlambre(on); ponerNudos(on); pintarBotones();
+                    });
+                    boton('btn-nudos', 'nudos', () => ponerNudos(!VISTA.nudos));
+                    document.body.appendChild(wrap);
                   },
                   get clon(){ return gente[0] || null; },
                   // apaga una malla de la marioneta dibujada por su grupo del rig
