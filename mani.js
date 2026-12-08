@@ -471,11 +471,20 @@
     c.addEventListener('pointerup', fin);
     c.addEventListener('pointercancel', fin);
     // zoom propio y fino, y el evento NO se escapa a OrbitControls
-    c.addEventListener('wheel', ev => {
-      ev.preventDefault(); ev.stopPropagation();
-      zoomF = Math.max(1.05, Math.min(4.2, zoomF * (ev.deltaY > 0 ? 1.07 : 0.93)));
-      dibujar();
-    }, { passive: false });
+    // Zoom proporcional al delta, no un factor fijo por evento: un raton manda
+    // 5-8 eventos por muesca y con factor fijo una vuelta pasaba de maximo a
+    // minimo. Aqui cada evento aporta como mucho un 4% sea cual sea el delta.
+    let ruedaLigada = false;
+    if (!ruedaLigada) {
+      ruedaLigada = true;
+      c.addEventListener('wheel', ev => {
+        ev.preventDefault(); ev.stopPropagation();
+        const dy = ev.deltaMode === 1 ? ev.deltaY * 16 : ev.deltaY;
+        const paso = Math.max(-0.02, Math.min(0.02, dy * 0.0002));
+        zoomF = Math.max(1.05, Math.min(4.2, zoomF * (1 + paso)));
+        dibujar();
+      }, { passive: false });
+    }
   }
 
   function buscar(pt) {
@@ -531,6 +540,7 @@
     // a engancharse o el maniquí se queda hablando con el modelo que ya no está
     setInterval(() => { if (fijarModelo()) { aplicarAlModelo(); dibujar(); } }, 600);
     window.__mani = { pose: () => pose, dif, esqueleto, fijarModelo, nudos, buscar,
+      zoom: () => zoomF, fijarZoom: z => { zoomF = z; dibujar(); },
       arrastrar: (k, pt) => { resolver(k, pt); aplicarAlModelo(); refrescar(); dibujar(); return dif(); },
       poner: (c, v) => { pose = { ...pose, [c]: v }; aplicarAlModelo(); refrescar(); dibujar(); return dif(); } };
   }
