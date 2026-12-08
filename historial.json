@@ -43,6 +43,63 @@
      "m": 166
     }
    }
+  },
+  {
+   "n": 0,
+   "dimension": "proporciones",
+   "medida": "alto, cabezas, hombros en cabezas, brazo % y pierna % del alto",
+   "linea_base": {
+    "hm": {
+     "alto_mm": 27.6,
+     "cabezas": 4.59,
+     "hombros_en_cabezas": 1.82,
+     "brazo_pct": 34.2,
+     "pierna_pct": 45.9
+    },
+    "hf": {
+     "alto_mm": 27.6,
+     "cabezas": 4.59,
+     "hombros_en_cabezas": 1.33,
+     "brazo_pct": 34.2,
+     "pierna_pct": 45.9
+    },
+    "npc_goblin": {
+     "alto_mm": 27.6,
+     "cabezas": 4.59,
+     "hombros_en_cabezas": 1.37,
+     "brazo_pct": 34.2,
+     "pierna_pct": 45.9
+    },
+    "npc_esqueleto": {
+     "alto_mm": 27.6,
+     "cabezas": 4.59,
+     "hombros_en_cabezas": 1.46,
+     "brazo_pct": 34.2,
+     "pierna_pct": 45.9
+    },
+    "npc_orco": {
+     "alto_mm": 27.6,
+     "cabezas": 4.59,
+     "hombros_en_cabezas": 2.13,
+     "brazo_pct": 34.2,
+     "pierna_pct": 45.9
+    },
+    "npc_minotauro": {
+     "alto_mm": 29.1,
+     "cabezas": 4.85,
+     "hombros_en_cabezas": 2.29,
+     "brazo_pct": 32.4,
+     "pierna_pct": 43.5
+    },
+    "npc_balrog": {
+     "alto_mm": 29.9,
+     "cabezas": 4.99,
+     "hombros_en_cabezas": 2.29,
+     "brazo_pct": 31.5,
+     "pierna_pct": 42.3
+    }
+   },
+   "nota": "todas las figuras miden 4,59 cabezas (27,6 mm de alto, 6,0 de cabeza): proporcion chibi. Anime pide 6-6,5. Cambiarlo toca el rig y todo el equipo, que va en mm de mundo."
   }
  ]
 }
