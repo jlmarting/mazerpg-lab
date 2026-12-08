@@ -71,6 +71,18 @@
   "piezas": 3,
   "ranura": "espalda"
  },
+ "falchion_acero": {
+  "genero": "m",
+  "glb": "falchion_acero.glb",
+  "piezas": 4,
+  "ranura": "arma"
+ },
+ "gambeson_tela": {
+  "genero": "m",
+  "glb": "gambeson_tela.glb",
+  "piezas": 5,
+  "ranura": "torso"
+ },
  "gorjal_acero": {
   "genero": "m",
   "glb": "gorjal_acero.glb",

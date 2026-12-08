@@ -2,10 +2,10 @@ units("mm")
 
 # item arco_madera - ranura arma
 
-arco_limbo_sup = box(0.34, 0.62, 5.6) | bevel("all", 0.12) | mat("madera", color=(0.420,0.280,0.130), metallic=0.0, roughness=0.86) | rot(-22, 0, 0) | move(4.26, -1.44, 16.95) | group("g/arco")
+arco_limbo_sup = box(0.34, 0.62, 5.6) | bevel("all", 0.12) | mat("madera", color=(0.420,0.280,0.130), metallic=0.0, roughness=0.86) | rot(-22, 0, 0) | move(4.26, -1.44, 14.85) | group("g/arco")
 
-arco_limbo_inf = box(0.34, 0.62, 5.6) | bevel("all", 0.12) | mat("madera", color=(0.420,0.280,0.130), metallic=0.0, roughness=0.86) | rot(22, 0, 0) | move(4.26, -1.44, 11.05) | group("g/arco")
+arco_limbo_inf = box(0.34, 0.62, 5.6) | bevel("all", 0.12) | mat("madera", color=(0.420,0.280,0.130), metallic=0.0, roughness=0.86) | rot(22, 0, 0) | move(4.26, -1.44, 8.95) | group("g/arco")
 
-arco_puno = box(0.44, 0.80, 1.30) | bevel("all", 0.16) | mat("madera", color=(0.420,0.280,0.130), metallic=0.0, roughness=0.86) | move(4.26, -1.20, 14.00) | group("g/arco")
+arco_puno = box(0.44, 0.80, 1.30) | bevel("all", 0.16) | mat("madera", color=(0.420,0.280,0.130), metallic=0.0, roughness=0.86) | move(4.26, -1.20, 11.90) | group("g/arco")
 
-arco_cuerda = box(0.08, 0.08, 11.60) | mat("cuerda", color=(0.820,0.780,0.640), metallic=0.0, roughness=0.95) | move(4.26, -0.42, 14.00) | group("g/arco")
+arco_cuerda = box(0.08, 0.08, 11.60) | mat("cuerda", color=(0.820,0.780,0.640), metallic=0.0, roughness=0.95) | move(4.26, -0.42, 11.90) | group("g/arco")

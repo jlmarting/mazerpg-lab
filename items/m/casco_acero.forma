@@ -2,16 +2,16 @@ units("mm")
 
 # item casco_acero - ranura cabeza
 
-casco_cupula = revolve([(0,0),(2.78,0),(2.78,0.58),(2.60,1.36),(2.06,2.18),(1.14,2.70),(0,3.06)], segs=16) | mat("acero", color=(0.600,0.640,0.700), metallic=0.75, roughness=0.34) | move(0, 0, 24.40) | group("g/casco_cupula") | move(0, 0, -26.800) | scale(0.7080, 0.7080, 0.7080) | move(0, 0, 27.298)
+casco_cupula = revolve([(0,0),(2.78,0),(2.78,0.58),(2.60,1.36),(2.06,2.18),(1.14,2.70),(0,3.06)], segs=16) | mat("acero", color=(0.600,0.640,0.700), metallic=0.75, roughness=0.34) | move(0, 0, 24.40) | group("g/casco_cupula") | move(0, 0, -26.800) | scale(0.7080, 0.7080, 0.7080) | move(0, -0.000, 27.298)
 
-casco_faldon = cyl(2.52, 4.60, segs=14) | mat("acero", color=(0.600,0.640,0.700), metallic=0.75, roughness=0.34) | move(0, 0, 21.90) | group("g/casco_faldon") | move(0, 0, -26.800) | scale(0.7080, 0.7080, 0.7080) | move(0, 0, 27.298)
+casco_faldon = cyl(2.52, 4.60, segs=14) | mat("acero", color=(0.600,0.640,0.700), metallic=0.75, roughness=0.34) | move(0, 0, 21.90) | group("g/casco_faldon") | move(0, 0, -26.800) | scale(0.7080, 0.7080, 0.7080) | move(0, -0.000, 27.298)
 
-casco_visera = box(3.55, 0.62, 1.05) | bevel("all", 0.18) | mat("acero", color=(0.600,0.640,0.700), metallic=0.75, roughness=0.34) | move(0, -2.40, 23.15) | group("g/casco_visera") | move(0, 0, -26.800) | scale(0.7080, 0.7080, 0.7080) | move(0, 0, 27.298)
+casco_visera = box(3.55, 0.62, 1.05) | bevel("all", 0.18) | mat("acero", color=(0.600,0.640,0.700), metallic=0.75, roughness=0.34) | move(0, -2.40, 23.15) | group("g/casco_visera") | move(0, 0, -26.800) | scale(0.7080, 0.7080, 0.7080) | move(0, -0.000, 27.298)
 
-casco_carrillera_l = box(0.58, 2.05, 2.10) | bevel("all", 0.26) | mat("acero", color=(0.600,0.640,0.700), metallic=0.75, roughness=0.34) | rot(0, -10, 0) | move(-2.02, -1.15, 23.00) | group("g/casco") | move(0, 0, -26.800) | scale(0.7080, 0.7080, 0.7080) | move(0, 0, 27.298)
+casco_carrillera_l = box(0.58, 2.05, 2.10) | bevel("all", 0.26) | mat("acero", color=(0.600,0.640,0.700), metallic=0.75, roughness=0.34) | rot(0, -10, 0) | move(-2.02, -1.15, 23.00) | group("g/casco") | move(0, 0, -26.800) | scale(0.7080, 0.7080, 0.7080) | move(0, -0.000, 27.298)
 
-casco_carrillera_r = box(0.58, 2.05, 2.10) | bevel("all", 0.26) | mat("acero", color=(0.600,0.640,0.700), metallic=0.75, roughness=0.34) | rot(0, 10, 0) | move(2.02, -1.15, 23.00) | group("g/casco") | move(0, 0, -26.800) | scale(0.7080, 0.7080, 0.7080) | move(0, 0, 27.298)
+casco_carrillera_r = box(0.58, 2.05, 2.10) | bevel("all", 0.26) | mat("acero", color=(0.600,0.640,0.700), metallic=0.75, roughness=0.34) | rot(0, 10, 0) | move(2.02, -1.15, 23.00) | group("g/casco") | move(0, 0, -26.800) | scale(0.7080, 0.7080, 0.7080) | move(0, -0.000, 27.298)
 
-casco_nasal = box(0.66, 0.85, 3.20) | bevel("all", 0.22) | mat("acero", color=(0.600,0.640,0.700), metallic=0.75, roughness=0.34) | move(0, -2.46, 23.60) | group("g/casco_nasal") | move(0, 0, -26.800) | scale(0.7080, 0.7080, 0.7080) | move(0, 0, 27.298)
+casco_nasal = box(0.66, 0.85, 3.20) | bevel("all", 0.22) | mat("acero", color=(0.600,0.640,0.700), metallic=0.75, roughness=0.34) | move(0, -2.46, 23.60) | group("g/casco_nasal") | move(0, 0, -26.800) | scale(0.7080, 0.7080, 0.7080) | move(0, -0.000, 27.298)
 
-casco_cresta = box(0.66, 3.80, 1.40) | bevel("all", 0.28) | mat("oro", color=(0.820,0.660,0.220), metallic=0.9, roughness=0.28) | move(0, 0.20, 26.60) | group("g/casco_cresta") | move(0, 0, -26.800) | scale(0.7080, 0.7080, 0.7080) | move(0, 0, 27.298)
+casco_cresta = box(0.66, 3.80, 1.40) | bevel("all", 0.28) | mat("oro", color=(0.820,0.660,0.220), metallic=0.9, roughness=0.28) | move(0, 0.20, 26.60) | group("g/casco_cresta") | move(0, 0, -26.800) | scale(0.7080, 0.7080, 0.7080) | move(0, -0.000, 27.298)
