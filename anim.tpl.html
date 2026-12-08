@@ -55,6 +55,21 @@
     /* la leyenda inferior y el panel del maniquí se pisaban a 390px */
     #foot{ display:none; }
   }
+
+  /* ---- objetos sueltos -------------------------------------------------- */
+  /* En modo objeto no hay rig: el maniquí y los nudos no tienen nada que
+     posar ni marcar, así que se retiran en vez de quedarse mintiendo. */
+  body.modo-objeto #mani-panel{ display:none !important; }
+  body.modo-objeto #panel-mov,
+  body.modo-objeto #panel-equipo,
+  body.modo-objeto #panel-comb{ display:none !important; }
+  body.modo-objeto #btn-nudos{ opacity:.35; pointer-events:none; }
+  #panel-obj .med{ font-variant-numeric:tabular-nums; }
+  #panel-obj .med b{ color:#e8ecf3; }
+  #panel-obj .med.ok b{ color:#7fc79a; }
+  #panel-obj .med.mal b{ color:#e08f6a; }
+  #obj-pieza{ min-width:0; }
+  #panel-obj .nota{ font-size:15px; color:#8a94a6; margin-top:4px; }
 </style>
 </head>
 <body>
@@ -84,7 +99,34 @@
       <button data-q="combinacion">combinar</button>
     </div>
   </div>
-  <div class="panel">
+  <div class="panel" id="panel-modo">
+    <h2>Modo</h2>
+    <div class="row" id="modo">
+      <button data-m="personajes" class="on">personajes</button>
+      <button data-m="objetos">objetos</button>
+    </div>
+  </div>
+  <div class="panel" id="panel-obj" style="display:none">
+    <h2>Objeto suelto</h2>
+    <div class="row" id="obj-genero">
+      <button data-g="m" class="on">héroe</button>
+      <button data-g="f">heroína</button>
+    </div>
+    <div class="row comb">
+      <span class="et">pieza</span>
+      <select id="obj-pieza" aria-label="pieza suelta"></select>
+    </div>
+    <div class="sep"></div>
+    <div class="k med"><span>caja x</span><b id="obj-x">–</b></div>
+    <div class="k med"><span>caja y</span><b id="obj-y">–</b></div>
+    <div class="k med"><span>caja z</span><b id="obj-z">–</b></div>
+    <div class="k med"><span>vértices</span><b id="obj-vert">–</b></div>
+    <div class="k med"><span>triángulos</span><b id="obj-tri">–</b></div>
+    <div class="k med"><span>ranura</span><b id="obj-ran">–</b></div>
+    <div class="k med"><span>en lienzo</span><b id="obj-ndc">–</b></div>
+    <div class="nota" id="obj-nota">—</div>
+  </div>
+  <div class="panel" id="panel-mov">
     <h2>Movimiento</h2>
     <div class="row" id="estados">
       <button data-e="idle" class="on">quieto</button>
@@ -108,7 +150,7 @@
       <button data-p="1.8">rápido</button>
     </div>
   </div>
-  <div class="panel">
+  <div class="panel" id="panel-equipo">
     <h2>Equipo</h2>
     <div class="row" id="equipo">
       <button data-slot="casco" class="on">casco</button>
@@ -1122,6 +1164,10 @@ function colocar() {
 
 let camModo = '34';
 function ubicarCamara(ronda) {
+  // En modo objeto no hay joints: el encuadre sale de la CAJA de la geometría
+  // (ver encuadrarObjeto), no de la tabla de articulaciones ni del alto del
+  // cuerpo. Los mismos botones de vista siguen mandando.
+  if (OBJ.activo) return encuadrarObjeto();
   const t = new THREE.Vector3(0, 0.28, 0);
   if (ronda) {
     if (camModo === 'lado')  camera.position.set(0.1, 0.72, 6.0);
@@ -1222,6 +1268,202 @@ function sincronizarZoom() {
 document.getElementById('zoom').addEventListener('input', aplicarZoom);
 controls.addEventListener('change', sincronizarZoom);
 
+// ------------------------------------------------- objetos sueltos (SIN rig)
+// Los items son 24 GLB por género y NO traen tabla de articulaciones: no hay
+// Marioneta que montar. Se cargan sueltos, se apoyan en el suelo, se encuadran
+// por su CAJA y se miden en unidades de forja (las mismas del joints.json: el
+// cuerpo humano mide 27,6). Ese número es lo que delata un defecto — una espada
+// de 0,4 de grosor o un yelmo más ancho que alto se ven en la medida, no en la
+// silueta.
+const OBJ = { activo:false, genero:'m', id:null, root:null, glb:null, peticion:0 };
+const U_POR_ESCENA = 30;               // el cuerpo (27,6 u) mide 0,92 de escena
+const ESC_OBJ = 1000 / U_POR_ESCENA;   // GLB de forja (m) -> unidades de escena
+const U = U_POR_ESCENA;                // escena -> unidades de forja
+
+function objetosDe(g){
+  return Object.entries(ITEMS[g] || {})
+    .sort((a, b) => (a[1].ranura + a[0]).localeCompare(b[1].ranura + b[0]));
+}
+
+function pintarObjetos(){
+  const sel = document.getElementById('obj-pieza'); if (!sel) return;
+  const lista = objetosDe(OBJ.genero);
+  sel.innerHTML = lista.map(([id, v]) =>
+    `<option value="${id}">${v.nombre || id} · ${v.ranura}</option>`).join('');
+  sel.value = OBJ.id && lista.some(([id]) => id === OBJ.id) ? OBJ.id : ((lista[0] || [])[0] || '');
+  document.querySelectorAll('#obj-genero button').forEach(b => b.classList.toggle('on', b.dataset.g === OBJ.genero));
+}
+
+/** Encuadra la CAJA de la geometría: centro al objetivo y distancia derivada
+ *  del radio de la esfera que la envuelve y del ángulo MENOR de la cámara (el
+ *  horizontal cuando la ventana es estrecha). La esfera es conservadora, así
+ *  que después se aprieta midiendo el NDC real de los 8 vértices hasta dejarlo
+ *  en 0,90: el objeto llena el lienzo y sigue entrando entero a 1280 px y a 390. */
+function ndcDeCaja(caja){
+  camera.updateMatrixWorld(true);
+  let max = 0, dentro = true;
+  const v = new THREE.Vector3();
+  for (const x of [caja.min.x, caja.max.x])
+    for (const y of [caja.min.y, caja.max.y])
+      for (const z of [caja.min.z, caja.max.z]) {
+        v.set(x, y, z).project(camera);
+        max = Math.max(max, Math.abs(v.x), Math.abs(v.y));
+        if (Math.abs(v.x) > 1 || Math.abs(v.y) > 1 || v.z > 1) dentro = false;
+      }
+  return { max, dentro };
+}
+
+function encuadrarObjeto(){
+  if (!OBJ.root) return null;
+  const caja = new THREE.Box3().setFromObject(OBJ.root);
+  const tam = caja.getSize(new THREE.Vector3());
+  const centro = caja.getCenter(new THREE.Vector3());
+  controls.target.copy(centro);
+  const r = 0.5 * Math.hypot(tam.x, tam.y, tam.z);
+  const mediaV = THREE.MathUtils.degToRad(camera.fov) / 2;
+  const mediaH = Math.atan(Math.tan(mediaV) * camera.aspect);
+  let d = 1.06 * r / Math.sin(Math.min(mediaV, mediaH));
+  const dir = new THREE.Vector3(0.75, 0.42, 1);        // 3/4, el de siempre
+  if (camModo === 'lado')        dir.set(0.02, 0.14, 1);
+  else if (camModo === 'frente') dir.set(0, 0.10, 1);
+  else if (camModo === 'planta') dir.set(0.18, 1, 0.62);
+  dir.normalize();
+  // ajuste fino: la esfera sobra para una pieza plana o alargada
+  for (let i = 0; i < 4; i++) {
+    camera.position.copy(centro).addScaledVector(dir, d);
+    const { max } = ndcDeCaja(caja);
+    if (!(max > 0.02) || max > 20) break;              // cámara dentro de la caja
+    const nuevo = d * max / 0.90;
+    if (Math.abs(nuevo - d) < d * 0.004) { d = nuevo; break; }
+    d = nuevo;
+  }
+  camera.position.copy(centro).addScaledVector(dir, d);
+  // el slider de zoom sigue mandando: su rango se deriva del encuadre medido
+  ZOOM.alto = tam.y; ZOOM.k = 2 * Math.tan(mediaV);
+  ZOOM.min = d / 3.0; ZOOM.max = d * 2.0;
+  controls.minDistance = ZOOM.min * 0.97;
+  controls.maxDistance = ZOOM.max * 1.03;
+  controls.update();
+  sincronizarZoom();
+  return d;
+}
+
+function medidasObjeto(){
+  if (!OBJ.root) return null;
+  const caja = new THREE.Box3().setFromObject(OBJ.root);
+  const tam = caja.getSize(new THREE.Vector3());
+  let verts = 0, tris = 0, mallas = 0;
+  OBJ.root.traverse(o => {
+    if (!o.isMesh || !o.geometry) return;
+    const p = o.geometry.attributes.position; if (!p) return;
+    mallas++; verts += p.count;
+    tris += o.geometry.index ? o.geometry.index.count / 3 : p.count / 3;
+  });
+  // ¿entra completo? los 8 vértices de la caja proyectados tienen que caer
+  // dentro de NDC [-1,1]; si no, la captura recorta y la medida no vale
+  const { max: ndc, dentro } = ndcDeCaja(caja);
+  const r2 = n => +n.toFixed(2);
+  return {
+    genero: OBJ.genero, id: OBJ.id, ranura: (OBJ.glb || {}).ranura,
+    // unidades de forja: las del joints.json (cuerpo = 27,6 de alto)
+    caja: { x: r2(tam.x * U), y: r2(tam.y * U), z: r2(tam.z * U) },
+    escena: { x: r2(tam.x), y: r2(tam.y), z: r2(tam.z) },
+    vertices: verts, triangulos: tris, mallas,
+    ndc: +ndc.toFixed(3), dentro,
+    camara: { distancia: +distanciaZoom().toFixed(3),
+              objetivo: [+controls.target.x.toFixed(3), +controls.target.y.toFixed(3), +controls.target.z.toFixed(3)] },
+  };
+}
+
+function pintarMedidas(){
+  const m = medidasObjeto();
+  const set = (id, txt, cls) => { const e = document.getElementById(id); if (!e) return;
+    e.textContent = txt; if (cls !== undefined) { const f = e.parentElement; f.classList.toggle('ok', cls === 'ok'); f.classList.toggle('mal', cls === 'mal'); } };
+  const num = n => String(n).replace('.', ',');
+  if (!m) {
+    for (const id of ['obj-x','obj-y','obj-z','obj-vert','obj-tri','obj-ran','obj-ndc']) set(id, '–', '');
+    set('obj-nota', '—');
+    return;
+  }
+  set('obj-x', num(m.caja.x) + ' u', '');
+  set('obj-y', num(m.caja.y) + ' u', '');
+  set('obj-z', num(m.caja.z) + ' u', '');
+  set('obj-vert', String(m.vertices), '');
+  set('obj-tri', String(m.triangulos), '');
+  set('obj-ran', String(m.ranura || '—'), '');
+  set('obj-ndc', (m.dentro ? 'sí' : 'NO') + ' · ' + num(m.ndc), m.dentro ? 'ok' : 'mal');
+  const kb = Math.round(((OBJ.glb || {}).bytes || 0) / 1024);
+  set('obj-nota', `${m.genero} · ${m.mallas} mallas · ${kb} KB · cám ${num(m.camara.distancia)}`);
+}
+
+async function cargarObjeto(g, id){
+  const it = (ITEMS[g] || {})[id];
+  if (!it) throw new Error('objeto desconocido: ' + g + '/' + id);
+  const tok = ++OBJ.peticion;
+  const esc = await escenaDe('objeto/' + g + '/' + id, it.glb);
+  if (tok !== OBJ.peticion) return null;      // llegó tarde: hay otro pedido
+  // clone: el catálogo cachea la escena y cambiar de pieza no puede arrastrar
+  // la escala ni el centrado de la anterior
+  const raiz = esc.clone(true);
+  raiz.updateMatrixWorld(true);
+  const caja = new THREE.Box3().setFromObject(raiz);
+  const tam = caja.getSize(new THREE.Vector3());
+  if (!(tam.x + tam.y + tam.z > 0)) throw new Error('objeto sin geometría: ' + id);
+  raiz.position.set(-(caja.min.x + caja.max.x) / 2, -caja.min.y, -(caja.min.z + caja.max.z) / 2);
+  const root = new THREE.Group(); root.name = 'objeto'; root.add(raiz);
+  root.scale.setScalar(ESC_OBJ);
+  if (OBJ.root) scene.remove(OBJ.root);
+  OBJ.root = root; OBJ.genero = g; OBJ.id = id; OBJ.glb = it;
+  scene.add(root);
+  if (VISTA.alambre) ponerAlambre(true);      // el alambre sigue al cambiar de pieza
+  encuadrarObjeto();
+  pintarObjetos(); pintarMedidas();
+  return medidasObjeto();
+}
+
+function modoObjeto(on){
+  OBJ.activo = !!on;
+  document.body.classList.toggle('modo-objeto', OBJ.activo);
+  const p = document.getElementById('panel-obj');
+  if (p) p.style.display = OBJ.activo ? '' : 'none';
+  document.querySelectorAll('#modo button').forEach(b =>
+    b.classList.toggle('on', (b.dataset.m === 'objetos') === OBJ.activo));
+  const bn = document.getElementById('btn-nudos'); if (bn) bn.disabled = OBJ.activo;
+  if (OBJ.activo) {
+    ponerNudos(false);                        // no hay rig que marcar
+    while (gente.length) scene.remove(gente.pop().root);
+    pintarObjetos();
+    const g = OBJ.genero || 'm';
+    const id = (OBJ.id && (ITEMS[g] || {})[OBJ.id]) ? OBJ.id : Object.keys(ITEMS[g] || {})[0];
+    cargarObjeto(g, id).catch(e => {
+      window.__dbg = window.__dbg || {}; window.__dbg.objeto = String(e && e.stack || e);
+    });
+  } else {
+    if (OBJ.root) scene.remove(OBJ.root);
+    OBJ.root = null;
+    pintarMedidas();
+    colocar();                                // reconstruye el personaje elegido
+  }
+  pintarBotones();
+  return OBJ.activo;
+}
+
+document.querySelectorAll('#modo button').forEach(b => b.onclick = () => modoObjeto(b.dataset.m === 'objetos'));
+document.querySelectorAll('#obj-genero button').forEach(b => b.onclick = () => {
+  OBJ.genero = b.dataset.g;
+  pintarObjetos();
+  const sel = document.getElementById('obj-pieza');
+  if (OBJ.activo) cargarObjeto(OBJ.genero, sel.value)
+    .catch(e => { window.__dbg = window.__dbg || {}; window.__dbg.objeto = String(e); });
+});
+document.getElementById('obj-pieza').onchange = e => {
+  if (OBJ.activo) cargarObjeto(OBJ.genero, e.target.value)
+    .catch(err => { window.__dbg = window.__dbg || {}; window.__dbg.objeto = String(err); });
+};
+// el % de lienzo y el NDC dependen del zoom: se recalculan al mover la cámara
+controls.addEventListener('change', () => { if (OBJ.activo) pintarMedidas(); });
+
+
 // ---------------------------------------------------------------- UI
 const grupo = (sel, fn) => document.querySelectorAll(sel + ' button').forEach(b => b.onclick = () => {
   document.querySelectorAll(sel + ' button').forEach(o => o.classList.remove('on'));
@@ -1235,7 +1477,8 @@ grupo('#quien',   b => {
     // arranca con el juego de acero, no con "todo lo que haya"
     equipar(ACERO);
   }
-  colocar();
+  // elegir un personaje sale del modo objeto; el objeto suelto se retira
+  if (OBJ.activo) modoObjeto(false); else colocar();
 });
 grupo('#estados', b => { SEL.estado = b.dataset.e; gente.forEach(g => g.setEstado(SEL.estado)); });
 grupo('#vel',     b => { SEL.vel = parseFloat(b.dataset.v); });
@@ -1618,23 +1861,33 @@ function pintarLeyenda(){
 function pintarBotones(){
   const b1 = document.getElementById('btn-alambre'), b2 = document.getElementById('btn-nudos');
   if (b1) { b1.style.background = VISTA.alambre ? '#3b6ea8' : '#20242e'; b1.textContent = VISTA.alambre ? 'wireframe: ON' : 'wireframe'; }
-  if (b2) { b2.style.background = VISTA.nudos ? '#3b6ea8' : '#20242e'; b2.textContent = VISTA.nudos ? 'nudos: ON' : 'nudos'; }
+  if (b2) {
+    b2.style.background = VISTA.nudos ? '#3b6ea8' : '#20242e';
+    b2.textContent = OBJ.activo ? 'nudos: sin rig' : (VISTA.nudos ? 'nudos: ON' : 'nudos');
+    b2.disabled = OBJ.activo;
+  }
 }
 function ponerAlambre(on){
   let n = 0;
-  for (const g of gente) {
-    if (!g.root) continue;
-    g.root.traverse(o => {
+  const pintar = raiz => {
+    if (!raiz) return;
+    raiz.traverse(o => {
       if (!o.isMesh || !o.material) return;
       const mats = Array.isArray(o.material) ? o.material : [o.material];
       for (const mt of mats) { mt.wireframe = !!on; mt.needsUpdate = true; }
       n++;
     });
-  }
+  };
+  for (const g of gente) pintar(g.root);
+  pintar(OBJ.root);        // el objeto suelto también se revisa en alambre
   VISTA.alambre = !!on;
   return n;
 }
 function ponerNudos(on){
+  // sin rig no hay pivotes que marcar: en modo objeto el botón queda apagado
+  if (OBJ.activo) { VISTA.nudos = false; NUDOS.on = false;
+    if (NUDOS.grupo) NUDOS.grupo.visible = false;
+    pintarLeyenda(); pintarBotones(); return 0; }
   VISTA.nudos = !!on; NUDOS.on = VISTA.nudos;
   if (VISTA.nudos) {
     if (!NUDOS.grupo || NUDOS.malla !== gente[0]) construirNudos(gente[0]);
@@ -1665,10 +1918,12 @@ function loop() {
     document.getElementById('h-tris').textContent = renderer.info.render.triangles.toLocaleString('es-ES');
     let mallas = 0;
     for (const g of gente) g.root.traverse(o => { if (o.isMesh && o.visible) mallas++; });
+    if (OBJ.root) OBJ.root.traverse(o => { if (o.isMesh && o.visible) mallas++; });
     document.getElementById('h-huesos').textContent = mallas;
     const now = performance.now();
     document.getElementById('h-fps').textContent = Math.round(20000/(now - tPrev)); tPrev = now;
     if (gente[0]) document.getElementById('h-variante').textContent = gente[0].nombreVariante();
+    else if (OBJ.id) document.getElementById('h-variante').textContent = 'objeto: ' + OBJ.id;
   }
   requestAnimationFrame(loop);
 }
@@ -1741,7 +1996,16 @@ window.__anim = { scene, camera, controls, gente, protos, SEL, EQUIPO, ubicarCam
                   // (casco, peloG, pelvis, cuello…) y dice qué ha tocado
                   ocultar: (k, v = false) => { const m = gente[0]; if (!m || !m[k]) return null;
                                                m[k].visible = v; return { clave: k, visible: m[k].visible }; },
-                  pintar: () => { if (gente[0]) gente[0].aplicar(gente[0].pose); renderer.render(scene, camera); return true; } };
+                  pintar: () => { if (gente[0]) gente[0].aplicar(gente[0].pose); if (OBJ.root) OBJ.root.updateMatrixWorld(true); renderer.render(scene, camera); return true; },
+
+                  // ---- objetos sueltos: sin joints, sin Marioneta ----------
+                  get objeto(){ return OBJ.root; },
+                  get modoObjeto(){ return OBJ.activo; },
+                  objetos: g => objetosDe(g),
+                  cargarObjeto: (g, id) => cargarObjeto(g, id),
+                  modoObjetos: on => modoObjeto(on),
+                  objetoMedidas: () => medidasObjeto(),
+                  encuadrarObjeto: () => encuadrarObjeto() };
 </script>
 <script>
 // el boton de alambre aparece cuando el banco ya tiene el objeto dibujado
