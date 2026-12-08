@@ -525,10 +525,14 @@ def cuerpo(P, f):
         # Con la rotación, la joroba por anillos deja de hacer falta.
         cad = Z['cadera']
         giro = f' | move(0, 0, {-cad:.3f}) | rot({th:.2f}, 0, 0) | move(0, 0, {cad:.3f})'
-        suben = ('torso', 'pelvis', 'cuello') + brazo
+        suben = ('torso', 'pelvis', 'cuello', 'rotula_cintura') + brazo
         out = [(n, e.replace(' | group(', giro + ' | group(', 1)
                 if n.startswith(suben) else e) for n, e in out]
 
+    out.append(('rotula_cintura',
+                f'revolve({perfil_rotula}, segs=24)'
+                f' | scale({P["cintura"]*1.02:.3f}, {P["cintura"]*1.02:.3f}, {P["cintura"]*0.86:.3f})'
+                f' | smooth(45) | {piel} | move(0, 0, {Z["cintura"]:.3f}) | group("g/torso")'))
     out.append(('rotula_cuello',
                 f'revolve({perfil_rotula}, segs=24)'
                 f' | scale({P["cuello"]*0.82:.3f}, {P["cuello"]*0.82:.3f}, {P["cuello"]*0.72:.3f})'

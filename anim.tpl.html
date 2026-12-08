@@ -228,7 +228,7 @@ function destino(n){
   if (n === 'torso' || n.startsWith('costilla_') || n === 'columna'
       || n === 'cola' || n === 'borla' || n.startsWith('ala_')) return 'torso';
   // rótulas: la esfera va con el hueso PADRE, como en el juego
-  if (n === 'rotula_cuello' || n.startsWith('rotula_cadera_') || n.startsWith('rotula_hombro_')) return 'torso';
+  if (n === 'rotula_cuello' || n === 'rotula_cintura' || n.startsWith('rotula_cadera_') || n.startsWith('rotula_hombro_')) return 'torso';
   if (n.startsWith('rotula_rodilla_')) return n.endsWith('_l') ? 'cadL' : 'cadR';
   if (n.startsWith('rotula_tobillo_')) return n.endsWith('_l') ? 'rodL' : 'rodR';
   if (n.startsWith('rotula_codo_'))    return n.endsWith('_l') ? 'homL' : 'homR';
