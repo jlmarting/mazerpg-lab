@@ -285,6 +285,13 @@ function construir(escenas, J, escala){
     // El tronco gira en la ESPINA (J.z.espina, 0,3 sobre la cadera), no en el
     // punto estrecho de la cintura. Con el pivote en la cintura el cuerpo
     // giraba por encima de donde dobla una espalda y el dobladillo se estiraba.
+    // la pelvis tiene que estar aquí: sin su pivote el guardia de abajo la
+    // colocaba en el ORIGEN y la geometría (que viene en milímetros absolutos,
+    // hasta la cintura) se montaba encima del grupo de la cadera. Resultado: el
+    // paño de la pelvis aparecía como un cubo oscuro flotando sobre la cabeza,
+    // 13,9 mm por encima de donde vive. Es el mismo pivote que el juego pone en
+    // pivoteDe('pelvis') y que el constructor de la Marioneta usa con P(0,J.z.cadera).
+    pelvis:[0,J.z.cadera,0],
     torso:[0,zEspina,0], cuello:[0,J.z.cuello,0],
     petoT:[0,zEspina,0], casco:[0,J.z.cuello,0], espalda:[0,zEspina,0],
     escL:[-J.hombro_x, J.z.muneca, 0], armaR:[J.hombro_x, J.z.muneca, 0], vaina:[0, J.z.cadera, 0],
@@ -1071,6 +1078,10 @@ function colocar() {
     m.setEstado(SEL.estado);
     scene.add(m.root);
     gente.push(m);
+    // La marioneta dibujada se expone como __anim.marioneta (getter, abajo):
+    // aquí solo queda constancia de la última montada. `gente[0]` ya era el
+    // objeto pintado, pero la consola no lo decía y se confundía con el dato.
+    if (window.__anim) window.__anim.montada = m;
   });
   ubicarCamara(SEL.quien === 'todos');
 }
@@ -1326,7 +1337,16 @@ function loop() {
 loop();
 
 window.__anim = { scene, camera, controls, gente, protos, SEL, EQUIPO, ubicarCamara, THREE, NPC,
-                  setEstado: e => { SEL.estado = e; gente.forEach(g => g.setEstado(e)); } };
+                  setEstado: e => { SEL.estado = e; gente.forEach(g => g.setEstado(e)); },
+                  // alias que apuntan al objeto RENDERIZADO (no al dato del
+                  // manifiesto): el que cuelga de la escena y se pinta
+                  get marioneta(){ return gente[0] || null; },
+                  get clon(){ return gente[0] || null; },
+                  // apaga una malla de la marioneta dibujada por su grupo del rig
+                  // (casco, peloG, pelvis, cuello…) y dice qué ha tocado
+                  ocultar: (k, v = false) => { const m = gente[0]; if (!m || !m[k]) return null;
+                                               m[k].visible = v; return { clave: k, visible: m[k].visible }; },
+                  pintar: () => { if (gente[0]) gente[0].aplicar(gente[0].pose); renderer.render(scene, camera); return true; } };
 </script>
 </body>
 </html>
