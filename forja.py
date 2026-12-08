@@ -412,7 +412,15 @@ def cuerpo(P, f):
     # a poco que se acerque la cámara se ve el canto. Esta pieza lo tapa y
     # afila el nacimiento de los muslos, que antes eran dos tubos pegados a un
     # plano.
+    # Sube hasta la CINTURA (no solo hasta la cadera): cuando el tronco se
+    # inclina, el dobladillo de la túnica se va hacia delante y detrás queda un
+    # agujero de 1,5 unidades por el que se ve el interior del torso (material a
+    # una cara = hueco). Con la pelvis llegando a la altura del pivote, ese
+    # hueco lo llena una superficie quieta y del mismo material que la ropa.
+    # Los radios van 3-6 % por dentro de la túnica para no asomar en reposo.
     out.append(('pelvis', f'loft({formato_loft(esculpir([
+        (Z["cintura"]-0.40, P["cintura"]*0.94, P["pecho"]*0.80, 0, 0),
+        (Z["cintura"]-1.10, P["cintura"]*0.97, P["pecho"]*0.84, 0, 0),
         (Z["cadera"]+0.85, P["cadera"]*0.94, P["pecho"]*0.86, 0, 0),
         (Z["cadera"]-0.10, P["cadera"]*1.00, P["pecho"]*0.92, 0, 0),
         (Z["cadera"]-0.70, P["cadera"]*1.02, P["pecho"]*0.94, 0, 0),
@@ -529,10 +537,19 @@ def cuerpo(P, f):
         out = [(n, e.replace(' | group(', giro + ' | group(', 1)
                 if n.startswith(suben) else e) for n, e in out]
 
+    # La rótula de la cintura es la junta del tronco: va centrada en el PIVOTE,
+    # así que girar el pecho no la mueve (una esfera no se entera del giro).
+    # Tres cosas que estaban mal y se ven a simple vista:
+    #  - escalaba x e y con `cintura`, pero el cuerpo es mucho más PLANO de
+    #    frente (pecho*0,78): la bola asomaba 1,2 por delante y por detrás y se
+    #    leía como una barriga desnuda en mitad de la túnica;
+    #  - iba con material de PIEL; en un cuerpo vestido la junta tiene que ser
+    #    del mismo paño que la ropa o el corte se ve igual, solo que en color carne;
+    #  - con radio 1,02×cintura era más ancha que la túnica (1,00×): asomaba en reposo.
     out.append(('rotula_cintura',
                 f'revolve({perfil_rotula}, segs=24)'
-                f' | scale({P["cintura"]*1.02:.3f}, {P["cintura"]*1.02:.3f}, {P["cintura"]*0.86:.3f})'
-                f' | smooth(45) | {piel} | move(0, 0, {Z["cintura"]:.3f}) | group("g/torso")'))
+                f' | scale({P["cintura"]*0.94:.3f}, {P["pecho"]*0.82:.3f}, {P["cintura"]*0.95:.3f})'
+                f' | smooth(45) | {tela} | move(0, 0, {Z["cintura"]:.3f}) | group("g/torso")'))
     out.append(('rotula_cuello',
                 f'revolve({perfil_rotula}, segs=24)'
                 f' | scale({P["cuello"]*0.82:.3f}, {P["cuello"]*0.82:.3f}, {P["cuello"]*0.72:.3f})'

@@ -1,0 +1,318 @@
+{
+ "guerrero_m": {
+  "clave": "guerrero|",
+  "altoMm": 27.62,
+  "reposo": {
+   "pelvis_mallas": 1,
+   "torso_abajo": 12.528,
+   "pelvis_arriba": 16.5,
+   "pelvis_abajo": 12.05,
+   "hueco_cintura": -3.972,
+   "aire_entrepierna": {
+    "n": 125,
+    "alturas": [
+     "11.17",
+     "11.67",
+     "12.17",
+     "12.67",
+     "13.17",
+     "13.67",
+     "14.17"
+    ]
+   }
+  },
+  "cintura35": {
+   "torso_abajo": 12.653,
+   "torso_frente_z": 4.781,
+   "torso_atras_z": -3.919,
+   "pelvis_arriba": 16.5,
+   "hueco_cintura": -3.847,
+   "aire_cintura": {
+    "n": 50,
+    "alturas": [
+     "14.27",
+     "14.77",
+     "15.27"
+    ]
+   },
+   "rima_dobladillo_cubierta": {
+    "cubiertos": 2,
+    "total": 16,
+    "pct": 12.5
+   }
+  },
+  "cadera25": {
+   "pelvis_abajo": 12.05,
+   "muslo_arriba": 15.282,
+   "hueco_cadera": -3.232,
+   "aire_cadera": {
+    "n": 34,
+    "alturas": [
+     "12.87",
+     "13.37",
+     "13.87"
+    ]
+   },
+   "rima_muslo_cubierta": {
+    "cubiertos": 14,
+    "total": 19,
+    "pct": 73.7
+   }
+  },
+  "reverencia60": {
+   "torso_abajo": 13.14,
+   "pelvis_arriba": 16.5,
+   "hueco_cintura": -3.36,
+   "aire_cintura": {
+    "n": 42,
+    "alturas": [
+     "14.27",
+     "14.77",
+     "15.27"
+    ]
+   },
+   "rima_dobladillo_cubierta": {
+    "cubiertos": 2,
+    "total": 10,
+    "pct": 20
+   }
+  }
+ },
+ "guerrero_f": {
+  "clave": "guerrero_f|",
+  "altoMm": 27.62,
+  "reposo": {
+   "pelvis_mallas": 1,
+   "torso_abajo": 12.692,
+   "pelvis_arriba": 16.5,
+   "pelvis_abajo": 12.05,
+   "hueco_cintura": -3.808,
+   "aire_entrepierna": {
+    "n": 138,
+    "alturas": [
+     "11.17",
+     "11.67",
+     "12.17",
+     "12.67",
+     "13.17",
+     "13.67",
+     "14.17"
+    ]
+   }
+  },
+  "cintura35": {
+   "torso_abajo": 12.885,
+   "torso_frente_z": 4.475,
+   "torso_atras_z": -3.587,
+   "pelvis_arriba": 16.5,
+   "hueco_cintura": -3.615,
+   "aire_cintura": {
+    "n": 69,
+    "alturas": [
+     "14.27",
+     "14.77",
+     "15.27"
+    ]
+   },
+   "rima_dobladillo_cubierta": {
+    "cubiertos": 13,
+    "total": 24,
+    "pct": 54.2
+   }
+  },
+  "cadera25": {
+   "pelvis_abajo": 12.05,
+   "muslo_arriba": 15.214,
+   "hueco_cadera": -3.164,
+   "aire_cadera": {
+    "n": 45,
+    "alturas": [
+     "12.87",
+     "13.37",
+     "13.87"
+    ]
+   },
+   "rima_muslo_cubierta": {
+    "cubiertos": 14,
+    "total": 22,
+    "pct": 63.6
+   }
+  },
+  "reverencia60": {
+   "torso_abajo": 13.491,
+   "pelvis_arriba": 16.5,
+   "hueco_cintura": -3.009,
+   "aire_cintura": {
+    "n": 57,
+    "alturas": [
+     "14.27",
+     "14.77",
+     "15.27"
+    ]
+   },
+   "rima_dobladillo_cubierta": {
+    "cubiertos": 4,
+    "total": 14,
+    "pct": 28.6
+   }
+  }
+ },
+ "goblin_m": {
+  "clave": "goblin|",
+  "altoMm": 27.46,
+  "reposo": {
+   "pelvis_mallas": 1,
+   "torso_abajo": 10.965,
+   "pelvis_arriba": 15,
+   "pelvis_abajo": 10.35,
+   "hueco_cintura": -4.035,
+   "aire_entrepierna": {
+    "n": 63,
+    "alturas": [
+     "11.17",
+     "11.67",
+     "12.17",
+     "12.67",
+     "13.17",
+     "13.67",
+     "14.17"
+    ]
+   }
+  },
+  "cintura35": {
+   "torso_abajo": 11.34,
+   "torso_frente_z": 3.206,
+   "torso_atras_z": -4.632,
+   "pelvis_arriba": 15,
+   "hueco_cintura": -3.66,
+   "aire_cintura": {
+    "n": 53,
+    "alturas": [
+     "14.27",
+     "14.77",
+     "15.27"
+    ]
+   },
+   "rima_dobladillo_cubierta": {
+    "cubiertos": 6,
+    "total": 20,
+    "pct": 30
+   }
+  },
+  "cadera25": {
+   "pelvis_abajo": 10.35,
+   "muslo_arriba": 13.685,
+   "hueco_cadera": -3.335,
+   "aire_cadera": {
+    "n": 36,
+    "alturas": [
+     "12.87",
+     "13.37",
+     "13.87"
+    ]
+   },
+   "rima_muslo_cubierta": {
+    "cubiertos": 8,
+    "total": 36,
+    "pct": 22.2
+   }
+  },
+  "reverencia60": {
+   "torso_abajo": 12.594,
+   "pelvis_arriba": 15,
+   "hueco_cintura": -2.406,
+   "aire_cintura": {
+    "n": 62,
+    "alturas": [
+     "14.27",
+     "14.77",
+     "15.27"
+    ]
+   },
+   "rima_dobladillo_cubierta": {
+    "cubiertos": 10,
+    "total": 20,
+    "pct": 50
+   }
+  }
+ },
+ "orco_m": {
+  "clave": "orco|",
+  "altoMm": 29.33,
+  "reposo": {
+   "pelvis_mallas": 1,
+   "torso_abajo": 12.335,
+   "pelvis_arriba": 16.5,
+   "pelvis_abajo": 12.05,
+   "hueco_cintura": -4.165,
+   "aire_entrepierna": {
+    "n": 46,
+    "alturas": [
+     "11.17",
+     "11.67",
+     "12.17",
+     "12.67",
+     "13.17",
+     "13.67",
+     "14.17"
+    ]
+   }
+  },
+  "cintura35": {
+   "torso_abajo": 11.987,
+   "torso_frente_z": 6.342,
+   "torso_atras_z": -4.721,
+   "pelvis_arriba": 16.5,
+   "hueco_cintura": -4.513,
+   "aire_cintura": {
+    "n": 21,
+    "alturas": [
+     "14.27",
+     "14.77",
+     "15.27"
+    ]
+   },
+   "rima_dobladillo_cubierta": {
+    "cubiertos": 8,
+    "total": 10,
+    "pct": 80
+   }
+  },
+  "cadera25": {
+   "pelvis_abajo": 12.05,
+   "muslo_arriba": 15.361,
+   "hueco_cadera": -3.311,
+   "aire_cadera": {
+    "n": 10,
+    "alturas": [
+     "12.87",
+     "13.37",
+     "13.87"
+    ]
+   },
+   "rima_muslo_cubierta": {
+    "cubiertos": 12,
+    "total": 23,
+    "pct": 52.2
+   }
+  },
+  "reverencia60": {
+   "torso_abajo": 12.318,
+   "pelvis_arriba": 16.5,
+   "hueco_cintura": -4.182,
+   "aire_cintura": {
+    "n": 19,
+    "alturas": [
+     "14.27",
+     "14.77",
+     "15.27"
+    ]
+   },
+   "rima_dobladillo_cubierta": {
+    "cubiertos": 6,
+    "total": 10,
+    "pct": 60
+   }
+  }
+ }
+}
