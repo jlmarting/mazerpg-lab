@@ -1,0 +1,2 @@
+# Los parches de vértices son estado del banco, no del juego: no se versionan.
+*.json

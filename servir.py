@@ -13,7 +13,9 @@ Así se trabaja: se forja, se exporta el GLB y la página de al lado ya lo ense�
 """
 import argparse
 import json
+import math
 import mimetypes
+import re
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -24,6 +26,13 @@ from banco import FICHAS
 LAB = Path(__file__).resolve().parent
 VIGILAR = ("*.glb", "*.joints.json", "*.tpl.html")
 ITEMS = ("m", "f")
+# Parches de vértices del banco: patches/<genero>/<pieza>.json. Viven SOLO en el
+# laboratorio; nada de esto entra en el juego.
+PARCHES = LAB / "patches"
+TOPE_CUERPO = 512 * 1024          # bytes de cuerpo: 5000 desplazamientos caben de sobra
+TOPE_DESPLAZAMIENTOS = 5000
+TOPE_PASO = 5.0                   # unidades del GLB (m): más que la pieza entera
+PIEZA_OK = re.compile(r"^[a-z0-9_]{1,40}$")
 
 
 def mtime(p: Path) -> int:
@@ -101,6 +110,87 @@ def pagina() -> bytes:
     return html.encode("utf-8")
 
 
+def _entero(v, lo: int, hi: int):
+    """Entero de verdad (ni float 3.0 ni '3'): el índice se escribe tal cual."""
+    if isinstance(v, bool) or not isinstance(v, int):
+        return None
+    return v if lo <= v <= hi else None
+
+
+def _paso(v, tope: float = TOPE_PASO):
+    """Desplazamiento en unidades del GLB, finito y acotado."""
+    if isinstance(v, bool) or not isinstance(v, (int, float)):
+        return None
+    v = float(v)
+    if not math.isfinite(v) or abs(v) > tope:
+        return None
+    return round(v, 6)
+
+
+def validar_parche(d) -> tuple[dict | None, str]:
+    """Valida y normaliza un parche de vértices. Devuelve (parche, motivo).
+
+    Es la misma puerta que poses.json: nada entra en disco sin forma conocida.
+    Un parche se aplica por ÍNDICES, así que además del rango se guarda el
+    número de vértices de cada malla: al cargar se compara y si el modelo cambió
+    no se aplica (un índice desplazado deforma la pieza de forma impredecible).
+    """
+    if not isinstance(d, dict):
+        return None, "parche no es un objeto"
+    mallas = d.get("mallas")
+    if not isinstance(mallas, list) or not 0 < len(mallas) <= 256:
+        return None, "mallas: lista de 1..256"
+    limpio_mallas, vistos = [], set()
+    for m in mallas:
+        if not isinstance(m, dict):
+            return None, "malla no es objeto"
+        idx = _entero(m.get("malla"), 0, 255)
+        nv = _entero(m.get("vertices"), 1, 500000)
+        if idx is None or nv is None or idx in vistos:
+            return None, f"malla inválida (malla={m.get('malla')!r}, vertices={m.get('vertices')!r})"
+        vistos.add(idx)
+        nombre = str(m.get("nombre") or "")[:60]
+        limpio_mallas.append({"malla": idx, "nombre": nombre, "vertices": nv})
+    desp = d.get("desplazamientos")
+    if not isinstance(desp, list) or len(desp) > TOPE_DESPLAZAMIENTOS:
+        return None, f"desplazamientos: lista de 0..{TOPE_DESPLAZAMIENTOS}"
+    limpio_desp = []
+    for x in desp:
+        if not isinstance(x, dict):
+            return None, "desplazamiento no es objeto"
+        idx = _entero(x.get("malla"), 0, 255)
+        iv = _entero(x.get("vertice"), 0, 500000)
+        dx, dy, dz = (_paso(x.get(k)) for k in ("dx", "dy", "dz"))
+        if idx is None or iv is None or dx is None or dy is None or dz is None:
+            return None, f"desplazamiento inválido: {x!r}"[:160]
+        if idx not in vistos:
+            return None, f"desplazamiento en malla {idx} sin entrada en mallas"
+        ent = next(m for m in limpio_mallas if m["malla"] == idx)
+        if iv >= ent["vertices"]:
+            return None, f"vértice {iv} fuera de la malla {idx} ({ent['vertices']} vértices)"
+        limpio_desp.append({"malla": idx, "vertice": iv, "dx": dx, "dy": dy, "dz": dz})
+    if not limpio_desp:
+        return None, "parche sin desplazamientos (para borrar, DELETE)"
+    caja = d.get("caja") if isinstance(d.get("caja"), dict) else {}
+    limpio = {
+        "version": 1,
+        "genero": None,                      # lo pone quien guarda
+        "pieza": None,
+        "unidades": "glb",
+        "fecha": str(d.get("fecha") or "")[:40],
+        "mallas": limpio_mallas,
+        "caja": {k: _paso(caja.get(k), 100.0) for k in ("x", "y", "z")},
+        "desplazamientos": limpio_desp,
+    }
+    if any(v is None for v in limpio["caja"].values()):
+        limpio["caja"] = {}
+    return limpio, ""
+
+
+def ruta_parche(genero: str, pieza: str) -> Path:
+    return PARCHES / genero / f"{pieza}.json"
+
+
 class Estado:
     """Versión global: la sube el vigilante cuando algo cambia en disco."""
 
@@ -158,15 +248,44 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(datos)
 
     def do_POST(self) -> None:  # noqa: N802
-        """Guardar una pose. El banco NO escribe en el juego: solo en poses.json
-        del laboratorio, y de ahí se exporta a mano. Nada entra sin permiso."""
-        if self.path.split("?")[0] != "/poses":
+        """Guardar pose o parche de vértices. El banco NO escribe en el juego:
+        solo en poses.json / patches/ del laboratorio, y de ahí se exporta a
+        mano. Nada entra sin permiso ni sin validar."""
+        ruta = self.path.split("?")[0]
+        if ruta not in ("/poses", "/parche"):
             return self._bytes(b"no", "text/plain", 404)
         n = int(self.headers.get("Content-Length") or 0)
+        if n > TOPE_CUERPO:
+            return self._bytes(b'{"error":"cuerpo demasiado grande"}', "application/json", 413)
         try:
             nuevo = json.loads(self.rfile.read(n) or b"{}")
         except Exception:
             return self._bytes(b"json malo", "text/plain", 400)
+        if not isinstance(nuevo, dict):
+            return self._bytes(b"json malo", "text/plain", 400)
+        if ruta == "/parche":
+            genero = str(nuevo.get("genero") or "")
+            pieza = str(nuevo.get("pieza") or "")
+            if genero not in ITEMS or not PIEZA_OK.match(pieza):
+                return self._bytes(b'{"error":"genero o pieza invalidos"}', "application/json", 400)
+            limpio, motivo = validar_parche(nuevo.get("parche"))
+            if limpio is None:
+                print(f"  parche RECHAZADO {genero}/{pieza}: {motivo}")
+                return self._bytes(json.dumps({"error": motivo}).encode(),
+                                   "application/json", 400)
+            limpio["genero"] = genero
+            limpio["pieza"] = pieza
+            if not limpio["fecha"]:
+                limpio["fecha"] = time.strftime("%Y-%m-%dT%H:%M:%S")
+            destino = ruta_parche(genero, pieza)
+            destino.parent.mkdir(parents=True, exist_ok=True)
+            destino.write_text(json.dumps(limpio, indent=1, ensure_ascii=False))
+            print(f"  parche guardado: {genero}/{pieza} "
+                  f"({len(limpio['desplazamientos'])} desplazamientos, {len(limpio['mallas'])} mallas)")
+            return self._bytes(json.dumps({"ok": True, "guardado": True,
+                                           "desplazamientos": len(limpio["desplazamientos"]),
+                                           "bytes": destino.stat().st_size}).encode(),
+                               "application/json")
         f = LAB / "poses.json"
         lista = json.loads(f.read_text()) if f.is_file() else []
         nombre = str(nuevo.get("nombre") or "pose")
@@ -175,6 +294,24 @@ class Handler(BaseHTTPRequestHandler):
         f.write_text(json.dumps(lista, indent=1, ensure_ascii=False))
         print(f"  pose guardada: {nombre} ({len(nuevo.get('pose') or {})} canales)")
         return self._bytes(b'{"ok":true}', "application/json")
+
+    def do_DELETE(self) -> None:  # noqa: N802
+        """Borrar el parche de una pieza (volver al GLB original al recargar)."""
+        from urllib.parse import parse_qs, urlparse
+        u = urlparse(self.path)
+        if u.path != "/parche":
+            return self._bytes(b"no", "text/plain", 404)
+        q = parse_qs(u.query)
+        genero = (q.get("g") or [""])[0]
+        pieza = (q.get("pieza") or [""])[0]
+        if genero not in ITEMS or not PIEZA_OK.match(pieza):
+            return self._bytes(b'{"error":"genero o pieza invalidos"}', "application/json", 400)
+        destino = ruta_parche(genero, pieza)
+        habia = destino.is_file()
+        if habia:
+            destino.unlink()
+            print(f"  parche borrado: {genero}/{pieza}")
+        return self._bytes(json.dumps({"ok": True, "borrado": habia}).encode(), "application/json")
 
     def do_GET(self) -> None:  # noqa: N802
         ruta = self.path.split("?")[0]
@@ -190,6 +327,17 @@ class Handler(BaseHTTPRequestHandler):
             f = LAB / "poses.json"
             datos = f.read_bytes() if f.is_file() else b"[]"
             return self._bytes(datos, "application/json; charset=utf-8")
+        if ruta == "/parche":
+            from urllib.parse import parse_qs, urlparse
+            q = parse_qs(urlparse(self.path).query)
+            genero = (q.get("g") or [""])[0]
+            pieza = (q.get("pieza") or [""])[0]
+            if genero not in ITEMS or not PIEZA_OK.match(pieza):
+                return self._bytes(b'{"error":"genero o pieza invalidos"}', "application/json", 400)
+            f = ruta_parche(genero, pieza)
+            if not f.is_file():
+                return self._bytes(b'{"error":"sin parche"}', "application/json", 404)
+            return self._bytes(f.read_bytes(), "application/json; charset=utf-8")
         if ruta == "/eventos":
             self.send_response(200)
             self.send_header("Content-Type", "text/event-stream")

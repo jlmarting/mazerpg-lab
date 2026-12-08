@@ -64,7 +64,7 @@
   body.modo-objeto #panel-equipo,
   body.modo-objeto #panel-comb{ display:none !important; }
   body.modo-objeto #btn-nudos{ opacity:.35; pointer-events:none; }
-  #panel-obj .med{ font-variant-numeric:tabular-nums; }
+  #panel-obj .med{ display:inline-flex; width:calc(50% - 5px); }
   #panel-obj .med b{ color:#e8ecf3; }
   #panel-obj .med.ok b{ color:#7fc79a; }
   #panel-obj .med.mal b{ color:#e08f6a; }
@@ -85,6 +85,20 @@
   #vert-lista .vfila button{ flex:0 0 auto; padding:1px 7px; font:15px ui-monospace,monospace;
     color:#cfd8e6; background:#20242e; border:1px solid #3a4152; border-radius:5px; cursor:pointer; }
   body.modo-objeto #btn-vert.on{ background:#3b6ea8; }
+  body.modo-objeto #btn-edit.on{ background:#3b6ea8; }
+  #vert-ops{ max-height:24vh; overflow:auto; margin-top:4px; }
+  #vert-ops .vfila{ display:flex; align-items:center; gap:8px; padding:2px 0;
+    border-top:1px solid #222b3a; font:15px/1.35 ui-monospace,Menlo,monospace; color:#cfd8e6;
+    font-variant-numeric:tabular-nums; }
+  #vert-ops .vfila span{ flex:1 1 auto; min-width:0; word-break:break-word; }
+  #vert-ops .vfila button{ flex:0 0 auto; padding:1px 7px; font:15px ui-monospace,monospace;
+    color:#cfd8e6; background:#20242e; border:1px solid #3a4152; border-radius:5px; cursor:pointer; }
+  #panel-obj .vnota{ font-size:15px; line-height:1.35; color:#e8c878; margin-top:6px;
+    border-left:3px solid #8a6f2c; padding-left:8px; }
+  #panel-obj .vaviso{ font-size:15px; line-height:1.35; color:#ff8f6b; font-weight:600;
+    margin-top:5px; display:none; }
+  #panel-obj .vaviso.on{ display:block; }
+  #panel-obj .vnorm.mal{ color:#ffb07a; }
 </style>
 </head>
 <body>
@@ -140,6 +154,25 @@
     <div class="vidx" id="vert-idx">geometría: —</div>
     <div class="vlee" id="vert-lee">clic en un vértice (con el alambre se ven)</div>
     <div id="vert-lista"></div>
+    <div class="sep"></div>
+    <div class="row">
+      <button id="btn-edit" title="arrastrar los vértices seleccionados (se elige el eje abajo)">editar: OFF</button>
+      <button id="btn-gizmo-libre" class="on" title="mover en el plano de la cámara">libre</button>
+      <button id="btn-gizmo-x" title="estirar solo en X">X</button>
+      <button id="btn-gizmo-y" title="estirar solo en Y">Y</button>
+      <button id="btn-gizmo-z" title="estirar solo en Z">Z</button>
+    </div>
+    <div class="vlee" id="edit-escala">escala: —</div>
+    <div class="vlee vnorm" id="edit-norm">normales: —</div>
+    <div id="vert-ops"></div>
+    <div class="row">
+      <button id="btn-parche-guardar" title="escribir patches/&lt;genero&gt;/&lt;pieza&gt;.json">guardar parche</button>
+      <button id="btn-parche-undo" title="deshacer el último arrastre">deshacer</button>
+      <button id="btn-parche-borrar" title="quitar todos los desplazamientos y borrar el JSON">borrar parche</button>
+    </div>
+    <div class="vlee" id="parche-estado">parche: —</div>
+    <div class="vaviso" id="parche-aviso"></div>
+    <div class="vnota">parche del BANCO · patches/ del laboratorio · NO va al juego</div>
     <div class="sep"></div>
     <div class="k med"><span>caja x</span><b id="obj-x">–</b></div>
     <div class="k med"><span>caja y</span><b id="obj-y">–</b></div>
@@ -1303,6 +1336,7 @@ const OBJ = { activo:false, genero:'m', id:null, root:null, glb:null, peticion:0
 const U_POR_ESCENA = 30;               // el cuerpo (27,6 u) mide 0,92 de escena
 const ESC_OBJ = 1000 / U_POR_ESCENA;   // GLB de forja (m) -> unidades de escena
 const U = U_POR_ESCENA;                // escena -> unidades de forja
+const U_FORJA = 1000;                  // 1 unidad del GLB = 1000 u de forja (mm)
 
 // ------------------------------------------- inspección de vértices (objetos)
 // Paso previo a editar: SOLO seleccionar y leer. El vértice se elige con el
@@ -1503,8 +1537,516 @@ function ponerVertices(on){
   if (b) { b.textContent = VERT.on ? 'vértices: ON' : 'inspeccionar vértices';
            b.classList.toggle('on', VERT.on); }
   pintarVertices();
+  if (window.__EDIT_LISTO) { pintarGizmo(); pintarEdicion(); }
   return VERT.on;
 }
+
+// -------------------------------------------- editar vértices: arrastre y parche
+// Un desplazamiento se guarda como {malla, vertice, dx, dy, dz} en unidades del
+// GLB y se reaplica al cargar. La geometría está INDEXADA, así que el índice es
+// estable; aun así cada parche lleva el número de vértices de cada malla y al
+// cargar se compara: si el modelo cambió NO se aplica (avisar, no deformar).
+// Esto vive en el banco: patches/ del laboratorio, nunca el GLB del juego.
+const EDIT = {
+  on:false, gizmo:'libre', arrastre:null,
+  ops:[], hist:[], patch:null, aviso:'', guardado:true,
+  base:new Map(), baseNorm:new Map(), tocadas:new Set(), conNormales:0,
+  grupo:null, ctl:[],
+};
+const PATCH_URL = '/parche';
+window.__EDIT_LISTO = true;                 // pintarVertices ya puede tocar EDIT
+
+const mallaPorIdx = i => VERT.mallas.find(m => m.idx === i) || null;
+
+function guardarBaseObjeto(){
+  EDIT.base.clear(); EDIT.baseNorm.clear(); EDIT.tocadas.clear();
+  EDIT.ops = []; EDIT.hist = []; EDIT.patch = null; EDIT.aviso = ''; EDIT.guardado = true;
+  EDIT.conNormales = 0;
+  if (!OBJ.root) return;
+  OBJ.root.traverse(o => {
+    if (!o.isMesh || !o.geometry || !o.geometry.attributes.position) return;
+    const p = o.geometry.attributes.position;
+    const arr = new Float32Array(p.count * 3);
+    for (let i = 0; i < p.count; i++) {
+      arr[i*3] = p.getX(i); arr[i*3+1] = p.getY(i); arr[i*3+2] = p.getZ(i);
+    }
+    EDIT.base.set(o.uuid, arr);
+    const n = o.geometry.attributes.normal;
+    if (n) {
+      const a = new Float32Array(n.count * 3);
+      for (let i = 0; i < n.count; i++) {
+        a[i*3] = n.getX(i); a[i*3+1] = n.getY(i); a[i*3+2] = n.getZ(i);
+      }
+      EDIT.baseNorm.set(o.uuid, a); EDIT.conNormales++;
+    }
+  });
+}
+
+/** base + ops → geometría. También decide las normales: la malla tocada se
+ *  recalcula (computeVertexNormals) y la que se queda sin ediciones recupera
+ *  las SUYAS del GLB, que están copiadas en baseNorm. */
+function reconstruir(){
+  if (!OBJ.root || !EDIT.base.size) return null;
+  const tocadas = new Set();
+  OBJ.root.traverse(o => {
+    if (!o.isMesh || !o.geometry || !o.geometry.attributes.position) return;
+    const base = EDIT.base.get(o.uuid); if (!base) return;
+    const p = o.geometry.attributes.position;
+    if (p.array && p.array.set && !p.isInterleavedBufferAttribute) p.array.set(base);
+    else for (let i = 0; i < p.count; i++) p.setXYZ(i, base[i*3], base[i*3+1], base[i*3+2]);
+    p.needsUpdate = true;
+  });
+  for (const op of EDIT.ops){
+    const m = mallaPorIdx(op.malla); if (!m) continue;
+    const p = m.obj.geometry.attributes.position;
+    if (!(op.vertice >= 0 && op.vertice < p.count)) continue;
+    p.setXYZ(op.vertice, p.getX(op.vertice) + op.dx, p.getY(op.vertice) + op.dy,
+             p.getZ(op.vertice) + op.dz);
+    p.needsUpdate = true; tocadas.add(m.obj);
+  }
+  for (const m of VERT.mallas){
+    const g = m.obj.geometry;
+    if (!g || !g.attributes.position) continue;
+    if (tocadas.has(m.obj)){
+      g.computeVertexNormals();
+      if (g.attributes.normal) g.attributes.normal.needsUpdate = true;
+      EDIT.tocadas.add(m.obj.uuid);
+    } else {
+      if (EDIT.tocadas.has(m.obj.uuid)){
+        const n0 = EDIT.baseNorm.get(m.obj.uuid);
+        if (n0 && g.attributes.normal) {
+          g.attributes.normal.array.set(n0); g.attributes.normal.needsUpdate = true;
+        } else {
+          g.computeVertexNormals();
+          if (g.attributes.normal) g.attributes.normal.needsUpdate = true;
+        }
+        EDIT.tocadas.delete(m.obj.uuid);
+      }
+    }
+    if (g.computeBoundingBox) g.computeBoundingBox();
+    if (g.computeBoundingSphere) g.computeBoundingSphere();
+  }
+  refrescarMarcas(); pintarGizmo(); pintarEdicion(); pintarMedidas();
+  return EDIT.ops.length;
+}
+
+/** Las marcas siguen al vértice: local → forja → mundo después de mover. */
+function refrescarMarcas(){
+  const F = ESC_OBJ * U;
+  for (const s of VERT.sel){
+    const m = mallaPorIdx(s.malla); if (!m) continue;
+    const p = m.obj.geometry.attributes.position;
+    if (!(s.indice >= 0 && s.indice < p.count)) continue;
+    const l = new THREE.Vector3(p.getX(s.indice), p.getY(s.indice), p.getZ(s.indice));
+    m.obj.updateMatrixWorld(true);
+    const w = m.obj.localToWorld(l.clone());
+    s.local = [l.x, l.y, l.z];
+    s.forja = [l.x * F, l.y * F, l.z * F];
+    s.mundo = [w.x, w.y, w.z];
+    if (s.marca){
+      s.marca.position.set(w.x, w.y, w.z);
+      medirMarca(); s.marca.scale.setScalar(VERT.radioMarca);
+    }
+  }
+}
+
+/** 1 px de ratón no puede mover 1 unidad: se deriva del tamaño del objeto y de
+ *  la distancia de cámara, y se enseña. Devuelve escena/GLB/forja por píxel. */
+function escalaArrastre(centro){
+  const alto = renderer.domElement.clientHeight || 1;
+  const foco = centro || centroSeleccion() || controls.target;
+  const d = Math.max(0.001, camera.position.distanceTo(foco));
+  const upx = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * d / alto;
+  return { upx, glb: upx / ESC_OBJ, forja: upx / ESC_OBJ * U_FORJA, d, alto };
+}
+
+function centroSeleccion(){
+  if (!VERT.sel.length) return null;
+  const c = new THREE.Vector3();
+  for (const s of VERT.sel) c.add(new THREE.Vector3().fromArray(s.mundo));
+  return c.multiplyScalar(1 / VERT.sel.length);
+}
+
+const pantallaDeMundo = w => {
+  const r = renderer.domElement.getBoundingClientRect();
+  const v = w.clone().project(camera);
+  return [r.left + (v.x * 0.5 + 0.5) * r.width, r.top + (-v.y * 0.5 + 0.5) * r.height];
+};
+
+const ejeMundo = k => new THREE.Vector3(k === 'x' ? 1 : 0, k === 'y' ? 1 : 0, k === 'z' ? 1 : 0);
+
+/** Gizmo: tres ejes desde el centro de la selección, con la punta agarrable.
+ *  Sin esto el usuario no sabe en qué dirección está estirando. */
+function pintarGizmo(){
+  if (EDIT.grupo){ scene.remove(EDIT.grupo); EDIT.grupo = null; }
+  EDIT.ctl = [];
+  const c = centroSeleccion();
+  if (!EDIT.on || !VERT.on || !OBJ.activo || !c || !OBJ.root) return;
+  const g = new THREE.Group(); g.name = 'gizmo-vertices'; g.renderOrder = 952;
+  const caja = new THREE.Box3().setFromObject(OBJ.root);
+  const tam = caja.getSize(new THREE.Vector3());
+  const L = Math.max(0.02, 0.30 * Math.max(tam.x, tam.y, tam.z));
+  const col = { x:0xff6b6b, y:0x7fe08a, z:0x6aa8ff };
+  const geo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,0,0), new THREE.Vector3(1,0,0)]);
+  const esf = new THREE.SphereGeometry(1, 12, 8);
+  for (const k of ['x','y','z']){
+    const e = ejeMundo(k);
+    const mat = new THREE.LineBasicMaterial({ color:col[k], depthTest:false, transparent:true, opacity:0.95 });
+    const linea = new THREE.Line(geo, mat);
+    linea.position.copy(c); linea.scale.set(1,1,1);
+    linea.quaternion.setFromUnitVectors(new THREE.Vector3(1,0,0), e);
+    linea.scale.set(L, 1, 1); linea.renderOrder = 952;
+    g.add(linea);
+    const punta = new THREE.Mesh(esf, new THREE.MeshBasicMaterial({ color:col[k], depthTest:false,
+                                                                  transparent:true, opacity:0.95 }));
+    punta.scale.setScalar(L * 0.055);
+    punta.position.copy(c).addScaledVector(e, L);
+    punta.renderOrder = 953;
+    g.add(punta);
+    EDIT.ctl.push([k, pantallaDeMundo(punta.position)]);
+  }
+  const centroM = new THREE.Mesh(esf, new THREE.MeshBasicMaterial({ color:0xffd479,
+                                   depthTest:false, transparent:true, opacity:0.95 }));
+  centroM.scale.setScalar(L * 0.045); centroM.position.copy(c); centroM.renderOrder = 953;
+  g.add(centroM);
+  EDIT.grupo = g; scene.add(g);
+}
+
+function fijarGizmo(k){
+  EDIT.gizmo = (k === 'x' || k === 'y' || k === 'z') ? k : 'libre';
+  for (const [id, eje] of [['btn-gizmo-libre','libre'],['btn-gizmo-x','x'],
+                           ['btn-gizmo-y','y'],['btn-gizmo-z','z']]){
+    const b = document.getElementById(id); if (b) b.classList.toggle('on', EDIT.gizmo === eje);
+  }
+  pintarEdicion();
+  return EDIT.gizmo;
+}
+
+function ponerEdicion(on){
+  EDIT.on = !!on && OBJ.activo && !!OBJ.root;
+  if (!EDIT.on) EDIT.arrastre = null;
+  const b = document.getElementById('btn-edit');
+  if (b){ b.textContent = EDIT.on ? 'editar: ON' : 'editar: OFF';
+          b.classList.toggle('on', EDIT.on); }
+  pintarGizmo(); pintarEdicion();
+  return EDIT.on;
+}
+
+/** ¿Ha caído el clic en una punta del gizmo (cambia de eje) o sobre un vértice
+ *  seleccionado (empieza el arrastre)? */
+function golpeEdicion(px, py){
+  if (!EDIT.on || !VERT.sel.length) return null;
+  for (const [k, p] of EDIT.ctl){
+    if (Math.hypot(p[0] - px, p[1] - py) <= 16) return { tipo:'eje', eje:k };
+  }
+  for (const s of VERT.sel){
+    const p = pantallaDeMundo(new THREE.Vector3().fromArray(s.mundo));
+    if (Math.hypot(p[0] - px, p[1] - py) <= 20) return { tipo:'vertice' };
+  }
+  return null;
+}
+
+/** delta de mundo → delta local de esa malla (la raíz lleva la escala ESC_OBJ) */
+function deltaLocal(obj, d){
+  const M = obj.matrixWorld.clone().invert();
+  const cero = new THREE.Vector3().applyMatrix4(M);
+  return d.clone().applyMatrix4(M).sub(cero);
+}
+
+function arrastreInicio(e){
+  const piezas = VERT.sel.map(s => {
+    const m = mallaPorIdx(s.malla); if (!m) return null;
+    const p = m.obj.geometry.attributes.position;
+    return { malla:s.malla, vertice:s.indice, obj:m.obj,
+             arr:[p.getX(s.indice), p.getY(s.indice), p.getZ(s.indice)] };
+  }).filter(Boolean);
+  if (!piezas.length) return false;
+  const centro = centroSeleccion();
+  EDIT.arrastre = { x0:e.clientX, y0:e.clientY, piezas, centro, movido:false, d:new THREE.Vector3(),
+                    es:escalaArrastre(centro) };
+  PUNTERO.valido = false;
+  return true;
+}
+
+function arrastreAplicar(d){
+  const a = EDIT.arrastre; if (!a) return;
+  const tocadas = new Set();
+  for (const p of a.piezas){
+    const l = deltaLocal(p.obj, d);
+    const at = p.obj.geometry.attributes.position;
+    at.setXYZ(p.vertice, p.arr[0] + l.x, p.arr[1] + l.y, p.arr[2] + l.z);
+    at.needsUpdate = true; tocadas.add(p.obj);
+  }
+  for (const o of tocadas){
+    o.geometry.computeVertexNormals();
+    if (o.geometry.attributes.normal) o.geometry.attributes.normal.needsUpdate = true;
+    EDIT.tocadas.add(o.uuid);
+    if (o.geometry.computeBoundingBox) o.geometry.computeBoundingBox();
+    if (o.geometry.computeBoundingSphere) o.geometry.computeBoundingSphere();
+  }
+  a.d.copy(d); a.movido = true;
+  refrescarMarcas(); pintarGizmo(); pintarEdicion(); pintarMedidas();
+}
+
+function arrastreMover(e){
+  const a = EDIT.arrastre; if (!a) return false;
+  const dx = e.clientX - a.x0, dy = e.clientY - a.y0;
+  // tope de cordura en unidades de ESCENA (no de GLB: mezclar las dos es la
+  // forma de que un arrastre de 260 px se quede en 80 sin que se note)
+  const caja = new THREE.Box3().setFromObject(OBJ.root);
+  const tam = caja.getSize(new THREE.Vector3());
+  const max = 0.5 * Math.max(0.02, tam.x, tam.y, tam.z);
+  let d = new THREE.Vector3();
+  if (EDIT.gizmo === 'libre'){
+    const der = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0);
+    const arr = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1);
+    d.addScaledVector(der, dx * a.es.upx).addScaledVector(arr, -dy * a.es.upx);
+  } else {
+    const eje = ejeMundo(EDIT.gizmo);
+    const L = 0.25;
+    const p0 = pantallaDeMundo(a.centro);
+    const p1 = pantallaDeMundo(a.centro.clone().addScaledVector(eje, L));
+    const lpx = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
+    if (lpx < 1e-3) return false;                 // eje de canto: no se puede estirar
+    const ux = (p1[0] - p0[0]) / lpx, uy = (p1[1] - p0[1]) / lpx;
+    const s = ((dx * ux + dy * uy) / lpx) * L;
+    d.copy(eje).multiplyScalar(s);
+  }
+  if (d.length() > max) d.setLength(max);
+  arrastreAplicar(d);
+  return true;
+}
+
+function arrastreFin(){
+  const a = EDIT.arrastre; if (!a) return null;
+  EDIT.arrastre = null;
+  if (!a.movido || a.d.length() < 1e-7) return null;
+  const ops = [];
+  for (const p of a.piezas){
+    const l = deltaLocal(p.obj, a.d);
+    const r6 = n => Math.round(n * 1e6) / 1e6;
+    ops.push({ malla:p.malla, vertice:p.vertice, dx:r6(l.x), dy:r6(l.y), dz:r6(l.z) });
+  }
+  EDIT.ops.push(...ops);
+  EDIT.hist.push({ ops:ops.map(o => ({ ...o })) });
+  EDIT.guardado = false;
+  reconstruir();
+  return ops;
+}
+
+// El arrastre va en captura sobre window: si no, OrbitControls se come el
+// pointerdown y la cámara gira mientras el vértice se queda quieto.
+window.addEventListener('pointerdown', e => {
+  if (e.button !== 0 || !VERT.on || !OBJ.activo || !EDIT.on) return;
+  if (e.target !== renderer.domElement) return;
+  const g = golpeEdicion(e.clientX, e.clientY);
+  if (!g) return;
+  e.stopPropagation(); e.preventDefault();
+  if (g.tipo === 'eje'){ fijarGizmo(g.eje); return; }
+  arrastreInicio(e);
+}, true);
+window.addEventListener('pointermove', e => {
+  if (!EDIT.arrastre) return;
+  e.stopPropagation(); e.preventDefault();
+  if (e.buttons === 0){ arrastreFin(); return; }
+  arrastreMover(e);
+}, true);
+window.addEventListener('pointerup', e => {
+  if (!EDIT.arrastre) return;
+  e.stopPropagation(); e.preventDefault();
+  arrastreMover(e);
+  arrastreFin();
+}, true);
+
+// ------------------------------------------------------- parche: guardar/leer
+function parcheActual(){
+  const caja = OBJ.root ? new THREE.Box3().setFromObject(OBJ.root) : null;
+  const tam = caja ? caja.getSize(new THREE.Vector3()) : new THREE.Vector3();
+  const r4 = n => Math.round(n / ESC_OBJ * 1e4) / 1e4;
+  return {
+    version:1, unidades:'glb',
+    fecha:new Date().toISOString().slice(0, 19),
+    mallas: VERT.mallas.map(m => ({ malla:m.idx, nombre:m.nombre, vertices:m.vertices })),
+    caja: { x:r4(tam.x), y:r4(tam.y), z:r4(tam.z) },
+    desplazamientos: EDIT.ops.map(o => ({ malla:o.malla, vertice:o.vertice,
+                                          dx:o.dx, dy:o.dy, dz:o.dz })),
+  };
+}
+
+async function guardarParche(){
+  if (!OBJ.activo || !OBJ.id) return { ok:false, error:'sin objeto' };
+  if (!EDIT.ops.length) return { ok:false, error:'sin desplazamientos que guardar' };
+  if (!__SERVIDOR__) return { ok:false, error:'sin servidor: el parche necesita servir.py' };
+  const cuerpo = { genero:OBJ.genero, pieza:OBJ.id, parche:parcheActual() };
+  const r = await fetch(PATCH_URL, { method:'POST', headers:{ 'Content-Type':'application/json' },
+                                    body:JSON.stringify(cuerpo) });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) { EDIT.aviso = 'no guardado: ' + (d.error || r.status); pintarEdicion();
+               return { ok:false, error:d.error || String(r.status) }; }
+  EDIT.patch = { ...cuerpo.parche, genero:OBJ.genero, pieza:OBJ.id };
+  EDIT.guardado = true; EDIT.aviso = '';
+  pintarEdicion();
+  return { ok:true, desplazamientos:d.desplazamientos, bytes:d.bytes, ruta:`patches/${OBJ.genero}/${OBJ.id}.json` };
+}
+
+/** Carga y aplica el parche de la pieza. Devuelve {estado, ...}:
+ *  'sin-parche' | 'aplicado' | 'modelo-cambiado' | 'invalido' */
+async function cargarParche(g, id){
+  EDIT.aviso = ''; EDIT.patch = null;
+  if (!__SERVIDOR__) { pintarEdicion(); return { estado:'sin-servidor' }; }
+  let d = null, r = null;
+  try { r = await fetch(`${PATCH_URL}?g=${encodeURIComponent(g)}&pieza=${encodeURIComponent(id)}`); }
+  catch (e) { pintarEdicion(); return { estado:'sin-servidor', error:String(e) }; }
+  if (r.status === 404) { pintarEdicion(); return { estado:'sin-parche' }; }
+  if (!r.ok) { EDIT.aviso = 'parche ilegible (' + r.status + ')'; pintarEdicion(); return { estado:'invalido' }; }
+  try { d = await r.json(); } catch (e) { d = null; }
+  if (!d || !Array.isArray(d.mallas) || !Array.isArray(d.desplazamientos)){
+    EDIT.aviso = 'parche con forma desconocida: NO aplicado'; pintarEdicion();
+    return { estado:'invalido' };
+  }
+  // Salvaguarda: el parche va por ÍNDICES. Si el GLB tiene otra malla o otro
+  // número de vértices, aplicarlo deforma la pieza de forma impredecible.
+  const ahora = new Map(VERT.mallas.map(m => [m.idx, m.vertices]));
+  const malas = [];
+  if (d.mallas.length !== VERT.mallas.length)
+    malas.push(`el parche tiene ${d.mallas.length} mallas y el GLB ${VERT.mallas.length}`);
+  for (const m of d.mallas){
+    const n = ahora.get(m.malla);
+    if (n === undefined) malas.push(`malla ${m.malla} ya no existe`);
+    else if (n !== m.vertices) malas.push(`malla ${m.malla}: ${m.vertices} vértices al guardar, ${n} ahora`);
+  }
+  if (malas.length){
+    EDIT.aviso = '✗ el modelo CAMBIÓ: ' + malas.join(' · ') + ' — parche NO aplicado';
+    EDIT.patch = { ...d, aplicado:false };
+    pintarEdicion();
+    return { estado:'modelo-cambiado', motivo:malas, desplazamientos:d.desplazamientos.length };
+  }
+  const ops = [];
+  for (const x of d.desplazamientos){
+    const n = ahora.get(x?.malla);
+    const ok = Number.isInteger(x?.vertice) && x.vertice >= 0 && x.vertice < n &&
+               [x?.dx, x?.dy, x?.dz].every(v => Number.isFinite(v) && Math.abs(v) <= 5);
+    if (!ok) continue;
+    ops.push({ malla:x.malla, vertice:x.vertice, dx:x.dx, dy:x.dy, dz:x.dz });
+  }
+  EDIT.ops = ops;
+  EDIT.hist = ops.length ? [{ ops:ops.map(o => ({ ...o })) }] : [];
+  EDIT.patch = { ...d, aplicado:true };
+  EDIT.guardado = true;
+  reconstruir();
+  return { estado:'aplicado', desplazamientos:ops.length, caja:d.caja || null, fecha:d.fecha || null };
+}
+
+async function borrarParche(){
+  if (!OBJ.activo || !OBJ.id) return { ok:false, error:'sin objeto' };
+  let borrado = false;
+  if (__SERVIDOR__){
+    const r = await fetch(`${PATCH_URL}?g=${encodeURIComponent(OBJ.genero)}&pieza=${encodeURIComponent(OBJ.id)}`,
+                          { method:'DELETE' });
+    const d = await r.json().catch(() => ({}));
+    borrado = !!d.borrado;
+  }
+  EDIT.ops = []; EDIT.hist = []; EDIT.patch = null; EDIT.aviso = ''; EDIT.guardado = true;
+  reconstruir();
+  return { ok:true, borradoFichero:borrado };
+}
+
+function deshacerUltimo(){
+  const h = EDIT.hist.pop();
+  if (!h) return { ok:false, error:'nada que deshacer' };
+  const n = h.ops.length;
+  EDIT.ops = EDIT.ops.slice(0, Math.max(0, EDIT.ops.length - n));
+  EDIT.guardado = false;
+  reconstruir();
+  return { ok:true, quitados:n, quedan:EDIT.ops.length };
+}
+
+function borrarDesplazamiento(k){
+  if (!EDIT.ops[k]) return { ok:false };
+  const [q] = EDIT.ops.splice(k, 1);
+  EDIT.guardado = false;
+  reconstruir();
+  return { ok:true, quitado:q, quedan:EDIT.ops.length };
+}
+
+function infoEdicion(){
+  const es = escalaArrastre();
+  const r6 = n => +n.toFixed(6);
+  return {
+    on:EDIT.on, gizmo:EDIT.gizmo,
+    escala:{ glbPorPx:r6(es.glb), forjaPorPx:+es.forja.toFixed(4), camaraDistancia:+es.d.toFixed(3),
+             altoCanvas:es.alto },
+    normales:{ mallasConNormales:EDIT.conNormales, recalculadas:EDIT.tocadas.size },
+    ops:EDIT.ops.map(o => ({ ...o })),
+    totalDesplazamientos:EDIT.ops.length,
+    grupos:EDIT.hist.length,
+    guardado:EDIT.guardado,
+    parche:EDIT.patch ? { aplicado:EDIT.patch.aplicado !== false, fecha:EDIT.patch.fecha || null,
+                          desplazamientos:(EDIT.patch.desplazamientos || []).length } : null,
+    aviso:EDIT.aviso,
+  };
+}
+
+function pintarEdicion(){
+  const num = (v, d) => (Math.abs(v) < 0.5 * Math.pow(10, -d) ? 0 : v).toFixed(d).replace('.', ',');
+  const es = escalaArrastre();
+  const e1 = document.getElementById('edit-escala');
+  const mm = medidasObjeto();
+  if (e1){
+    const pct = mm && mm.caja.y ? 100 * es.forja / mm.caja.y : 0;
+    e1.textContent = `1 px = ${num(es.glb, 6)} GLB = ${num(es.forja, 3)} u forja ` +
+      `(${num(pct, 2)} % del alto ${mm ? num(mm.caja.y, 2) : '—'} u) · eje ${EDIT.gizmo.toUpperCase()} · ` +
+      `cám ${num(es.d, 2)}`;
+  }
+  const e2 = document.getElementById('edit-norm');
+  if (e2){
+    const rec = EDIT.tocadas.size;
+    e2.textContent = EDIT.conNormales
+      ? (rec ? `normales: GLB propias en ${EDIT.conNormales} mallas · RECALCULADAS en ${rec} al mover ` +
+               '(copia original en memoria)'
+             : `normales: propias del GLB en ${EDIT.conNormales} mallas · se recalculan solo la malla que se mueve`)
+      : 'normales: la geometría no trae atributo normal (se calculan al mover)';
+    e2.classList.toggle('mal', rec > 0);
+  }
+  const lista = document.getElementById('vert-ops');
+  if (lista){
+    lista.innerHTML = '';
+    EDIT.ops.forEach((o, k) => {
+      const f = document.createElement('div'); f.className = 'vfila';
+      const sp = document.createElement('span');
+      const s = v => (v >= 0 ? '+' : '−') + num(Math.abs(v) * 1000, 1);
+      sp.textContent = `m${o.malla} #${o.vertice} · Δ ${s(o.dx)} ${s(o.dy)} ${s(o.dz)} u · GLB ` +
+                       `${num(o.dx, 4)} ${num(o.dy, 4)} ${num(o.dz, 4)}`;
+      const b = document.createElement('button'); b.textContent = '×'; b.title = 'borrar este desplazamiento';
+      b.onclick = () => borrarDesplazamiento(k);
+      f.appendChild(sp); f.appendChild(b); lista.appendChild(f);
+    });
+  }
+  const est = document.getElementById('parche-estado');
+  if (est){
+    const p = EDIT.patch;
+    est.textContent = p && p.aplicado === false
+      ? `parche: en disco (${(p.desplazamientos || []).length}) · NO aplicado`
+      : p ? `parche: aplicado · ${EDIT.ops.length} desplazamientos · ${p.fecha || ''}`.trim()
+      : EDIT.ops.length ? `parche: ${EDIT.ops.length} desplazamientos SIN guardar`
+      : 'parche: sin desplazamientos';
+    est.classList.toggle('mal', !!(p && p.aplicado === false));
+  }
+  const av = document.getElementById('parche-aviso');
+  if (av){ av.textContent = EDIT.aviso || ''; av.classList.toggle('on', !!EDIT.aviso); }
+}
+
+document.getElementById('btn-edit').onclick = () => {
+  if (!VERT.on){ ponerVertices(true); }
+  ponerEdicion(!EDIT.on);
+};
+document.getElementById('btn-gizmo-libre').onclick = () => fijarGizmo('libre');
+document.getElementById('btn-gizmo-x').onclick = () => fijarGizmo('x');
+document.getElementById('btn-gizmo-y').onclick = () => fijarGizmo('y');
+document.getElementById('btn-gizmo-z').onclick = () => fijarGizmo('z');
+document.getElementById('btn-parche-guardar').onclick = () => guardarParche();
+document.getElementById('btn-parche-undo').onclick = () => deshacerUltimo();
+document.getElementById('btn-parche-borrar').onclick = () => borrarParche();
 
 // clic = down+up en el mismo sitio (un arrastre de cámara no selecciona)
 const PUNTERO = { x:0, y:0, valido:false };
@@ -1645,6 +2187,9 @@ async function cargarObjeto(g, id){
   // clone: el catálogo cachea la escena y cambiar de pieza no puede arrastrar
   // la escala ni el centrado de la anterior
   const raiz = esc.clone(true);
+  // clone() COMPARTE geometría con la escena cacheada: sin esto, mover vértices
+  // dejaría el cambio pegado para la próxima vez que se cargue la pieza.
+  raiz.traverse(o => { if (o.isMesh && o.geometry) o.geometry = o.geometry.clone(); });
   raiz.updateMatrixWorld(true);
   const caja = new THREE.Box3().setFromObject(raiz);
   const tam = caja.getSize(new THREE.Vector3());
@@ -1660,9 +2205,13 @@ async function cargarObjeto(g, id){
   // El primer encuadre puede medir con la matrixWorldInverse del fotograma
   // anterior (Vector3.project la usa y solo la refresca el render): se repite
   // ya pintado, o la cámara se queda a 384 y el objeto no se ve.
-  requestAnimationFrame(() => { if (OBJ.root === root) encuadrarObjeto(); });
-  if (VERT.on) { limpiarSeleccion(); VERT.mallas = mallasDeObjeto(); pintarVertices(); }
+  requestAnimationFrame(() => { if (OBJ.root === root) { encuadrarObjeto(); pintarEdicion(); } });
+  guardarBaseObjeto();                       // copia inmutable de posiciones y normales
+  VERT.mallas = mallasDeObjeto();
+  if (VERT.on) { limpiarSeleccion(); pintarVertices(); }
   pintarObjetos(); pintarMedidas();
+  await cargarParche(g, id);                 // el parche del banco, con salvaguarda
+  pintarMedidas();
   return medidasObjeto();
 }
 
@@ -1685,6 +2234,7 @@ function modoObjeto(on){
     });
   } else {
     ponerVertices(false);                     // la inspección es SOLO de objetos
+    ponerEdicion(false);
     if (OBJ.root) scene.remove(OBJ.root);
     OBJ.root = null;
     VERT.mallas = [];
@@ -1711,7 +2261,7 @@ document.getElementById('obj-pieza').onchange = e => {
 document.getElementById('btn-vert').onclick = () => ponerVertices(!VERT.on);
 document.getElementById('btn-vert-limpiar').onclick = () => limpiarSeleccion();
 // el % de lienzo y el NDC dependen del zoom: se recalculan al mover la cámara
-controls.addEventListener('change', () => { if (OBJ.activo) pintarMedidas(); });
+controls.addEventListener('change', () => { if (OBJ.activo) { pintarMedidas(); pintarEdicion(); } });
 
 
 // ---------------------------------------------------------------- UI
@@ -2265,7 +2815,23 @@ window.__anim = { scene, camera, controls, gente, protos, SEL, EQUIPO, ubicarCam
                   verticeSeleccionar: (x, y, tol) => seleccionarVertice(x, y, tol),
                   verticesLimpiar: () => { limpiarSeleccion(); return true; },
                   verticesInfo: () => infoVertices(),
-                  get verticesMarcas(){ return VERT.grupo ? VERT.grupo.children.length : 0; } };
+                  get verticesMarcas(){ return VERT.grupo ? VERT.grupo.children.length : 0; },
+
+                  // ---- edición de vértices: arrastre + parche (solo banco) --
+                  edicion: on => ponerEdicion(on),
+                  get edicionOn(){ return EDIT.on; },
+                  gizmo: k => fijarGizmo(k),
+                  edicionInfo: () => infoEdicion(),
+                  parcheGuardar: () => guardarParche(),
+                  parcheCargar: (g, id) => cargarParche(g || OBJ.genero, id || OBJ.id),
+                  parcheBorrar: () => borrarParche(),
+                  parcheDeshacer: () => deshacerUltimo(),
+                  parcheBorrarOp: k => borrarDesplazamiento(k),
+                  // punto de pantalla de cada vértice seleccionado, para apuntar
+                  // el ratón en las pruebas sin adivinar
+                  verticesPantalla: () => VERT.sel.map(s => ({ ...s, pantalla:
+                    pantallaDeMundo(new THREE.Vector3().fromArray(s.mundo)).map(n => Math.round(n)) })),
+                  get gizmoPuntas(){ return EDIT.ctl.map(([k, p]) => ({ eje:k, pantalla:p.map(n => Math.round(n)) })); } };
 </script>
 <script>
 // el boton de alambre aparece cuando el banco ya tiene el objeto dibujado
