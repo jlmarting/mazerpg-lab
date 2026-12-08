@@ -45,9 +45,15 @@ ESTILO = dict(
 )
 
 # alturas (z) que comparten geometría y esqueleto
-Z = dict(suelo=0.0, tobillo=1.9, rodilla=7.3, cadera=11.7, cintura=14.2,
-         pecho=17.0, hombro=18.0, cuello=19.6, barbilla=20.8, boca=22.3,
-         nariz=23.2, ojos=23.9, sien=24.3, coronilla=26.7, muneca=9.6, codo=13.4)
+# Esqueleto para 6,5 CABEZAS (cabeza de 4,25 sobre 27,6 de alto). Las alturas
+# siguen el canon de figura adulta, en cabezas desde el suelo: tobillo 0,25,
+# rodilla 1,8, entrepierna 3,3 (las piernas son la mitad del cuerpo), cintura
+# 4,0, pecho 4,6, hombro 5,1, base del cuello 5,17, barbilla 5,44.
+# Antes el cuerpo era de 4,6 cabezas: al encoger solo la cabeza, el cuello se
+# estiraba 3 unidades y la figura parecía un muñeco con la cabeza pinchada.
+Z = dict(suelo=0.0, tobillo=1.05, rodilla=7.60, cadera=13.90, cintura=16.90,
+         pecho=19.30, hombro=21.70, cuello=21.90, barbilla=20.8, boca=22.3,
+         nariz=23.2, ojos=23.9, sien=24.3, coronilla=26.7, muneca=14.00, codo=16.30)
 
 
 def anillo(z, cx, cy, rx, ry, n=14):
@@ -66,11 +72,14 @@ def esculpir(rings):
 # cambie y sea el cuello el que se estire, que es lo que pasa de verdad.
 ESCALA_CABEZA = 0.708
 PIVOTE_CABEZA = Z['coronilla'] + 0.10
+# El cuerpo crece hasta la barbilla de la cabeza nueva (5,44 cabezas).
+SUBE_CABEZA = 0.50
 
 
 # Con la cabeza a 0,708 la barbilla sube 1,75: el cuello tiene que llegar
 # hasta ella o la cabeza se queda flotando (lo estuvo).
-BARBILLA_NUEVA = PIVOTE_CABEZA - (PIVOTE_CABEZA - Z['barbilla']) * ESCALA_CABEZA
+BARBILLA_NUEVA = (PIVOTE_CABEZA - (PIVOTE_CABEZA - Z['barbilla']) * ESCALA_CABEZA
+                  + SUBE_CABEZA)
 
 
 def encoger_cabeza(op):
@@ -78,7 +87,7 @@ def encoger_cabeza(op):
     k = ESCALA_CABEZA
     return (f'{op} | move(0, 0, {-PIVOTE_CABEZA:.3f})'
             f' | scale({k:.4f}, {k:.4f}, {k:.4f})'
-            f' | move(0, 0, {PIVOTE_CABEZA:.3f})')
+            f' | move(0, 0, {PIVOTE_CABEZA + SUBE_CABEZA:.3f})')
 
 
 def mat(nombre, color, metal=0.0, rough=0.75, emis=None):
@@ -721,16 +730,20 @@ def item_ropajes(P, f):
     # solo asomaba un ribete en el cuello. Va por FUERA del pelo (radio 1,6x el
     # cráneo) y desplazada atrás, así el óvalo de la abertura deja la cara
     # dentro y la caperuza cae sobre los hombros.
+    # Alturas relativas a la CABEZA, no al cuerpo: la capucha se forja en el
+    # espacio de antes de encoger (barbilla 20,8 - coronilla 26,8) y luego pasa
+    # por encoger_cabeza como el resto. Mezclar Z['hombro'] (que ahora está a
+    # 21,7) con estas daba anillos invertidos.
     capucha = esculpir([
-        (Z['hombro'] - 3.2, 3.10 * k, 3.05 * k, 0, 0.95),   # esclavina
-        (Z['hombro'] - 0.6, 3.42 * k, 3.25 * k, 0, 1.20),
-        (Z['cuello'] + 0.7, 3.58 * k, 3.30 * k, 0, 1.60),
-        (Z['barbilla'] + 1.2, 3.60 * k, 3.10 * k, 0, 1.85),  # borde bajo de la abertura
-        (Z['ojos'],          3.52 * k, 2.95 * k, 0, 2.05),   # fondo de la abertura
-        (Z['sien'] + 1.2,    3.40 * k, 2.75 * k, 0, 0.55),   # la frente ya va cubierta
-        (Z['coronilla'] - 0.9, 2.95 * k, 2.50 * k, 0, 0.15),
-        (Z['coronilla'] + 0.8, 1.85 * k, 1.60 * k, 0, 0.15),
-        (Z['coronilla'] + 2.0, 0.72 * k, 0.62 * k, 0, 0.20),
+        (Z['barbilla'] - 4.2,  3.00 * k, 2.95 * k, 0, 0.95),   # esclavina sobre el pecho
+        (Z['barbilla'] - 2.2,  3.30 * k, 3.15 * k, 0, 1.20),
+        (Z['barbilla'] - 1.0,  3.50 * k, 3.25 * k, 0, 1.55),
+        (Z['barbilla'] + 0.1,  3.55 * k, 3.05 * k, 0, 1.85),   # borde bajo de la abertura
+        (Z['ojos'],            3.50 * k, 2.90 * k, 0, 2.05),   # fondo de la abertura
+        (Z['sien'] + 1.1,      3.35 * k, 2.70 * k, 0, 0.55),   # la frente ya va cubierta
+        (Z['coronilla'] - 0.8, 2.90 * k, 2.45 * k, 0, 0.15),
+        (Z['coronilla'] + 0.2, 2.10 * k, 1.85 * k, 0, 0.15),
+        (Z['coronilla'] + 0.9, 1.15 * k, 1.00 * k, 0, 0.20),
     ])
     out.append(('capucha', f'loft({formato_loft(capucha)}) | smooth(56) | {cuero} | group("g/capucha")'))
     esclavina = esculpir([

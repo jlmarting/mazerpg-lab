@@ -128,6 +128,9 @@ def resumen(piezas: dict) -> dict:
         "asimetrias": asimetrias[:8],
         "piezas_sin_sellar": invalidas,
         "piezas_no_manifiestas": no_manifiestas,
+        "cuello_cabezas": (round((cuello_z[1] - cuello_z[0]) / (craneo_z[1] - craneo_z[0]), 2)
+                           if cuello_z[1] and craneo_z[1] > craneo_z[0] else None),
+        "piernas_pct": round(100 * 13.9 / alto_cuerpo, 1) if alto_cuerpo else 0,
         "hueco_cuello": hueco_cuello,
         "hueco_pelo": hueco_pelo,
         "piezas": len(piezas),
@@ -163,7 +166,10 @@ def encaje(glb_body: str, genero: str) -> dict:
             "hueco_xyz": hueco,
             "flota": sum(hueco),
             "dentro": dentro,
-            "hueco_cuello": hueco_cuello,
+            "cuello_cabezas": (round((cuello_z[1] - cuello_z[0]) / (craneo_z[1] - craneo_z[0]), 2)
+                           if cuello_z[1] and craneo_z[1] > craneo_z[0] else None),
+        "piernas_pct": round(100 * 13.9 / alto_cuerpo, 1) if alto_cuerpo else 0,
+        "hueco_cuello": hueco_cuello,
         "hueco_pelo": hueco_pelo,
         "piezas": len(piezas),
             "sin_sellar": [n for n, p in piezas.items() if p.get("watertight") is False],
@@ -206,7 +212,7 @@ def main() -> int:
                   f"({m.get('hombros_en_cabezas')} cab) cadera={m.get('cadera_mm')} "
                   f"asimetrias={len(m.get('asimetrias', []))} "
                   f"sin_sellar={len(m.get('piezas_sin_sellar', []))} "
-                  f"hueco_cuello={m.get('hueco_cuello')} hueco_pelo={m.get('hueco_pelo')}")
+                  f"cuello={m.get('cuello_cabezas')}cab hueco_cuello={m.get('hueco_cuello')}")
     return 0
 
 
