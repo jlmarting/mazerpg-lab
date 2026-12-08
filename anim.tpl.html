@@ -50,7 +50,7 @@
 
   /* panel angosto: el HUD de estadísticas no cabe sin pisar el panel de mandos */
   @media (max-width:820px){
-    #ui{ width:calc(100% - 28px); max-width:330px; }
+    #ui{ width:calc(100% - 28px); max-width:330px; max-height:calc(100% - 120px); }
     #hud{ display:none; }
     /* la leyenda inferior y el panel del maniquí se pisaban a 390px */
     #foot{ display:none; }
@@ -70,6 +70,21 @@
   #panel-obj .med.mal b{ color:#e08f6a; }
   #obj-pieza{ min-width:0; }
   #panel-obj .nota{ font-size:15px; color:#8a94a6; margin-top:4px; }
+  /* ---- inspección de vértices ------------------------------------------- */
+  #panel-obj .vcuenta{ font:15px/1.35 ui-monospace,Menlo,monospace; color:#dfe7f4; margin-top:5px;
+    font-variant-numeric:tabular-nums; }
+  #panel-obj .vidx{ font-size:15px; line-height:1.3; margin-top:2px; color:#7fc79a; }
+  #panel-obj .vidx.mal{ color:#e08f6a; }
+  #panel-obj .vlee{ font:15px/1.35 ui-monospace,Menlo,monospace; color:#e8ecf3; margin-top:4px;
+    word-break:break-word; font-variant-numeric:tabular-nums; }
+  #vert-lista{ max-height:27vh; overflow:auto; margin-top:4px; }
+  #vert-lista .vfila{ display:flex; align-items:center; gap:8px; padding:2px 0;
+    border-top:1px solid #222b3a; font:15px/1.35 ui-monospace,Menlo,monospace; color:#cfd8e6;
+    font-variant-numeric:tabular-nums; }
+  #vert-lista .vfila span{ flex:1 1 auto; min-width:0; word-break:break-word; }
+  #vert-lista .vfila button{ flex:0 0 auto; padding:1px 7px; font:15px ui-monospace,monospace;
+    color:#cfd8e6; background:#20242e; border:1px solid #3a4152; border-radius:5px; cursor:pointer; }
+  body.modo-objeto #btn-vert.on{ background:#3b6ea8; }
 </style>
 </head>
 <body>
@@ -116,6 +131,15 @@
       <span class="et">pieza</span>
       <select id="obj-pieza" aria-label="pieza suelta"></select>
     </div>
+    <div class="sep"></div>
+    <div class="row">
+      <button id="btn-vert" title="seleccionar vértices con el ratón">inspeccionar vértices</button>
+      <button id="btn-vert-limpiar" title="quitar los vértices marcados">limpiar</button>
+    </div>
+    <div class="vcuenta" id="vert-cuenta">0 vértices · 0 mallas</div>
+    <div class="vidx" id="vert-idx">geometría: —</div>
+    <div class="vlee" id="vert-lee">clic en un vértice (con el alambre se ven)</div>
+    <div id="vert-lista"></div>
     <div class="sep"></div>
     <div class="k med"><span>caja x</span><b id="obj-x">–</b></div>
     <div class="k med"><span>caja y</span><b id="obj-y">–</b></div>
@@ -1280,6 +1304,222 @@ const U_POR_ESCENA = 30;               // el cuerpo (27,6 u) mide 0,92 de escena
 const ESC_OBJ = 1000 / U_POR_ESCENA;   // GLB de forja (m) -> unidades de escena
 const U = U_POR_ESCENA;                // escena -> unidades de forja
 
+// ------------------------------------------- inspección de vértices (objetos)
+// Paso previo a editar: SOLO seleccionar y leer. El vértice se elige con el
+// ratón —rayo contra la malla y, de los vértices de esa malla, el más próximo
+// AL PUNTO DE IMPACTO EN PANTALLA, con tolerancia en píxeles— porque el vértice
+// real casi nunca cae justo bajo el cursor. Se guarda el índice de la
+// position attribute: el parche por índices solo es estable si la geometría
+// está indexada, y eso se avisa en el panel.
+const VERT = { on:false, tol:16, sel:[], ultimo:null, grupo:null, mallas:[], radioMarca:0.008,
+               _ray:new THREE.Raycaster(), _v:new THREE.Vector3(), _geo:null, _mat:null };
+
+function mallasDeObjeto(){
+  const out = [];
+  if (!OBJ.root) return out;
+  OBJ.root.traverse(o => {
+    if (!o.isMesh || !o.geometry) return;
+    const p = o.geometry.attributes.position; if (!p) return;
+    out.push({ obj:o, idx:out.length, nombre:o.name || ('malla' + out.length),
+               indexada:!!o.geometry.index,
+               vertices:p.count,
+               indices:o.geometry.index ? o.geometry.index.count : 0,
+               triangulos:(o.geometry.index ? o.geometry.index.count : p.count) / 3 });
+  });
+  return out;
+}
+
+function datosVertice(mesh, i){
+  mesh.updateMatrixWorld(true);
+  const p = mesh.geometry.attributes.position;
+  const local = new THREE.Vector3().fromBufferAttribute(p, i);
+  const mundo = mesh.localToWorld(local.clone());
+  const m = VERT.mallas.find(x => x.obj === mesh);
+  const F = ESC_OBJ * U;                 // 1 unidad del GLB = 1000 u de forja
+  return { malla: m ? m.idx : -1, nombre: m ? m.nombre : (mesh.name || 'malla'),
+           indice: i, indexada: !!mesh.geometry.index,
+           local: [local.x, local.y, local.z],
+           forja: [local.x * F, local.y * F, local.z * F],
+           mundo: [mundo.x, mundo.y, mundo.z] };
+}
+
+/** Devuelve {mesh, i, d, pantalla} del vértice más cercano en PÍXELES al punto
+ *  dado, mirando solo las mallas que el rayo ha tocado (las 4 primeras). */
+function verticeBajoRaton(px, py, tol){
+  if (tol === undefined || tol === null) tol = VERT.tol;
+  if (!VERT.on || !OBJ.root) return null;
+  OBJ.root.updateMatrixWorld(true);
+  const r = renderer.domElement.getBoundingClientRect();
+  if (!(r.width && r.height)) return null;
+  const ndc = new THREE.Vector2(((px - r.left) / r.width) * 2 - 1,
+                                -((py - r.top) / r.height) * 2 + 1);
+  VERT._ray.setFromCamera(ndc, camera);
+  const hits = VERT._ray.intersectObject(OBJ.root, true)
+    .filter(h => h.object && h.object.isMesh && h.object.geometry
+                 && h.object.geometry.attributes.position);
+  if (!hits.length) return null;
+  let mejor = null, best = tol;
+  const v = VERT._v;
+  for (const h of hits.slice(0, 4)) {
+    const o = h.object, p = o.geometry.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      v.fromBufferAttribute(p, i); o.localToWorld(v); v.project(camera);
+      if (v.z > 1) continue;                       // detrás de la cámara
+      const sx = r.left + (v.x * 0.5 + 0.5) * r.width;
+      const sy = r.top + (-v.y * 0.5 + 0.5) * r.height;
+      const d = Math.hypot(sx - px, sy - py);
+      if (d < best) { best = d; mejor = { mesh:o, i, d:+d.toFixed(2), pantalla:[+sx.toFixed(0), +sy.toFixed(0)] }; }
+    }
+  }
+  return mejor;
+}
+
+function medirMarca(){
+  const d = camera.position.distanceTo(controls.target);
+  VERT.radioMarca = Math.min(0.06, Math.max(0.005, d * 0.011));
+  return VERT.radioMarca;
+}
+
+function crearMarca(mundo){
+  if (!VERT.grupo) { VERT.grupo = new THREE.Group(); VERT.grupo.name = 'vertices'; scene.add(VERT.grupo); }
+  if (!VERT._geo) VERT._geo = new THREE.SphereGeometry(1, 14, 10);
+  if (!VERT._mat) VERT._mat = new THREE.MeshBasicMaterial({ color:0xffc14d, depthTest:false,
+                                                            depthWrite:false, transparent:true, opacity:1 });
+  medirMarca();
+  const m = new THREE.Mesh(VERT._geo, VERT._mat);
+  m.scale.setScalar(VERT.radioMarca); m.renderOrder = 951;
+  m.position.set(mundo[0], mundo[1], mundo[2]);
+  VERT.grupo.add(m);
+  return m;
+}
+
+function quitarVertice(k){
+  const s = VERT.sel[k]; if (!s) return null;
+  if (s.marca && s.marca.parent) s.marca.parent.remove(s.marca);
+  VERT.sel.splice(k, 1);
+  if (VERT.ultimo === s) VERT.ultimo = VERT.sel[VERT.sel.length - 1] || null;
+  pintarVertices();
+  return s;
+}
+
+function limpiarSeleccion(){
+  VERT.sel = []; VERT.ultimo = null;
+  if (VERT.grupo) {
+    for (const m of [...VERT.grupo.children]) VERT.grupo.remove(m);
+  }
+  pintarVertices();
+}
+
+/** Añade (o quita, si ya estaba) el vértice bajo el cursor. */
+function seleccionarVertice(px, py, tol){
+  const h = verticeBajoRaton(px, py, tol);
+  if (!h) return null;
+  const clave = h.mesh.uuid + ':' + h.i;
+  const ya = VERT.sel.findIndex(s => s.clave === clave);
+  if (ya >= 0) { quitarVertice(ya); return { quitado:true, indice:h.i }; }
+  const d = datosVertice(h.mesh, h.i);
+  d.clave = clave; d.px = h.d;
+  d.marca = crearMarca(d.mundo);
+  VERT.sel.push(d); VERT.ultimo = d;
+  pintarVertices();
+  return d;
+}
+
+function infoVertices(){
+  const n2 = n => +n.toFixed(3);
+  const cu = VERT.sel.map(s => ({ malla:s.malla, nombre:s.nombre, indice:s.indice,
+    local:s.local.map(n2), forja:s.forja.map(v => +v.toFixed(1)), mundo:s.mundo.map(n2),
+    px:s.px, indexada:s.indexada,
+    // prueba: la esfera dibujada contra la posición real del vértice en world
+    dMarca: s.marca ? +s.marca.position.distanceTo(
+      new THREE.Vector3().fromArray(s.mundo)).toFixed(6) : null }));
+  return { on: VERT.on, tol: VERT.tol,
+           cuenta: { vertices: VERT.sel.length,
+                     mallas: new Set(VERT.sel.map(s => s.malla)).size },
+           total: { vertices: VERT.mallas.reduce((a, m) => a + m.vertices, 0),
+                    mallas: VERT.mallas.length,
+                    indexada: VERT.mallas.length ? VERT.mallas.every(m => m.indexada) : null },
+           mallas: VERT.mallas.map(m => ({ idx:m.idx, nombre:m.nombre, indexada:m.indexada,
+                                           vertices:m.vertices, indices:m.indices,
+                                           triangulos:m.triangulos })),
+           radioMarca: +VERT.radioMarca.toFixed(4), seleccionados: cu };
+}
+
+function pintarVertices(){
+  const num = (v, d) => { const n = Math.abs(v) < 0.5 * Math.pow(10, -d) ? 0 : v;
+                          return String(n.toFixed(d)).replace('.', ','); };
+  const cu = document.getElementById('vert-cuenta');
+  const ix = document.getElementById('vert-idx');
+  const le = document.getElementById('vert-lee');
+  const ls = document.getElementById('vert-lista');
+  if (!cu) return;
+  const mallasSel = new Set(VERT.sel.map(s => s.malla)).size;
+  const totV = VERT.mallas.reduce((a, m) => a + m.vertices, 0);
+  const pv = VERT.sel.length === 1 ? 'vértice' : 'vértices';
+  const pm = mallasSel === 1 ? 'malla' : 'mallas';
+  cu.textContent = `${VERT.sel.length} ${pv} · ${mallasSel} ${pm}` +
+    (VERT.mallas.length ? ` · de ${totV} en ${VERT.mallas.length}` : '');
+  if (!VERT.mallas.length) {
+    ix.textContent = 'geometría: —'; ix.classList.remove('mal');
+  } else {
+    const sin = VERT.mallas.filter(m => !m.indexada);
+    if (sin.length) {
+      ix.textContent = `geometría SIN indexar (${sin.length} de ${VERT.mallas.length} mallas) · ` +
+                       'el parche por índices no es estable';
+      ix.classList.add('mal');
+    } else {
+      ix.textContent = `geometría indexada · ${totV} vértices en ${VERT.mallas.length} mallas`;
+      ix.classList.remove('mal');
+    }
+  }
+  const u = VERT.ultimo;
+  le.textContent = u
+    ? `#${u.indice} · malla ${u.malla} · local ${num(u.local[0],3)} ${num(u.local[1],3)} ${num(u.local[2],3)}` +
+      ` · forja ${num(u.forja[0],1)} ${num(u.forja[1],1)} ${num(u.forja[2],1)}`
+    : (VERT.on ? 'clic en un vértice (con el alambre se ven)' : 'inspección apagada');
+  if (!ls) return;
+  ls.innerHTML = '';
+  VERT.sel.forEach((s, k) => {
+    const f = document.createElement('div'); f.className = 'vfila';
+    const sp = document.createElement('span');
+    sp.textContent = `#${s.indice} m${s.malla} · ${num(s.local[0],3)} ${num(s.local[1],3)} ` +
+                     `${num(s.local[2],3)} · ${num(s.forja[0],1)} ${num(s.forja[1],1)} ${num(s.forja[2],1)} u`;
+    const b = document.createElement('button'); b.textContent = '×'; b.title = 'quitar';
+    b.onclick = () => quitarVertice(k);
+    f.appendChild(sp); f.appendChild(b); ls.appendChild(f);
+  });
+}
+
+function ponerVertices(on){
+  VERT.on = !!on && OBJ.activo && !!OBJ.root;
+  if (VERT.on) {
+    VERT.mallas = mallasDeObjeto();
+    if (!VISTA.alambre) ponerAlambre(true);   // los vértices se ven en el alambre
+  } else {
+    limpiarSeleccion();
+    VERT.mallas = OBJ.root ? mallasDeObjeto() : [];
+  }
+  const b = document.getElementById('btn-vert');
+  if (b) { b.textContent = VERT.on ? 'vértices: ON' : 'inspeccionar vértices';
+           b.classList.toggle('on', VERT.on); }
+  pintarVertices();
+  return VERT.on;
+}
+
+// clic = down+up en el mismo sitio (un arrastre de cámara no selecciona)
+const PUNTERO = { x:0, y:0, valido:false };
+renderer.domElement.addEventListener('pointerdown', e => {
+  PUNTERO.x = e.clientX; PUNTERO.y = e.clientY; PUNTERO.valido = true;
+});
+renderer.domElement.addEventListener('pointerup', e => {
+  if (!PUNTERO.valido) return;
+  PUNTERO.valido = false;
+  if (!VERT.on || !OBJ.activo) return;
+  if (e.button !== 0) return;
+  if (Math.hypot(e.clientX - PUNTERO.x, e.clientY - PUNTERO.y) > 5) return;
+  seleccionarVertice(e.clientX, e.clientY);
+});
+
 function objetosDe(g){
   return Object.entries(ITEMS[g] || {})
     .sort((a, b) => (a[1].ranura + a[0]).localeCompare(b[1].ranura + b[0]));
@@ -1417,6 +1657,11 @@ async function cargarObjeto(g, id){
   scene.add(root);
   if (VISTA.alambre) ponerAlambre(true);      // el alambre sigue al cambiar de pieza
   encuadrarObjeto();
+  // El primer encuadre puede medir con la matrixWorldInverse del fotograma
+  // anterior (Vector3.project la usa y solo la refresca el render): se repite
+  // ya pintado, o la cámara se queda a 384 y el objeto no se ve.
+  requestAnimationFrame(() => { if (OBJ.root === root) encuadrarObjeto(); });
+  if (VERT.on) { limpiarSeleccion(); VERT.mallas = mallasDeObjeto(); pintarVertices(); }
   pintarObjetos(); pintarMedidas();
   return medidasObjeto();
 }
@@ -1439,8 +1684,11 @@ function modoObjeto(on){
       window.__dbg = window.__dbg || {}; window.__dbg.objeto = String(e && e.stack || e);
     });
   } else {
+    ponerVertices(false);                     // la inspección es SOLO de objetos
     if (OBJ.root) scene.remove(OBJ.root);
     OBJ.root = null;
+    VERT.mallas = [];
+    pintarVertices();
     pintarMedidas();
     colocar();                                // reconstruye el personaje elegido
   }
@@ -1460,6 +1708,8 @@ document.getElementById('obj-pieza').onchange = e => {
   if (OBJ.activo) cargarObjeto(OBJ.genero, e.target.value)
     .catch(err => { window.__dbg = window.__dbg || {}; window.__dbg.objeto = String(err); });
 };
+document.getElementById('btn-vert').onclick = () => ponerVertices(!VERT.on);
+document.getElementById('btn-vert-limpiar').onclick = () => limpiarSeleccion();
 // el % de lienzo y el NDC dependen del zoom: se recalculan al mover la cámara
 controls.addEventListener('change', () => { if (OBJ.activo) pintarMedidas(); });
 
@@ -2005,7 +2255,17 @@ window.__anim = { scene, camera, controls, gente, protos, SEL, EQUIPO, ubicarCam
                   cargarObjeto: (g, id) => cargarObjeto(g, id),
                   modoObjetos: on => modoObjeto(on),
                   objetoMedidas: () => medidasObjeto(),
-                  encuadrarObjeto: () => encuadrarObjeto() };
+                  encuadrarObjeto: () => encuadrarObjeto(),
+
+                  // ---- inspección de vértices (solo objetos) -------------
+                  // seleccionar y LEER: índice, local y forja; nada de arrastre
+                  get verticesOn(){ return VERT.on; },
+                  vertices: on => ponerVertices(on),
+                  verticeEn: (x, y, tol) => verticeBajoRaton(x, y, tol),
+                  verticeSeleccionar: (x, y, tol) => seleccionarVertice(x, y, tol),
+                  verticesLimpiar: () => { limpiarSeleccion(); return true; },
+                  verticesInfo: () => infoVertices(),
+                  get verticesMarcas(){ return VERT.grupo ? VERT.grupo.children.length : 0; } };
 </script>
 <script>
 // el boton de alambre aparece cuando el banco ya tiene el objeto dibujado
