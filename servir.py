@@ -87,6 +87,8 @@ def pagina() -> bytes:
     html = html.replace("__ITEMS__", json.dumps(items, ensure_ascii=False))
     html = html.replace("__NPC__", json.dumps(npcs, ensure_ascii=False))
     html = html.replace("__SERVIDOR__", "true")
+    # el editor de poses solo tiene sentido con servidor (necesita guardar)
+    html = html.replace("</body>", '<script src="/pose.js"></script></body>')
     return html.encode("utf-8")
 
 
@@ -146,11 +148,39 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(datos)
 
+    def do_POST(self) -> None:  # noqa: N802
+        """Guardar una pose. El banco NO escribe en el juego: solo en poses.json
+        del laboratorio, y de ahí se exporta a mano. Nada entra sin permiso."""
+        if self.path.split("?")[0] != "/poses":
+            return self._bytes(b"no", "text/plain", 404)
+        n = int(self.headers.get("Content-Length") or 0)
+        try:
+            nuevo = json.loads(self.rfile.read(n) or b"{}")
+        except Exception:
+            return self._bytes(b"json malo", "text/plain", 400)
+        f = LAB / "poses.json"
+        lista = json.loads(f.read_text()) if f.is_file() else []
+        nombre = str(nuevo.get("nombre") or "pose")
+        lista = [x for x in lista if x.get("nombre") != nombre]
+        lista.append({"nombre": nombre, "pose": nuevo.get("pose") or {}})
+        f.write_text(json.dumps(lista, indent=1, ensure_ascii=False))
+        print(f"  pose guardada: {nombre} ({len(nuevo.get('pose') or {})} canales)")
+        return self._bytes(b'{"ok":true}', "application/json")
+
     def do_GET(self) -> None:  # noqa: N802
         ruta = self.path.split("?")[0]
 
         if ruta in ("/", "/index.html"):
             return self._bytes(pagina(), "text/html; charset=utf-8")
+        if ruta == "/pose.js":
+            f = LAB / "pose.js"
+            if not f.is_file():
+                return self._bytes(b"no", "text/plain", 404)
+            return self._bytes(f.read_bytes(), "text/javascript; charset=utf-8")
+        if ruta == "/poses.json":
+            f = LAB / "poses.json"
+            datos = f.read_bytes() if f.is_file() else b"[]"
+            return self._bytes(datos, "application/json; charset=utf-8")
         if ruta == "/eventos":
             self.send_response(200)
             self.send_header("Content-Type", "text/event-stream")

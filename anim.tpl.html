@@ -331,6 +331,7 @@ const POSE_BASE = {
   torsoX:0, torsoY:0, torsoZ:0, bob:0, sway:0
 };
 const POSE_QUIETA = POSE_BASE;
+window.POSE_NEUTRA = POSE_QUIETA;   // el editor de poses lee el mismo objeto
 function mezclar(a, b, k){ const o = {}; for (const c in a) o[c] = (a[c]||0) + ((b[c]||0)-(a[c]||0))*k; if (b.munR === undefined) o.munR = a.munR; o.giroL = (a.giroL||0) + ((b.giroL||0)-(a.giroL||0))*k; o.giroLz = (a.giroLz||0) + ((b.giroLz||0)-(a.giroLz||0))*k; o.hoja = b.hoja; return o; }
 const easeOutCubic = x => 1 - Math.pow(1-x, 3);
 const easeInQuad   = x => x*x;
@@ -482,7 +483,9 @@ class Marioneta {
 
     // El baile no se suaviza: la pose ya es una función continua del tiempo y
     // el filtro de 85 ms se come justo los acentos del ritmo.
-    this.pose = (S === 'dance')
+    // poserLibre: el editor de poses manda. El bucle no interpola hacia la
+    // pose objetivo porque se comería lo que el usuario acaba de arrastrar.
+    this.pose = this.poserLibre ? this.pose : (S === 'dance')
       ? this.poseObjetivo()
       : mezclar(this.pose, this.poseObjetivo(), Math.min(1, dt / 0.085));
     this.aplicar(this.pose);
@@ -1297,7 +1300,7 @@ function loop() {
 }
 loop();
 
-window.__anim = { scene, camera, controls, gente, protos, SEL, EQUIPO, ubicarCamara,
+window.__anim = { scene, camera, controls, gente, protos, SEL, EQUIPO, ubicarCamara, THREE,
                   setEstado: e => { SEL.estado = e; gente.forEach(g => g.setEstado(e)); } };
 </script>
 </body>
