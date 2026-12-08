@@ -141,7 +141,8 @@
     const ctx = c.getContext('2d');
     const W = c.clientWidth, H = c.clientHeight;
     const dpr = window.devicePixelRatio || 1;
-    if (c.width !== Math.round(W * dpr)) { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); }
+    const wa = Math.round(W * dpr), ha = Math.round(H * dpr);
+    if (c.width !== wa || c.height !== ha) { c.width = wa; c.height = ha; }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, W, H);
 
@@ -185,8 +186,8 @@
       const esA = k === activo, esH = k === hover;
       ctx.fillStyle = esA ? '#ffffff' : esH ? '#f0d089' : '#dfe6f3';
       ctx.strokeStyle = '#4a5770'; ctx.lineWidth = 1.5;
-      ctx.beginPath(); ctx.arc(p.x, p.y, esA ? 6 : 4.6, 0, 7); ctx.fill(); ctx.stroke();
-      if (esA || esH) { ctx.strokeStyle = 'rgba(240,208,137,.55)'; ctx.beginPath(); ctx.arc(p.x, p.y, 10, 0, 7); ctx.stroke(); }
+      ctx.beginPath(); ctx.arc(p.x, p.y, esA ? 7 : 5.6, 0, 7); ctx.fill(); ctx.stroke();
+      if (esA || esH) { ctx.strokeStyle = 'rgba(240,208,137,.55)'; ctx.beginPath(); ctx.arc(p.x, p.y, 12, 0, 7); ctx.stroke(); }
     }
 
     ctx.font = '10.5px ui-monospace, Menlo, monospace';
@@ -394,7 +395,7 @@
   function buscar(pt) {
     const c = cv(), n = esqueleto(), cam = camara();
     const P = {}; for (const k in n) P[k] = proy(n[k], cam, c.clientWidth, c.clientHeight);
-    let mejor = null, dmin = 15;
+    let mejor = null, dmin = 24;
     for (const k of Object.keys(AGARRES)) {
       const p = P[k]; if (!p || AGARRES[k].soloLectura) continue;
       const d = Math.hypot(p.x - pt.x, p.y - pt.y);
