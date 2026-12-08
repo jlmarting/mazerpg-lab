@@ -297,6 +297,12 @@ function construir(escenas, J, escala){
   for (const k of Object.keys(orig)) grupos[k] = [];
   for (const [nombre, mesh] of Object.entries(por)) {
     const d = destino(nombre); if (!d) continue;
+    // un grupo mapeado sin pivote no puede tumbar la escena entera: se coloca
+    // en el origen, se avisa por consola y el resto del muñeco carga igual
+    if (!orig[d]) {
+      orig[d] = [0, 0, 0];
+      console.warn('pieza sin pivote en la tabla:', nombre, '->', d);
+    }
     const o = orig[d];
     const g = mesh.geometry.clone();
     g.applyMatrix4(mesh.matrixWorld);
@@ -307,7 +313,7 @@ function construir(escenas, J, escala){
     for (let i=0;i<n;i++){ arr[i*3]=c.r; arr[i*3+1]=c.g; arr[i*3+2]=c.b; }
     g.setAttribute('color', new THREE.BufferAttribute(arr,3));
     if (g.attributes.uv) g.deleteAttribute('uv');
-    grupos[d].push(g);
+    (grupos[d] = grupos[d] || []).push(g);   // un grupo creado tarde (pelvis) no está en la lista inicial
   }
   const proto = { alto, escala: 0.60 * escala / alto, mallas: {} };
   for (const [k, lista] of Object.entries(grupos)) {

@@ -20,7 +20,9 @@
   let J = null;            // tabla de articulaciones del personaje en curso
   let m = null;            // marioneta seleccionada
   let pose = {};           // canales
-  let yaw = -0.55, pitch = 0.22, zoomF = 2.9;   // zoom relativo al alto del personaje
+  // zoomF es la razón que deja al personaje en el 80% del lienzo, sea el panel
+  // grande o pequeño: f = H*1,25 y alto*f/d = 0,8*H => d = alto*1,5625
+  let yaw = -0.55, pitch = 0.22, zoomF = 1.5625;
   let activo = null, arrastre = null, hover = null;
   let lista = [];
   const cv = () => document.getElementById('mani-canvas');
@@ -313,8 +315,8 @@
       </div>`;
     document.body.appendChild(d);
 
-    document.getElementById('mani-mas').onclick = () => { zoomF = Math.max(0.85, zoomF * 0.86); dibujar(); };
-    document.getElementById('mani-menos').onclick = () => { zoomF = Math.min(6, zoomF / 0.86); dibujar(); };
+    document.getElementById('mani-mas').onclick = () => { zoomF = Math.max(1.05, zoomF * 0.88); dibujar(); };
+    document.getElementById('mani-menos').onclick = () => { zoomF = Math.min(4.2, zoomF / 0.88); dibujar(); };
     document.getElementById('mani-orbitar').onclick = () => { yaw += Math.PI / 2; dibujar(); };
     document.getElementById('mani-neutra').onclick = () => { pose = { ...NEUTRA }; aplicarAlModelo(); refrescar(); dibujar(); };
     document.getElementById('mani-copiar').onclick = async () => {
@@ -387,7 +389,7 @@
     // zoom propio y fino, y el evento NO se escapa a OrbitControls
     c.addEventListener('wheel', ev => {
       ev.preventDefault(); ev.stopPropagation();
-      zoomF = Math.max(0.85, Math.min(6, zoomF * (ev.deltaY > 0 ? 1.06 : 0.94)));
+      zoomF = Math.max(1.05, Math.min(4.2, zoomF * (ev.deltaY > 0 ? 1.07 : 0.93)));
       dibujar();
     }, { passive: false });
   }
