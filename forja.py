@@ -20,7 +20,7 @@ BASE = dict(
 )
 
 PERFILES = {
-    'm': dict(hombros=4.30, cadera=3.12, cintura=3.05, pecho=2.46, cuello=1.40, mandibula=1.06, cabeza=1.00),
+    'm': dict(hombros=3.62, cadera=3.12, cintura=3.05, pecho=2.46, cuello=1.40, mandibula=1.06, cabeza=1.00),
     # Perfil femenino: hombros estrechos, cadera ancha, cintura marcada y, ademas,
     # cara propia (ojos mucho mas grandes, labios mas llenos y ceja fina). Sin
     # esto solo cambiaba la silueta y de cara era el mismo personaje.
@@ -58,6 +58,22 @@ def anillo(z, cx, cy, rx, ry, n=14):
 def esculpir(rings):
     """rings: [(z, rx, ry, cx, cy)] -> lista de anillos para loft()."""
     return [anillo(z, cx, cy, rx, ry, 16) for z, rx, ry, cx, cy in rings]
+
+
+# --------------------------------------------------------- proporcion
+# 4,59 cabezas era proporcion chibi. 6,5 es lo que pide el estilo: la cabeza
+# se encoge sobre la CORONILLA (no sobre el cuello) para que el alto total no
+# cambie y sea el cuello el que se estire, que es lo que pasa de verdad.
+ESCALA_CABEZA = 0.708
+PIVOTE_CABEZA = Z['coronilla'] + 0.10
+
+
+def encoger_cabeza(op):
+    """Escala una pieza de la cabeza sobre la coronilla."""
+    k = ESCALA_CABEZA
+    return (f'{op} | move(0, 0, {-PIVOTE_CABEZA:.3f})'
+            f' | scale({k:.4f}, {k:.4f}, {k:.4f})'
+            f' | move(0, 0, {PIVOTE_CABEZA:.3f})')
 
 
 def mat(nombre, color, metal=0.0, rough=0.75, emis=None):
@@ -195,7 +211,7 @@ def cabeza(P, pelo, nariz, boca, ojos):
                            f' | {mat("labio", (0.56, 0.26, 0.23), rough=0.45)}'
                            f' | move(0, {-2.08*k:.2f}, {Z["boca"]-alto*0.75*k:.2f}) | group("g/boca")'))
 
-    return p
+    return [(n, encoger_cabeza(o)) for n, o in p]
 
 
 def piezas_pelo(P, estilo, k):
@@ -225,7 +241,7 @@ def piezas_pelo(P, estilo, k):
     elif estilo == 'mohawk':
         p.append(('cresta_pelo', f'loft({formato_loft(esculpir([(Z["coronilla"]-1.30, 0.28*k, 1.95*k, 0, 0.15),(Z["coronilla"]-0.35, 0.32*k, 1.70*k, 0, 0.15),(Z["coronilla"]+0.55, 0.18*k, 1.05*k, 0, 0.15)]))})'
                                  f' | smooth(45) | {PELO} | group("g/cresta_pelo")'))
-    return p
+    return [(n, encoger_cabeza(o)) for n, o in p]
 
 
 def cabeza_variante_nariz(P, tipo):
@@ -659,6 +675,15 @@ CATALOGO = [
 ]
 
 
+CABEZAS = ('casco_', 'capirote_', 'capucha_')
+
+
+def si_es_cabeza(nombre, op):
+    """Los items que se ponen en la cabeza tienen que encogerse igual que ella,
+    o el casco se queda flotando tres unidades por encima del craneo."""
+    return encoger_cabeza(op) if nombre.startswith(CABEZAS) else op
+
+
 def item_de(nombre):
     """Item y ranura de una pieza por su nombre. None si es cuerpo."""
     for prefijo, item, ranura in CATALOGO:
@@ -798,7 +823,7 @@ def generar(genero, salida, spec=None, items_dir=None, cuerpo_solo=False):
         import os
         os.makedirs(items_dir, exist_ok=True)
         grupos = {}
-        for nombre, expr in piezas + item_ropajes(P, P['_f']):
+        for nombre, expr in [(n, si_es_cabeza(n, o)) for n, o in piezas + item_ropajes(P, P['_f'])]:
             it, ranura = item_de(nombre)
             if it:
                 grupos.setdefault(it, {'ranura': ranura, 'piezas': []})['piezas'].append((nombre, expr))

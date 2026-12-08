@@ -2,8 +2,8 @@ units("mm")
 
 # item capirote_tela - ranura cabeza
 
-capirote_ala = revolve([(3.500,0),(3.220,0.30),(0,0.30)], segs=18) | mat("tela_mago", color=(0.240,0.220,0.360), metallic=0.0, roughness=0.94) | move(0, 0.30, 26.15) | group("g/capirote")
+capirote_ala = revolve([(3.500,0),(3.220,0.30),(0,0.30)], segs=18) | mat("tela_mago", color=(0.240,0.220,0.360), metallic=0.0, roughness=0.94) | move(0, 0.30, 26.15) | group("g/capirote") | move(0, 0, -26.800) | scale(0.7080, 0.7080, 0.7080) | move(0, 0, 26.800)
 
-capirote_copa = revolve([(2.100,0),(0.340,5.40),(0,5.40)], segs=14) | mat("tela_mago", color=(0.240,0.220,0.360), metallic=0.0, roughness=0.94) | rot(-8, 0, 0) | move(0, 0.55, 26.15) | group("g/capirote")
+capirote_copa = revolve([(2.100,0),(0.340,5.40),(0,5.40)], segs=14) | mat("tela_mago", color=(0.240,0.220,0.360), metallic=0.0, roughness=0.94) | rot(-8, 0, 0) | move(0, 0.55, 26.15) | group("g/capirote") | move(0, 0, -26.800) | scale(0.7080, 0.7080, 0.7080) | move(0, 0, 26.800)
 
-capirote_punta = revolve([(0.360,0),(0.090,1.30),(0,1.30)], segs=10) | mat("tela_mago", color=(0.240,0.220,0.360), metallic=0.0, roughness=0.94) | rot(-58, 0, 0) | move(0, 1.85, 30.75) | group("g/capirote")
+capirote_punta = revolve([(0.360,0),(0.090,1.30),(0,1.30)], segs=10) | mat("tela_mago", color=(0.240,0.220,0.360), metallic=0.0, roughness=0.94) | rot(-58, 0, 0) | move(0, 1.85, 30.75) | group("g/capirote") | move(0, 0, -26.800) | scale(0.7080, 0.7080, 0.7080) | move(0, 0, 26.800)

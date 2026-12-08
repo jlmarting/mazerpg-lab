@@ -100,6 +100,29 @@
     }
    },
    "nota": "todas las figuras miden 4,59 cabezas (27,6 mm de alto, 6,0 de cabeza): proporcion chibi. Anime pide 6-6,5. Cambiarlo toca el rig y todo el equipo, que va en mm de mundo."
+  },
+  {
+   "n": 2,
+   "fecha": "2026-12-08T15:06:11+01:00",
+   "dimension": "proporciones",
+   "objetivo": "6,5 cabezas",
+   "resultado": {
+    "hm": 6.49,
+    "hf": 6.49,
+    "npc_goblin": 6.49,
+    "npc_orco": 6.49,
+    "npc_minotauro": 6.85,
+    "npc_balrog": 7.05
+   },
+   "cambios": [
+    "ESCALA_CABEZA=0,708 aplicada sobre la CORONILLA (no sobre el cuello): el alto total no cambia, el cuello se estira",
+    "toda la cabeza y el pelo pasan por encoger_cabeza(); los items de cabeza también (casco_, capirote_, capucha_)",
+    "hombros del héroe 4,30 -> 3,62: a 6,5 cabezas daban 2,57 cabezas de ancho, ahora 2,27"
+   ],
+   "pendiente": [
+    "la capucha queda como un cono alto sobre la cabeza pequeña: hay que rehacerla a la nueva escala",
+    "la túnica marca una línea de sujetador en el pecho que antes no se veía"
+   ]
   }
  ]
 }

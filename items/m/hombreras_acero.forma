@@ -2,14 +2,14 @@ units("mm")
 
 # item hombreras_acero - ranura hombros
 
-hombrera_l = revolve([(0,0),(1.00,0.10),(0.97,0.36),(0.78,0.70),(0.48,0.92),(0,1.00)], segs=16) | scale(2.67, 2.67, 2.61) | mat("acero", color=(0.600,0.640,0.700), metallic=0.75, roughness=0.34) | rot(0, 14, 0) | move(-4.08, -0.10, 18.10) | group("g/homT")
+hombrera_l = revolve([(0,0),(1.00,0.10),(0.97,0.36),(0.78,0.70),(0.48,0.92),(0,1.00)], segs=16) | scale(2.24, 2.24, 2.20) | mat("acero", color=(0.600,0.640,0.700), metallic=0.75, roughness=0.34) | rot(0, 14, 0) | move(-3.43, -0.10, 18.10) | group("g/homT")
 
-hombrera_l_lame0 = revolve([(0,0),(1.00,0.14),(0.92,0.46),(0.60,0.68),(0,0.76)], segs=12) | scale(2.40, 2.40, 1.65) | mat("hierro", color=(0.440,0.470,0.530), metallic=0.6, roughness=0.52) | rot(0, 26, 0) | move(-4.43, -0.05, 17.10) | group("g/homT")
+hombrera_l_lame0 = revolve([(0,0),(1.00,0.14),(0.92,0.46),(0.60,0.68),(0,0.76)], segs=12) | scale(2.02, 2.02, 1.39) | mat("hierro", color=(0.440,0.470,0.530), metallic=0.6, roughness=0.52) | rot(0, 26, 0) | move(-3.78, -0.05, 17.10) | group("g/homT")
 
-hombrera_l_lame1 = revolve([(0,0),(1.00,0.14),(0.92,0.46),(0.60,0.68),(0,0.76)], segs=12) | scale(2.08, 2.08, 1.65) | mat("hierro", color=(0.440,0.470,0.530), metallic=0.6, roughness=0.52) | rot(0, 40, 0) | move(-4.43, -0.05, 16.15) | group("g/homT")
+hombrera_l_lame1 = revolve([(0,0),(1.00,0.14),(0.92,0.46),(0.60,0.68),(0,0.76)], segs=12) | scale(1.75, 1.75, 1.39) | mat("hierro", color=(0.440,0.470,0.530), metallic=0.6, roughness=0.52) | rot(0, 40, 0) | move(-3.78, -0.05, 16.15) | group("g/homT")
 
-hombrera_r = revolve([(0,0),(1.00,0.10),(0.97,0.36),(0.78,0.70),(0.48,0.92),(0,1.00)], segs=16) | scale(2.67, 2.67, 2.61) | mat("acero", color=(0.600,0.640,0.700), metallic=0.75, roughness=0.34) | rot(0, -14, 0) | move(4.08, -0.10, 18.10) | group("g/homT")
+hombrera_r = revolve([(0,0),(1.00,0.10),(0.97,0.36),(0.78,0.70),(0.48,0.92),(0,1.00)], segs=16) | scale(2.24, 2.24, 2.20) | mat("acero", color=(0.600,0.640,0.700), metallic=0.75, roughness=0.34) | rot(0, -14, 0) | move(3.43, -0.10, 18.10) | group("g/homT")
 
-hombrera_r_lame0 = revolve([(0,0),(1.00,0.14),(0.92,0.46),(0.60,0.68),(0,0.76)], segs=12) | scale(2.40, 2.40, 1.65) | mat("hierro", color=(0.440,0.470,0.530), metallic=0.6, roughness=0.52) | rot(0, -26, 0) | move(4.43, -0.05, 17.10) | group("g/homT")
+hombrera_r_lame0 = revolve([(0,0),(1.00,0.14),(0.92,0.46),(0.60,0.68),(0,0.76)], segs=12) | scale(2.02, 2.02, 1.39) | mat("hierro", color=(0.440,0.470,0.530), metallic=0.6, roughness=0.52) | rot(0, -26, 0) | move(3.78, -0.05, 17.10) | group("g/homT")
 
-hombrera_r_lame1 = revolve([(0,0),(1.00,0.14),(0.92,0.46),(0.60,0.68),(0,0.76)], segs=12) | scale(2.08, 2.08, 1.65) | mat("hierro", color=(0.440,0.470,0.530), metallic=0.6, roughness=0.52) | rot(0, -40, 0) | move(4.43, -0.05, 16.15) | group("g/homT")
+hombrera_r_lame1 = revolve([(0,0),(1.00,0.14),(0.92,0.46),(0.60,0.68),(0,0.76)], segs=12) | scale(1.75, 1.75, 1.39) | mat("hierro", color=(0.440,0.470,0.530), metallic=0.6, roughness=0.52) | rot(0, -40, 0) | move(3.78, -0.05, 16.15) | group("g/homT")
