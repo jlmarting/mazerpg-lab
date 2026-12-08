@@ -100,6 +100,19 @@ def resumen(piezas: dict) -> dict:
         if any(abs(x - y) > 0.05 for x, y in zip(da, db)):
             asimetrias.append([nombre, da, db])
 
+    # ¿La cabeza flota? Hueco entre lo alto del cuello y la barbilla, y entre
+    # el cráneo y el pelo. Positivo = hay aire donde no debe haberlo.
+    def alto_de_pieza(prefijo):
+        zs = [(p["bbox_min"][2], p["bbox_max"][2]) for n, p in piezas.items()
+              if n.startswith(prefijo) and "bbox_min" in p]
+        return (min(z[0] for z in zs), max(z[1] for z in zs)) if zs else (0, 0)
+
+    cuello_z = alto_de_pieza("cuello")
+    craneo_z = alto_de_pieza("craneo")
+    pelo_z = alto_de_pieza("pelo")
+    hueco_cuello = round(craneo_z[0] - cuello_z[1], 2) if cuello_z[1] else None
+    hueco_pelo = round(pelo_z[0] - craneo_z[1], 2) if pelo_z[1] and craneo_z[1] else None
+
     invalidas = [n for n, p in piezas.items() if p.get("watertight") is False]
     no_manifiestas = [n for n, p in piezas.items() if p.get("non_manifold_edges", 0) > 0]
 
@@ -115,6 +128,8 @@ def resumen(piezas: dict) -> dict:
         "asimetrias": asimetrias[:8],
         "piezas_sin_sellar": invalidas,
         "piezas_no_manifiestas": no_manifiestas,
+        "hueco_cuello": hueco_cuello,
+        "hueco_pelo": hueco_pelo,
         "piezas": len(piezas),
     }
 
@@ -148,7 +163,9 @@ def encaje(glb_body: str, genero: str) -> dict:
             "hueco_xyz": hueco,
             "flota": sum(hueco),
             "dentro": dentro,
-            "piezas": len(piezas),
+            "hueco_cuello": hueco_cuello,
+        "hueco_pelo": hueco_pelo,
+        "piezas": len(piezas),
             "sin_sellar": [n for n, p in piezas.items() if p.get("watertight") is False],
         }
     return salida
@@ -188,7 +205,8 @@ def main() -> int:
                   f"cabezas={m.get('cabezas')} hombros={m.get('hombros_mm')} "
                   f"({m.get('hombros_en_cabezas')} cab) cadera={m.get('cadera_mm')} "
                   f"asimetrias={len(m.get('asimetrias', []))} "
-                  f"sin_sellar={len(m.get('piezas_sin_sellar', []))}")
+                  f"sin_sellar={len(m.get('piezas_sin_sellar', []))} "
+                  f"hueco_cuello={m.get('hueco_cuello')} hueco_pelo={m.get('hueco_pelo')}")
     return 0
 
 

@@ -68,6 +68,11 @@ ESCALA_CABEZA = 0.708
 PIVOTE_CABEZA = Z['coronilla'] + 0.10
 
 
+# Con la cabeza a 0,708 la barbilla sube 1,75: el cuello tiene que llegar
+# hasta ella o la cabeza se queda flotando (lo estuvo).
+BARBILLA_NUEVA = PIVOTE_CABEZA - (PIVOTE_CABEZA - Z['barbilla']) * ESCALA_CABEZA
+
+
 def encoger_cabeza(op):
     """Escala una pieza de la cabeza sobre la coronilla."""
     k = ESCALA_CABEZA
@@ -300,7 +305,7 @@ def cuerpo(P, f):
                       f' | smooth(58) | {tela} | group("g/torso")'))
 
     # cuello
-    out.append(('cuello', f'loft({formato_loft(esculpir([(Z["cuello"]-0.5, P["cuello"]*1.15*ESTILO["cuello"], P["cuello"]*1.1*ESTILO["cuello"], 0, 0),(Z["barbilla"]+0.15, P["cuello"]*ESTILO["cuello"], P["cuello"]*0.95*ESTILO["cuello"], 0, 0)]))})'
+    out.append(('cuello', f'loft({formato_loft(esculpir([(Z["cuello"]-0.5, P["cuello"]*1.15*ESTILO["cuello"], P["cuello"]*1.1*ESTILO["cuello"], 0, 0),(BARBILLA_NUEVA+0.25, P["cuello"]*0.98*ESTILO["cuello"], P["cuello"]*0.93*ESTILO["cuello"], 0, 0)]))})'
                           f' | smooth(50) | {piel} | group("g/cuello")'))
 
     hx = {'l': -1, 'r': 1}
