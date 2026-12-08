@@ -135,7 +135,13 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const NPC = __NPC__;
-const CUERPOS = __CUERPOS__;   // cuerpos sin equipo
+const CUERPOS = __CUERPOS__;
+
+/* El banco se carga módulos asíncronos: un fallo dentro de una promesa se
+   perdía en silencio y la escena quedaba vacía sin decir por qué. */
+window.__errores = [];
+addEventListener('error', e => window.__errores.push(String(e.message)));
+addEventListener('unhandledrejection', e => window.__errores.push('promesa: ' + String(e.reason)));   // cuerpos sin equipo
 const ITEMS = __ITEMS__;       // items por género: id -> {ranura, glb}
 
 // Entrada virtual: la combinación no tiene un GLB fijo — se monta al vuelo con

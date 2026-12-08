@@ -19,6 +19,8 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+from banco import FICHAS
+
 LAB = Path(__file__).resolve().parent
 VIGILAR = ("*.glb", "*.joints.json", "*.tpl.html")
 ITEMS = ("m", "f")
@@ -59,18 +61,19 @@ def manifiestos() -> tuple[dict, dict, dict]:
                 tabla[ident] = _item(ident, datos["ranura"], g)
         items_npcs[g] = tabla
 
+    # Las mismas fichas que banco.py: el alto es el del JUEGO, y sin él el
+    # banco enseñaba a todos los bichos del mismo tamaño que al héroe.
     npcs = {}
-    for tipo, fichero in (("heroe", "hm"), ("heroina", "hf"), ("goblin", "npc_goblin"),
-                          ("esqueleto", "npc_esqueleto"), ("orco", "npc_orco"),
-                          ("minotauro", "npc_minotauro"), ("balrog", "npc_balrog")):
-        glb = LAB / f"{fichero}.glb"
+    for tipo, f in FICHAS.items():
+        glb = LAB / f"{f['base']}.glb"
         if not glb.exists():
             continue
-        joints = LAB / f"{fichero}.joints.json"
+        joints = LAB / f"{f['base']}.joints.json"
         npcs[tipo] = {
-            "glb": f"/glb/{fichero}.glb?v={mtime(glb)}",
+            "glb": f"/glb/{f['base']}.glb?v={mtime(glb)}",
             "joints": json.loads(joints.read_text()) if joints.exists() else None,
-            "escala": 1.0,
+            "escala": round(f["alto"] / 0.60, 3),
+            "variantes": {"pelo": f["pelo"]},
         }
     return cuerpos, items_npcs, npcs
 

@@ -41,7 +41,7 @@ ESTILO = dict(
     rotula=1.03,     # cuánto sobresale la esfera sobre el hueso (1,03 = continuo)
     tapa=1.00,       # afilado del extremo dentro de la rótula (1,0 = sin escalón)
     cabeza=1.00,     # multiplica el cráneo (1,10 = cabeza de anime)
-    cuello=1.00,
+    cuello=0.78,      # cuello fino: el de antes era una columna
 )
 
 # alturas (z) que comparten geometría y esqueleto
@@ -70,24 +70,27 @@ def esculpir(rings):
 # 4,59 cabezas era proporcion chibi. 6,5 es lo que pide el estilo: la cabeza
 # se encoge sobre la CORONILLA (no sobre el cuello) para que el alto total no
 # cambie y sea el cuello el que se estire, que es lo que pasa de verdad.
-ESCALA_CABEZA = 0.708
+ESCALA_CABEZA = 0.708          # humano: 6,5 cabezas
+ESCALA_CABEZA_ACTUAL = ESCALA_CABEZA   # lo pone generar()/generar_npc() por especie
 PIVOTE_CABEZA = Z['coronilla'] + 0.10
-# El cuerpo crece hasta la barbilla de la cabeza nueva (5,44 cabezas).
-SUBE_CABEZA = 0.50
+# La barbilla tiene que caer SIEMPRE aquí, sea la cabeza grande o pequeña: es
+# donde acaba el cuello. Si se escala sin recolocar, un bicho cabezón se le
+# come el cuello y la cabeza se hunde en el pecho.
+BARBILLA_OBJETIVO = 23.05
 
 
 # Con la cabeza a 0,708 la barbilla sube 1,75: el cuello tiene que llegar
 # hasta ella o la cabeza se queda flotando (lo estuvo).
-BARBILLA_NUEVA = (PIVOTE_CABEZA - (PIVOTE_CABEZA - Z['barbilla']) * ESCALA_CABEZA
-                  + SUBE_CABEZA)
+BARBILLA_NUEVA = BARBILLA_OBJETIVO
 
 
 def encoger_cabeza(op):
-    """Escala una pieza de la cabeza sobre la coronilla."""
-    k = ESCALA_CABEZA
+    """Escala una pieza de la cabeza y la deja apoyada en la barbilla objetivo."""
+    k = ESCALA_CABEZA_ACTUAL
+    barbilla = PIVOTE_CABEZA - (PIVOTE_CABEZA - Z['barbilla']) * k
     return (f'{op} | move(0, 0, {-PIVOTE_CABEZA:.3f})'
             f' | scale({k:.4f}, {k:.4f}, {k:.4f})'
-            f' | move(0, 0, {PIVOTE_CABEZA + SUBE_CABEZA:.3f})')
+            f' | move(0, 0, {BARBILLA_OBJETIVO - barbilla + PIVOTE_CABEZA:.3f})')
 
 
 def mat(nombre, color, metal=0.0, rough=0.75, emis=None):
@@ -809,6 +812,8 @@ def item_ropajes(P, f):
     return out
 
 def generar(genero, salida, spec=None, items_dir=None, cuerpo_solo=False):
+    global ESCALA_CABEZA_ACTUAL
+    ESCALA_CABEZA_ACTUAL = ESCALA_CABEZA          # humanos: 6,5 cabezas
     P = dict(BASE); P.update(PERFILES[genero]); P['_f'] = (genero == 'f')
     # spec: diccionario con los mismos nombres que BASE/PERFILES. Todo lo que
     # empieza por _ es interno (materiales) y no se deja sobrescribir.
@@ -951,23 +956,26 @@ NPC = {
     'goblin': dict(
         perfil=dict(hombros=3.05, cadera=2.80, cintura=2.35, pecho=1.88, cuello=1.05, mandibula=0.80, cabeza=1.18),
         piel=(0.33, 0.46, 0.25), ojos=(0.78, 0.74, 0.18), pelo='mohawk', nariz='respingona', boca='carnosa',
-        orejas='grande', ojo_r=0.34, arma='daga', escala=0.82, grosor=0.90),
+        orejas='grande', ojo_r=0.34, arma='daga', escala=0.78, grosor=0.90, cabeza_escala=1.58),
     'esqueleto': dict(
         perfil=dict(hombros=3.55, cadera=2.80, cintura=2.25, pecho=1.80, cuello=1.18, mandibula=0.92, cabeza=1.02),
         piel=(0.87, 0.85, 0.75), ojos=(0.04, 0.04, 0.04), pelo='calvo', nariz='recta', boca='fina',
-        orejas='ninguna', ojo_r=0.44, arma='espada', escala=0.95, grosor=0.74),
+        orejas='ninguna', ojo_r=0.44, arma='espada', escala=0.95, grosor=0.74, cabeza_escala=1.30),
     'orco': dict(
-        perfil=dict(hombros=5.05, cadera=3.45, cintura=3.55, pecho=2.85, cuello=1.58, mandibula=1.24, cabeza=1.06),
+        perfil=dict(hombros=5.45, cadera=3.55, cintura=3.60, pecho=2.95, cuello=1.58, mandibula=1.30, cabeza=1.06),
         piel=(0.40, 0.45, 0.28), ojos=(0.80, 0.52, 0.14), pelo='coleta', nariz='ancha', boca='carnosa',
-        orejas='normal', ojo_r=0.28, ceja_g=1.45, arma='hacha', escala=1.12, grosor=1.14),
+        orejas='normal', ojo_r=0.28, ceja_g=1.45, arma='hacha', escala=1.12, grosor=1.14,
+        cabeza_escala=1.40),
     'minotauro': dict(
         perfil=dict(hombros=5.45, cadera=3.60, cintura=3.75, pecho=3.05, cuello=1.90, mandibula=1.30, cabeza=1.10),
         piel=(0.33, 0.21, 0.14), ojos=(0.80, 0.26, 0.10), pelo='calvo', nariz='ancha', boca='carnosa',
-        orejas='normal', ojo_r=0.30, ceja_g=1.30, arma='hacha_grande', escala=1.28, grosor=1.20),
+        orejas='normal', ojo_r=0.30, ceja_g=1.30, arma='hacha_grande', escala=1.28, grosor=1.20,
+        cabeza_escala=1.41),
     'balrog': dict(
         perfil=dict(hombros=5.60, cadera=3.50, cintura=3.85, pecho=3.10, cuello=1.75, mandibula=1.20, cabeza=1.05),
         piel=(0.13, 0.08, 0.07), ojos=(1.00, 0.42, 0.06), ojo_emis=(0.55, 0.14, 0.00), pelo='calvo', nariz='ancha', boca='carnosa',
-        orejas='ninguna', ojo_r=0.32, ceja_g=1.20, arma='espada_llama', escala=1.50, grosor=1.10),
+        orejas='ninguna', ojo_r=0.32, ceja_g=1.20, arma='espada_llama', escala=1.50, grosor=1.10,
+        cabeza_escala=1.58),
 }
 
 
@@ -1009,7 +1017,11 @@ def arma_npc(P, tipo):
 
 
 def generar_npc(tipo, salida, con_equipo=True):
+    global ESCALA_CABEZA_ACTUAL
     cfg = NPC[tipo]
+    # Cada bicho tiene su proporción: un goblin cabezón no son 6,5 cabezas.
+    # La barbilla se recoloca sola, así que agrandar la cabeza no hunde el cuello.
+    ESCALA_CABEZA_ACTUAL = ESCALA_CABEZA * cfg.get('cabeza_escala', 1.0)
     P = dict(BASE); P.update(cfg['perfil'])
     # el balrog lleva la piel con un emisivo tenue: sin él es una silueta negra
     P['_piel'] = mat('piel_' + tipo, cfg['piel'], rough=0.78, emis=cfg.get('piel_emis'))

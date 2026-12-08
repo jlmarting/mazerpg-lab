@@ -2,6 +2,6 @@ units("mm")
 
 # item rodilleras_acero - ranura rodilla
 
-rodillera_l = revolve([(0,0),(1.00,0.12),(0.96,0.40),(0.76,0.70),(0.44,0.90),(0,1.00)], segs=12) | scale(1.62, 1.62, 1.15) | mat("hierro", color=(0.440,0.470,0.530), metallic=0.6, roughness=0.52) | rot(90,0,0) | move(-1.87, -0.55, 7.40) | group("g/grebL")
+rodillera_l = revolve([(0,0),(1.00,0.12),(0.96,0.40),(0.76,0.70),(0.44,0.90),(0,1.00)], segs=12) | scale(1.62, 1.62, 1.15) | mat("hierro", color=(0.440,0.470,0.530), metallic=0.6, roughness=0.52) | rot(90,0,0) | move(-1.87, -0.55, 7.70) | group("g/grebL")
 
-rodillera_r = revolve([(0,0),(1.00,0.12),(0.96,0.40),(0.76,0.70),(0.44,0.90),(0,1.00)], segs=12) | scale(1.62, 1.62, 1.15) | mat("hierro", color=(0.440,0.470,0.530), metallic=0.6, roughness=0.52) | rot(90,0,0) | move(1.87, -0.55, 7.40) | group("g/grebR")
+rodillera_r = revolve([(0,0),(1.00,0.12),(0.96,0.40),(0.76,0.70),(0.44,0.90),(0,1.00)], segs=12) | scale(1.62, 1.62, 1.15) | mat("hierro", color=(0.440,0.470,0.530), metallic=0.6, roughness=0.52) | rot(90,0,0) | move(1.87, -0.55, 7.70) | group("g/grebR")

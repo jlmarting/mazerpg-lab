@@ -2,10 +2,10 @@ units("mm")
 
 # item carcaj_cuero - ranura espalda
 
-carcaj = cyl(0.62, 3.60, segs=10) | mat("cuero", color=(0.410,0.270,0.150), metallic=0.0, roughness=0.88) | rot(16, 0, 0) | move(-2.12, 2.79, 18.30) | group("g/carcaj")
+carcaj = cyl(0.62, 3.60, segs=10) | mat("cuero", color=(0.410,0.270,0.150), metallic=0.0, roughness=0.88) | rot(16, 0, 0) | move(-2.12, 2.79, 20.60) | group("g/carcaj")
 
-carcaj_flecha_0 = cyl(0.055, 1.45, segs=6) | mat("madera", color=(0.420,0.280,0.130), metallic=0.0, roughness=0.86) | rot(16, 0, 0) | move(-2.34, 2.49, 20.25) | group("g/carcaj")
+carcaj_flecha_0 = cyl(0.055, 1.45, segs=6) | mat("madera", color=(0.420,0.280,0.130), metallic=0.0, roughness=0.86) | rot(16, 0, 0) | move(-2.34, 2.49, 22.55) | group("g/carcaj")
 
-carcaj_flecha_1 = cyl(0.055, 1.45, segs=6) | mat("madera", color=(0.420,0.280,0.130), metallic=0.0, roughness=0.86) | rot(16, 0, 0) | move(-2.12, 2.49, 20.25) | group("g/carcaj")
+carcaj_flecha_1 = cyl(0.055, 1.45, segs=6) | mat("madera", color=(0.420,0.280,0.130), metallic=0.0, roughness=0.86) | rot(16, 0, 0) | move(-2.12, 2.49, 22.55) | group("g/carcaj")
 
-carcaj_flecha_2 = cyl(0.055, 1.45, segs=6) | mat("madera", color=(0.420,0.280,0.130), metallic=0.0, roughness=0.86) | rot(16, 0, 0) | move(-1.90, 2.49, 20.25) | group("g/carcaj")
+carcaj_flecha_2 = cyl(0.055, 1.45, segs=6) | mat("madera", color=(0.420,0.280,0.130), metallic=0.0, roughness=0.86) | rot(16, 0, 0) | move(-1.90, 2.49, 22.55) | group("g/carcaj")

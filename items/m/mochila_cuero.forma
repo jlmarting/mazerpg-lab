@@ -2,12 +2,12 @@ units("mm")
 
 # item mochila_cuero - ranura espalda
 
-mochila_correa_l = box(0.58, 0.34, 6.40) | bevel("all", 0.12) | mat("cuero2", color=(0.440,0.300,0.180), metallic=0.0, roughness=0.85) | rot(-14, 0, 0) | move(-1.62, -2.61, 16.50) | group("g/mochila")
+mochila_correa_l = box(0.58, 0.34, 6.40) | bevel("all", 0.12) | mat("cuero2", color=(0.440,0.300,0.180), metallic=0.0, roughness=0.85) | rot(-14, 0, 0) | move(-1.62, -2.61, 19.20) | group("g/mochila")
 
-mochila_correa_r = box(0.58, 0.34, 6.40) | bevel("all", 0.12) | mat("cuero2", color=(0.440,0.300,0.180), metallic=0.0, roughness=0.85) | rot(-14, 0, 0) | move(1.62, -2.61, 16.50) | group("g/mochila")
+mochila_correa_r = box(0.58, 0.34, 6.40) | bevel("all", 0.12) | mat("cuero2", color=(0.440,0.300,0.180), metallic=0.0, roughness=0.85) | rot(-14, 0, 0) | move(1.62, -2.61, 19.20) | group("g/mochila")
 
-mochila = box(4.10, 2.45, 5.00) | bevel("all", 0.45) | mat("cuero2", color=(0.440,0.300,0.180), metallic=0.0, roughness=0.85) | move(0, 3.64, 16.15) | group("g/mochila")
+mochila = box(4.10, 2.45, 5.00) | bevel("all", 0.45) | mat("cuero2", color=(0.440,0.300,0.180), metallic=0.0, roughness=0.85) | move(0, 3.64, 18.85) | group("g/mochila")
 
-mochila_tapa = box(3.62, 2.20, 1.10) | bevel("all", 0.30) | mat("cuero", color=(0.330,0.220,0.130), metallic=0.0, roughness=0.88) | move(0, 3.69, 18.40) | group("g/mochila")
+mochila_tapa = box(3.62, 2.20, 1.10) | bevel("all", 0.30) | mat("cuero", color=(0.330,0.220,0.130), metallic=0.0, roughness=0.88) | move(0, 3.69, 21.10) | group("g/mochila")
 
-mochila_manta = cyl(0.88, 3.70, segs=10) | rot(90,0,0) | mat("lana", color=(0.550,0.330,0.200), metallic=0.0, roughness=0.95) | move(0, 3.44, 19.20) | group("g/mochila")
+mochila_manta = cyl(0.88, 3.70, segs=10) | rot(90,0,0) | mat("lana", color=(0.550,0.330,0.200), metallic=0.0, roughness=0.95) | move(0, 3.44, 21.90) | group("g/mochila")

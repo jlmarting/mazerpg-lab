@@ -2,4 +2,4 @@ units("mm")
 
 # item cinturon_cuero - ranura cintura
 
-cinturon = cyl(2.62, 0.80, segs=16) | mat("cuero", color=(0.410,0.270,0.150), metallic=0.0, roughness=0.88) | move(0, 0, 13.90) | group("g/cinturon")
+cinturon = cyl(2.62, 0.80, segs=16) | mat("cuero", color=(0.410,0.270,0.150), metallic=0.0, roughness=0.88) | move(0, 0, 16.60) | group("g/cinturon")
