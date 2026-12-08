@@ -221,6 +221,10 @@ function destino(n){
   // descarta en silencio y el item "desaparece".
   if (n.startsWith('capirote') || n.startsWith('capucha')) return 'casco';
   if (n.startsWith('tunica')) return 'torso';
+  // gambesón de tela: ranura torso, misma articulación que la túnica
+  if (n.startsWith('gambeson')) return 'torso';
+  // falchion de acero: ranura arma, a la mano del arma
+  if (n.startsWith('falchion')) return 'armaR';
   if (n.startsWith('cinturon')) return 'torso';
   if (n.startsWith('baston') || n.startsWith('arco')) return 'armaR';
   if (n.startsWith('carcaj')) return 'mochila';

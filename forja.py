@@ -825,6 +825,7 @@ CATALOGO = [
     ('faldar',     'peto_acero',        'torso'),
     ('gorjal',     'gorjal_acero',      'cuello'),
     ('tunica',     'tunica_tela',       'torso'),
+    ('gambeson',   'gambeson_tela',     'torso'),
     ('espalda',    'espaldar_acero',    'espalda'),
     ('hombrera',   'hombreras_acero',   'hombros'),
     ('rerebrazal', 'brazales_acero',    'brazos'),
@@ -840,6 +841,7 @@ CATALOGO = [
     ('capa',       'capa_tela',         'espalda'),
     ('cinturon',   'cinturon_cuero',    'cintura'),
     ('sword',      'espada_acero',      'arma'),
+    ('falchion',   'falchion_acero',    'arma'),
     ('vaina',      'vaina_cuero',       'cadera'),
     ('baston',     'baston_madera',     'arma'),
     ('arco',       'arco_madera',       'arma'),
@@ -965,7 +967,76 @@ def item_ropajes(P, f):
     out.append(('baston', f'cyl(0.15, 25.5, segs=8) | {madera} | move({bx:.2f}, -0.45, 13.9) | group("g/baston")'))
     out.append(('baston_puno', f'revolve([(0,0),(0.42,0),(0.46,0.5),(0.20,0.95),(0,1.15)], segs=10) | {madera}'
                                 f' | move({bx:.2f}, -0.45, 25.9) | group("g/baston")'))
+    # --- gambesón de tela: caparazón acolchado para el torso -----------------
+    # Ranura torso, material TELA. Va por FUERA de la túnica (cuyo radio máximo
+    # es P['hombros']*0.90 y P['pecho']*0.98): sin esa holgura el dobladillo de
+    # la túnica se lo comía y solo asomaban las costuras. Los anillos alternan
+    # +4 % para que se lea el acolchado por franjas, no un tubo liso.
+    lino = mat('tela_lino', (0.56, 0.48, 0.33), rough=0.96)
+    acero_f = mat('acero', (0.60, 0.64, 0.70), metal=0.75, rough=0.34)
+    oro_f = mat('oro', (0.82, 0.66, 0.22), metal=0.90, rough=0.28)
+    acolchado = esculpir([
+        (Z['cadera'] - 1.60, P['cadera'] * 1.16, P['pecho'] * 1.14, 0, 0),
+        (Z['cadera'] + 0.30, P['cadera'] * 1.19, P['pecho'] * 1.16, 0, 0),
+        (Z['cintura'] - 0.60, P['cintura'] * 1.04, P['pecho'] * 1.10, 0, 0),
+        (Z['cintura'] + 0.60, P['cintura'] * 1.09, P['pecho'] * 1.14, 0, 0),
+        (Z['pecho'] - 1.10, P['cintura'] + 0.80, P['pecho'] * 1.11, 0, -0.06 * P.get('busto', 0)),
+        (Z['pecho'] + 0.30, P['cintura'] + 1.15, P['pecho'] * 1.16, 0, -0.10 * P.get('busto', 0)),
+        (Z['pecho'] + 1.60, P['hombros'] * 1.00, P['pecho'] * 1.10, 0, 0),
+        # hombrera del gambesón: la bola del hombro mide 4,53 de radio alcanzado
+        # (rótula de 1,05 en x 3,475). Con el borde a 3,40 la piel asomaba 1,1
+        # por encima del paño; este anillo la cubre.
+        (Z['hombro'], P['hombros'] * 1.27, P['pecho'] * 1.06, 0, 0),
+        (Z['cuello'] + 0.10, P['cuello'] * 1.95, P['cuello'] * 1.70, 0, 0),
+    ])
+    out.append(('gambeson', f'loft({formato_loft(acolchado)}) | smooth(56) | {lino} | group("g/gambeson")'))
+    # cuello alto del gambesón: cierra el hueco entre la prenda y la barbilla
+    out.append(('gambeson_cuello',
+                f'cyl({P["cuello"] * 1.72:.2f}, 1.10, segs=16) | {lino}'
+                f' | move(0, 0, {Z["cuello"] - 0.75:.2f}) | group("g/gambeson")'))
+    # faldón acolchado: cubre la cadera por fuera de la túnica
+    faldon_g = esculpir([
+        (Z['cadera'] - 3.20, P['cadera'] * 1.10, P['pecho'] * 1.08, 0, 0),
+        (Z['cadera'] - 1.60, P['cadera'] * 1.17, P['pecho'] * 1.14, 0, 0),
+        (Z['cadera'] + 0.10, P['cadera'] * 1.21, P['pecho'] * 1.16, 0, 0),
+    ])
+    out.append(('gambeson_faldon', f'loft({formato_loft(faldon_g)}) | smooth(52) | {lino} | group("g/gambeson")'))
+    # cordones del pecho: dos líneas de costura, sin ellas el loft es un saco
+    for i, zz in enumerate((Z['pecho'] - 0.4, Z['pecho'] - 2.6)):
+        out.append((f'gambeson_cordon_{i}',
+                    f'cyl(0.10, {P["pecho"] * 1.16 * 2 * 0.86:.2f}, segs=6) | rot(0, 90, 0)'
+                    f' | {mat("cordel", (0.30, 0.26, 0.18), rough=0.95)}'
+                    f' | move(0, {-P["pecho"] * 0.92:.2f}, {zz:.2f}) | group("g/gambeson")'))
+
+    # --- falchion de acero: hoja ANCHA y CORTA, filo único --------------------
+    # Distinto de la espada recta (1,30 de ancho y 8,20 de largo): 2,36 de
+    # panza y 7,40 de largo, con el vientre ancho hacia la punta. El loft da la
+    # silueta curva; con una caja salía otra espada recta más gorda.
+    ax_f = P['hombros'] * 0.96
+    hoja_f = esculpir([
+        (0.70, 0.14, 0.10, ax_f - 0.47 * P.get('grosor', 1.00), -0.55),
+        (1.80, 0.62, 0.15, ax_f - 0.47 * P.get('grosor', 1.00), -0.55),
+        (3.20, 1.02, 0.18, ax_f - 0.47 * P.get('grosor', 1.00), -0.55),
+        (4.70, 1.18, 0.19, ax_f - 0.47 * P.get('grosor', 1.00), -0.55),
+        (6.10, 1.08, 0.20, ax_f - 0.47 * P.get('grosor', 1.00), -0.55),
+        (7.40, 0.84, 0.21, ax_f - 0.47 * P.get('grosor', 1.00), -0.55),
+        (7.95, 0.64, 0.22, ax_f - 0.47 * P.get('grosor', 1.00), -0.55),
+    ])
+    out.append(('falchion_hoja', f'loft({formato_loft(hoja_f)}) | smooth(48) | {acero_f}'
+                                 f' | group("g/falchion_hoja")'))
+    out.append(('falchion_guarda', f'box(2.60, 0.86, 0.52) | bevel("all", 0.18) | {oro_f}'
+                                   f' | move({ax_f - 0.47 * P.get("grosor", 1.00):.2f}, -0.55, {7.78 + 0.69:.2f})'
+                                   f' | group("g/falchion_guarda")'))
+    out.append(('falchion_mango', f'cyl(0.50, 2.35, segs=8) | {cuero}'
+                                  f' | move({ax_f - 0.47 * P.get("grosor", 1.00):.2f}, -0.55, {8.95 + 0.69:.2f})'
+                                  f' | group("g/falchion_mango")'))
+    out.append(('falchion_pomo', f'revolve([(0,-1),(0.6,-0.7),(1,0),(0.6,0.7),(0,1)], segs=8)'
+                                 f' | scale(0.75,0.75,0.75) | {oro_f}'
+                                 f' | move({ax_f - 0.47 * P.get("grosor", 1.00):.2f}, -0.55, {10.25 + 0.69:.2f})'
+                                 f' | group("g/falchion_pomo")'))
+
     return out
+
 
 def generar(genero, salida, spec=None, items_dir=None, cuerpo_solo=False):
     global ESCALA_CABEZA_ACTUAL
