@@ -72,6 +72,7 @@ def esculpir(rings):
 # cambie y sea el cuello el que se estire, que es lo que pasa de verdad.
 ESCALA_CABEZA = 0.708          # humano: 6,5 cabezas
 ESCALA_CABEZA_ACTUAL = ESCALA_CABEZA   # lo pone generar()/generar_npc() por especie
+JOROBA_ACTUAL = 0.0                    # ídem: cuánto se adelanta la cabeza
 PIVOTE_CABEZA = Z['coronilla'] + 0.10
 # La barbilla tiene que caer SIEMPRE aquí, sea la cabeza grande o pequeña: es
 # donde acaba el cuello. Si se escala sin recolocar, un bicho cabezón se le
@@ -92,8 +93,10 @@ def fijar_cuerpo(z_extra=None):
     Z.update(Z_CUERPO)
     if z_extra:
         Z.update(z_extra)
+    global JOROBA_ACTUAL
     BARBILLA_OBJETIVO = round(Z['cuello'] + 1.15, 3)
     BARBILLA_NUEVA = BARBILLA_OBJETIVO
+    JOROBA_ACTUAL = float((z_extra or {}).get('joroba', 0.0))
 
 
 def encoger_cabeza(op):
@@ -102,7 +105,7 @@ def encoger_cabeza(op):
     barbilla = PIVOTE_CABEZA - (PIVOTE_CABEZA - Z['barbilla']) * k
     return (f'{op} | move(0, 0, {-PIVOTE_CABEZA:.3f})'
             f' | scale({k:.4f}, {k:.4f}, {k:.4f})'
-            f' | move(0, 0, {BARBILLA_OBJETIVO - barbilla + PIVOTE_CABEZA:.3f})')
+            f' | move(0, {-JOROBA_ACTUAL:.3f}, {BARBILLA_OBJETIVO - barbilla + PIVOTE_CABEZA:.3f})')
 
 
 def mat(nombre, color, metal=0.0, rough=0.75, emis=None):
@@ -157,7 +160,7 @@ def cabeza(P, pelo, nariz, boca, ojos):
         # "esto no es un humano".
         for lado, s_ in (('l', -1), ('r', 1)):
             p.append((f'oreja_{lado}',
-                      f'{cono(1.00, 0.03, 3.40, segs=8)} | scale({0.30*k:.3f}, {0.95*k:.3f}, {0.62*k:.3f})'
+                      f'{cono(1.35, 0.03, 4.60, segs=8)} | scale({0.34*k:.3f}, {1.00*k:.3f}, {0.66*k:.3f})'
                       f' | rot({-30}, {s_*48}, 0) | {piel}'
                       f' | move({s_*2.02*k:.2f}, {0.30*k:.2f}, {Z["ojos"]-0.05:.2f})'
                       f' | group("g/oreja_{lado}")'))
@@ -223,11 +226,11 @@ def cabeza(P, pelo, nariz, boca, ojos):
         # adelante que el de abajo y la punta vuelve un poco atrás. Eso es,
         # literalmente, un gancho.
         zn = Z['nariz'] - 0.45
-        gancho = [(zn + 0.00, 0.16, 0.13, -2.86),
-                  (zn + 0.22, 0.26, 0.24, -3.02),
-                  (zn + 0.55, 0.36, 0.34, -2.86),
-                  (zn + 0.95, 0.44, 0.46, -2.55),
-                  (zn + 1.45, 0.50, 0.52, -2.26)]
+        gancho = [(zn - 0.25, 0.15, 0.12, -3.30),
+                  (zn + 0.10, 0.25, 0.22, -3.52),
+                  (zn + 0.52, 0.34, 0.32, -3.30),
+                  (zn + 1.05, 0.42, 0.44, -2.88),
+                  (zn + 1.70, 0.48, 0.52, -2.45)]
         nariz_expr = (f'loft({formato_loft(esculpir([(z, rx*k, ry*k, 0, cy*k) for z, rx, ry, cy in gancho]))})'
                       f' | smooth(58) | {piel} | group("g/nariz")')
         perfil, n_y, n_scale = [(0.20, 0.30)] * 3, -1.90, 1.0   # no se usa, ver abajo
@@ -255,7 +258,7 @@ def cabeza(P, pelo, nariz, boca, ojos):
     # --- boca: labio superior, labio inferior y la línea de cierre. Una sola
     # lente no tiene labios: parece una mancha.
     ancho, alto = (0.44, 0.09) if boca == 'fina' else ((0.50, 0.12) if boca == 'neutra' else (0.54, 0.15))
-    ancho *= P.get('labio', 1.0); alto *= P.get('labio', 1.0)
+    ancho *= P.get('labio', 1.0) * P.get('boca_ancho', 1.0); alto *= P.get('labio', 1.0)
     p.append(('labio_sup', f'revolve({perfil_globo}, segs=14)'
                            f' | scale({ancho*k:.3f}, {0.13*k*P.get("labio", 1.0):.3f}, {alto*1.15*k:.3f})'
                            f' | {mat("labio", (0.50, 0.22, 0.20), rough=0.45)}'
@@ -360,15 +363,24 @@ def cuerpo(P, f):
     # Pecho: en el perfil femenino los dos anillos del torso que caen a la
     # altura del pecho se adelantan, que es como se lee un busto en un loft.
     bust = P.get('busto', 0.0)
+    # Joroba: cada anillo sube ADELANTÁNDOSE respecto a la cintura. Con anillos
+    # horizontales esta es la única forma de inclinar una espalda: desplazar en
+    # Y según la altura. Hombros y cuello quedan por delante de la cadera.
+    jor = P.get('joroba', 0.0)
+
+    def hunch(z):
+        t = (z - Z['cintura']) / max(1e-6, Z['hombro'] - Z['cintura'])
+        return -jor * max(0.0, min(1.35, t))
+
     tor = esculpir([
-        (Z['cadera'] - 0.6, P['cadera'],      P['pecho'] * 0.92, 0, 0),
-        (Z['cintura'] - 1.2, P['cintura'] + 0.1, P['pecho'] * 0.80, 0, 0),
-        (Z['cintura'],      P['cintura'],     P['pecho'] * 0.78, 0, 0),
-        (Z['pecho'] - 1.4,  P['cintura'] + 0.35, P['pecho'] * 0.92, 0, -0.14 * bust),
-        (Z['pecho'],        P['hombros'] * 0.86, P['pecho'] * (1 + 0.09 * bust), 0, -0.24 * bust),
-        (Z['hombro'] - 0.1, P['hombros'],     P['pecho'] * 0.95, 0, 0),
-        (Z['hombro'] + 0.55, P['hombros'] * 0.90, P['pecho'] * 0.85, 0, 0),
-        (Z['cuello'],       P['cuello'] * 1.55, P['cuello'] * 1.35, 0, 0),
+        (Z['cadera'] - 0.6, P['cadera'],      P['pecho'] * 0.92, 0, hunch(Z['cadera'] - 0.6)),
+        (Z['cintura'] - 1.2, P['cintura'] + 0.1, P['pecho'] * 0.80, 0, hunch(Z['cintura'] - 1.2)),
+        (Z['cintura'],      P['cintura'],     P['pecho'] * 0.78, 0, hunch(Z['cintura'])),
+        (Z['pecho'] - 1.4,  P['cintura'] + 0.35, P['pecho'] * 0.92, 0, -0.14 * bust + hunch(Z['pecho'] - 1.4)),
+        (Z['pecho'],        P['hombros'] * 0.86, P['pecho'] * (1 + 0.09 * bust), 0, -0.24 * bust + hunch(Z['pecho'])),
+        (Z['hombro'] - 0.1, P['hombros'],     P['pecho'] * 0.95, 0, hunch(Z['hombro'] - 0.1)),
+        (Z['hombro'] + 0.55, P['hombros'] * 0.90, P['pecho'] * 0.85, 0, hunch(Z['hombro'] + 0.55)),
+        (Z['cuello'],       P['cuello'] * 1.55, P['cuello'] * 1.35, 0, hunch(Z['cuello'])),
     ])
     out.append(('torso', f'loft({formato_loft(tor)}) | smooth(58) | {tela} | group("g/torso")'))
 
@@ -385,8 +397,14 @@ def cuerpo(P, f):
                       f' | smooth(58) | {tela} | group("g/torso")'))
 
     # cuello
-    out.append(('cuello', f'loft({formato_loft(esculpir([(Z["cuello"]-0.5, P["cuello"]*1.15*ESTILO["cuello"], P["cuello"]*1.1*ESTILO["cuello"], 0, 0),(BARBILLA_NUEVA+0.25, P["cuello"]*0.98*ESTILO["cuello"], P["cuello"]*0.93*ESTILO["cuello"], 0, 0)]))})'
-                          f' | smooth(50) | {piel} | group("g/cuello")'))
+    jory = -P.get('joroba', 0.0)
+    # El cuello nace en los hombros y muere en la barbilla: con la espalda
+    # inclinada, los dos extremos van adelantados lo mismo.
+    anillos_cuello = esculpir([
+        (Z['cuello'] - 0.5, P['cuello']*1.15*ESTILO['cuello'], P['cuello']*1.10*ESTILO['cuello'], 0, jory),
+        (BARBILLA_NUEVA + 0.25, P['cuello']*0.98*ESTILO['cuello'], P['cuello']*0.93*ESTILO['cuello'], 0, jory),
+    ])
+    out.append(('cuello', f'loft({formato_loft(anillos_cuello)}) | smooth(50) | {piel} | group("g/cuello")'))
 
     hx = {'l': -1, 'r': 1}
     for l, s in hx.items():
@@ -465,6 +483,14 @@ def cuerpo(P, f):
                         f'revolve({perfil_rotula}, segs=24)'
                         f' | scale({r:.3f}, {r:.3f}, {r*0.94:.3f}) | smooth(45) | {piel}'
                         f' | move({s_*radio_x:.3f}, 0, {z:.3f}) | group("g/{grupo}")'))
+    if jor:
+        # Con la espalda inclinada los hombros quedan por delante de la cadera:
+        # brazos, manos y rótulas tienen que irse con ellos o cuelgan del aire.
+        brazo = ('uparm_', 'forearm_', 'hand_', 'pulgar_', 'rotula_codo_',
+                 'rotula_hombro_', 'rotula_muneca_')
+        out = [(n, e.replace(' | group(', f' | move(0, {-jor:.2f}, 0) | group(', 1)
+                if n.startswith(brazo) else e) for n, e in out]
+
     out.append(('rotula_cuello',
                 f'revolve({perfil_rotula}, segs=24)'
                 f' | scale({P["cuello"]*0.82:.3f}, {P["cuello"]*0.82:.3f}, {P["cuello"]*0.72:.3f})'
@@ -1022,13 +1048,16 @@ NPC = {
     'goblin': dict(
         # Patas cortas y brazos largos: la muñeca queda por debajo de la
         # entrepierna, que es lo que hace que se lea bicho y no niño.
+        # Espalda inclinada y brazos hasta la rodilla: la muñeca cae por debajo
+        # de la entrepierna y los nudillos llegan a la altura de la rótula.
         z=dict(tobillo=1.05, rodilla=6.30, cadera=12.20, cintura=15.40, pecho=17.30,
-               hombro=19.10, cuello=19.30, codo=14.60, muneca=11.60),
+               hombro=19.10, cuello=19.30, codo=12.90, muneca=9.30, joroba=2.20),
         perfil=dict(hombros=2.85, cadera=2.60, cintura=2.15, pecho=1.70, cuello=0.85,
                     mandibula=0.95, cabeza=1.18),
         piel=(0.33, 0.46, 0.25), ojos=(0.78, 0.74, 0.18), pelo='calvo', nariz='ganchuda',
         boca='carnosa', orejas='punta', ojo_r=0.34, arma='daga', escala=0.78, grosor=0.90,
-        cabeza_escala=1.58, mandibula_g=1.15, colmillos=1.25, mano=1.35),
+        cabeza_escala=1.58, mandibula_g=1.15, colmillos=1.25, mano=1.60, boca_ancho=1.55,
+        ojo_ancho=1.95, ojo_alto=1.30, ojo_sep=1.04, ojo_iris=1.45, ceja=1.30),
     'esqueleto': dict(
         perfil=dict(hombros=3.55, cadera=2.80, cintura=2.25, pecho=1.80, cuello=1.18, mandibula=0.92, cabeza=1.02),
         piel=(0.87, 0.85, 0.75), ojos=(0.04, 0.04, 0.04), pelo='calvo', nariz='recta', boca='fina',
