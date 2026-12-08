@@ -1341,12 +1341,46 @@ window.__anim = { scene, camera, controls, gente, protos, SEL, EQUIPO, ubicarCam
                   // alias que apuntan al objeto RENDERIZADO (no al dato del
                   // manifiesto): el que cuelga de la escena y se pinta
                   get marioneta(){ return gente[0] || null; },
+
+                  // Vista de alambre: para indicar ajustes se ve la malla y las
+                  // costuras, no el color. Toca los materiales EN USO (no los
+                  // originales), asi que se puede quitar y poner sin recargar.
+                  wireframe(on) {
+                    let n = 0;
+                    for (const g of gente) {
+                      if (!g.root) continue;
+                      g.root.traverse(o => {
+                        if (!o.isMesh || !o.material) return;
+                        const mats = Array.isArray(o.material) ? o.material : [o.material];
+                        for (const mt of mats) { mt.wireframe = !!on; mt.needsUpdate = true; }
+                        n++;
+                      });
+                    }
+                    return n;
+                  },
+                  // boton flotante, abajo a la izquierda del lienzo
+                  botonAlambre() {
+                    if (document.getElementById('btn-alambre')) return;
+                    const b = document.createElement('button');
+                    b.id = 'btn-alambre';
+                    b.textContent = 'wireframe';
+                    b.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:10px;z-index:99;padding:6px 10px;' +
+                      'font:12px ui-monospace,Menlo,monospace;color:#e6e9ef;background:#20242e;' +
+                      'border:1px solid #3a4152;border-radius:6px;cursor:pointer;opacity:.85';
+                    let on = false;
+                    b.onclick = () => { on = !on; const n = window.__anim.wireframe(on); b.style.background = on ? '#3b6ea8' : '#20242e'; b.textContent = on ? 'wireframe: ON' : 'wireframe'; return n; };
+                    document.body.appendChild(b);
+                  },
                   get clon(){ return gente[0] || null; },
                   // apaga una malla de la marioneta dibujada por su grupo del rig
                   // (casco, peloG, pelvis, cuello…) y dice qué ha tocado
                   ocultar: (k, v = false) => { const m = gente[0]; if (!m || !m[k]) return null;
                                                m[k].visible = v; return { clave: k, visible: m[k].visible }; },
                   pintar: () => { if (gente[0]) gente[0].aplicar(gente[0].pose); renderer.render(scene, camera); return true; } };
+</script>
+<script>
+// el boton de alambre aparece cuando el banco ya tiene el objeto dibujado
+(() => { const t = setInterval(() => { try { if (window.__anim && window.__anim.botonAlambre) { window.__anim.botonAlambre(); clearInterval(t); } } catch (e) { clearInterval(t); } }, 300); })();
 </script>
 </body>
 </html>
