@@ -78,10 +78,22 @@ PIVOTE_CABEZA = Z['coronilla'] + 0.10
 # come el cuello y la cabeza se hunde en el pecho.
 BARBILLA_OBJETIVO = 23.05
 
+# Claves de Z que son del CUERPO (las que una especie puede cambiar). Las de
+# la cabeza (barbilla, boca, nariz, ojos, sien, coronilla) van en un espacio
+# propio y no se tocan: un goblin con las piernas cortas no cambia de cara.
+Z_CUERPO = dict(tobillo=1.05, rodilla=7.60, cadera=13.90, cintura=16.90,
+                pecho=19.30, hombro=21.70, cuello=21.90, muneca=14.00, codo=16.30)
 
-# Con la cabeza a 0,708 la barbilla sube 1,75: el cuello tiene que llegar
-# hasta ella o la cabeza se queda flotando (lo estuvo).
-BARBILLA_NUEVA = BARBILLA_OBJETIVO
+
+def fijar_cuerpo(z_extra=None):
+    """Devuelve Z al cuerpo por defecto y aplica el de la especie. La barbilla
+    de destino sale del cuello: la cabeza siempre apoya donde acaba el cuello."""
+    global BARBILLA_OBJETIVO, BARBILLA_NUEVA
+    Z.update(Z_CUERPO)
+    if z_extra:
+        Z.update(z_extra)
+    BARBILLA_OBJETIVO = round(Z['cuello'] + 1.15, 3)
+    BARBILLA_NUEVA = BARBILLA_OBJETIVO
 
 
 def encoger_cabeza(op):
@@ -138,12 +150,23 @@ def cabeza(P, pelo, nariz, boca, ojos):
     p.append(('craneo', f'loft({formato_loft(esculpir([(z, rx, ry, 0, cy) for z, rx, ry, cy in rings]))})'
                         f' | smooth(58) | {piel} | group("g/craneo")'))
 
-    # --- orejas discretas
-    for lado, s_ in (('l', -1), ('r', 1)):
-        p.append((f'oreja_{lado}',
-                  f'revolve([(0,-1),(0.50,-0.85),(0.88,-0.45),(1,0),(0.88,0.45),(0.50,0.85),(0,1)], segs=8)'
-                  f' | scale({0.20*k:.3f}, {0.58*k:.3f}, {0.86*k:.3f}) | {piel}'
-                  f' | move({s_*2.18*k:.2f}, {0.22*k:.2f}, {Z["ojos"]-0.10:.2f}) | group("g/oreja_{lado}")'))
+    # --- orejas
+    if P.get('orejas') == 'punta':
+        # Oreja de punta: cono achatado, largo, inclinado hacia atrás. Un
+        # revolve redondo se lee como oreja de oso; la punta es lo que dice
+        # "esto no es un humano".
+        for lado, s_ in (('l', -1), ('r', 1)):
+            p.append((f'oreja_{lado}',
+                      f'{cono(1.00, 0.03, 3.40, segs=8)} | scale({0.30*k:.3f}, {0.95*k:.3f}, {0.62*k:.3f})'
+                      f' | rot({-30}, {s_*48}, 0) | {piel}'
+                      f' | move({s_*2.02*k:.2f}, {0.30*k:.2f}, {Z["ojos"]-0.05:.2f})'
+                      f' | group("g/oreja_{lado}")'))
+    else:
+        for lado, s_ in (('l', -1), ('r', 1)):
+            p.append((f'oreja_{lado}',
+                      f'revolve([(0,-1),(0.50,-0.85),(0.88,-0.45),(1,0),(0.88,0.45),(0.50,0.85),(0,1)], segs=8)'
+                      f' | scale({0.20*k:.3f}, {0.58*k:.3f}, {0.86*k:.3f}) | {piel}'
+                      f' | move({s_*2.18*k:.2f}, {0.22*k:.2f}, {Z["ojos"]-0.10:.2f}) | group("g/oreja_{lado}")'))
 
     # --- ojos: globo metido en la cara, iris con pupila y dos párpados que lo
     # recortan. Antes era un disco plano pegado a la superficie: de cerca
@@ -194,7 +217,21 @@ def cabeza(P, pelo, nariz, boca, ojos):
     # palmo en el tres cuartos: un loft de anillos horizontales no puede hacer
     # una nariz, porque la nariz sale HACIA FUERA y estos anillos solo cambian
     # de ancho. Lo que hace falta es esculpirla dentro del craneo, no pegarla.
-    if nariz == 'recta':
+    if nariz == 'ganchuda':
+        # Nariz larga y ganchuda. Un loft de anillos horizontales no dobla un
+        # tubo, pero sí puede desplazar cada anillo en Y: cada uno va más
+        # adelante que el de abajo y la punta vuelve un poco atrás. Eso es,
+        # literalmente, un gancho.
+        zn = Z['nariz'] - 0.45
+        gancho = [(zn + 0.00, 0.16, 0.13, -2.86),
+                  (zn + 0.22, 0.26, 0.24, -3.02),
+                  (zn + 0.55, 0.36, 0.34, -2.86),
+                  (zn + 0.95, 0.44, 0.46, -2.55),
+                  (zn + 1.45, 0.50, 0.52, -2.26)]
+        nariz_expr = (f'loft({formato_loft(esculpir([(z, rx*k, ry*k, 0, cy*k) for z, rx, ry, cy in gancho]))})'
+                      f' | smooth(58) | {piel} | group("g/nariz")')
+        perfil, n_y, n_scale = [(0.20, 0.30)] * 3, -1.90, 1.0   # no se usa, ver abajo
+    elif nariz == 'recta':
         perfil = [(0.22, 0.40), (0.30, 0.62), (0.26, 0.40)]
         n_y, n_scale = -1.90, 1.00
     elif nariz == 'respingona':
@@ -210,8 +247,10 @@ def cabeza(P, pelo, nariz, boca, ojos):
              (z0 + 0.34, perfil[1][0] * 0.92, perfil[1][1] * 0.92, 0.0),
              (z0 + 0.58, perfil[1][0], perfil[1][1], 0.0),
              (z0 + 0.92, perfil[2][0], perfil[2][1], 0.0)]
-    p.append(('nariz', f'loft({formato_loft(esculpir([(z, rx*n_scale*k, ry*k, 0, cy) for z, rx, ry, cy in rings]))})'
-                       f' | smooth(58) | {piel} | move(0, {n_y*k:.2f}, 0) | group("g/nariz")'))
+    if nariz != 'ganchuda':
+        nariz_expr = (f'loft({formato_loft(esculpir([(z, rx*n_scale*k, ry*k, 0, cy) for z, rx, ry, cy in rings]))})'
+                      f' | smooth(58) | {piel} | move(0, {n_y*k:.2f}, 0) | group("g/nariz")')
+    p.append(('nariz', nariz_expr))
 
     # --- boca: labio superior, labio inferior y la línea de cierre. Una sola
     # lente no tiene labios: parece una mancha.
@@ -227,6 +266,35 @@ def cabeza(P, pelo, nariz, boca, ojos):
                            f' | scale({ancho*0.88*k:.3f}, {0.15*k*P.get("labio", 1.0):.3f}, {alto*1.25*k:.3f})'
                            f' | {mat("labio", (0.56, 0.26, 0.23), rough=0.45)}'
                            f' | move(0, {-2.08*k:.2f}, {Z["boca"]-alto*0.75*k:.2f}) | group("g/boca")'))
+
+    # --- mandíbula prominente: un bloque bajo la boca que sale por delante.
+    # Sin él, "mandíbula fuerte" solo se puede pedir engordando el cráneo por
+    # abajo, que da una cabeza de huevo, no una jeta.
+    if P.get('mandibula_g'):
+        mg = P['mandibula_g']
+        zb = Z['boca']
+        jeta = esculpir([
+            (zb - 1.62*k*mg, 0.78*k*mg, 0.98*k*mg, 0, -2.10*k*mg),
+            (zb - 1.10*k*mg, 1.02*k*mg, 1.22*k*mg, 0, -1.98*k*mg),
+            (zb - 0.58*k*mg, 1.12*k*mg, 1.18*k*mg, 0, -1.72*k*mg),
+            (zb - 0.20*k*mg, 1.05*k*mg, 1.05*k*mg, 0, -1.55*k*mg),
+        ])
+        p.append(('mandibula', f'loft({formato_loft(jeta)}) | smooth(52) | {piel}'
+                               f' | group("g/mandibula")'))
+
+    # --- colmillos: dos de abajo que suben por delante del labio y dos de
+    # arriba que bajan. Van dentro de la cabeza para que la escala de la
+    # especie los arrastre (en extras() se quedaban en su sitio: flotaban).
+    if P.get('colmillos'):
+        ck = P['colmillos']
+        marfil = mat('marfil', (0.95, 0.91, 0.80), rough=0.32)
+        for lado, s_ in (('l', -1), ('r', 1)):
+            p.append((f'colmillo_inf_{lado}',
+                      f'{cono(0.20*k*ck, 0.02, 0.95*k*ck, segs=6)} | {marfil}'
+                      f' | move({s_*0.66*k:.2f}, {-1.80*k:.2f}, {Z["boca"]-0.72*k:.2f}) | group("g/boca")'))
+            p.append((f'colmillo_sup_{lado}',
+                      f'{cono(0.13*k*ck, 0.02, 0.40*k*ck, segs=6)} | rot(180, 0, 0) | {marfil}'
+                      f' | move({s_*0.46*k:.2f}, {-1.86*k:.2f}, {Z["boca"]+0.34*k:.2f}) | group("g/boca")'))
 
     return [(n, encoger_cabeza(o)) for n, o in p]
 
@@ -349,11 +417,14 @@ def cuerpo(P, f):
         # Mano-MITÓN: un loft que arranca del ancho del antebrazo, engorda en
         # los nudillos y cierra redondo. La caja con bisel se leía como un
         # dado pegado a la muñeca; el mitón es más suave y más simple.
+        # `mano` agranda la mano entera: un goblin tiene manos de goblin, no
+        # las del héroe pegadas a un brazo más largo.
+        mz = P.get('mano', 1.0)
         mano = esculpir([
-            (Z['muneca'] + 0.06, 0.78*gr, 0.84*gr, s*cx, 0),
-            (Z['muneca'] - 0.42, 0.88*gr, 1.02*gr, s*cx, -0.03),
-            (Z['muneca'] - 0.88, 0.76*gr, 0.88*gr, s*cx, -0.05),
-            (Z['muneca'] - 1.14, 0.42*gr, 0.52*gr, s*cx, -0.05),
+            (Z['muneca'] + 0.06*mz, 0.78*gr*mz, 0.84*gr*mz, s*cx, 0),
+            (Z['muneca'] - 0.42*mz, 0.88*gr*mz, 1.02*gr*mz, s*cx, -0.03),
+            (Z['muneca'] - 0.88*mz, 0.76*gr*mz, 0.88*gr*mz, s*cx, -0.05),
+            (Z['muneca'] - 1.14*mz, 0.42*gr*mz, 0.52*gr*mz, s*cx, -0.05),
         ])
         out.append((f'hand_{l}', f'loft({formato_loft(mano)}) | smooth(46) | {piel} | group("g/hand_{l}")'))
         # pulgar: sin él el mitón no dice hacia dónde agarra. Va en la cara de
@@ -814,6 +885,7 @@ def item_ropajes(P, f):
 def generar(genero, salida, spec=None, items_dir=None, cuerpo_solo=False):
     global ESCALA_CABEZA_ACTUAL
     ESCALA_CABEZA_ACTUAL = ESCALA_CABEZA          # humanos: 6,5 cabezas
+    fijar_cuerpo()
     P = dict(BASE); P.update(PERFILES[genero]); P['_f'] = (genero == 'f')
     # spec: diccionario con los mismos nombres que BASE/PERFILES. Todo lo que
     # empieza por _ es interno (materiales) y no se deja sobrescribir.
@@ -888,13 +960,7 @@ def extras(tipo, P, piel, k):
     ax = P['hombros'] * 0.96
     z_boca, z_ojo = Z['boca'], Z['ojos']
 
-    if tipo == 'goblin':
-        for l, s_ in (('l', -1), ('r', 1)):
-            out.append((f'colmillo_{l}',
-                        f'{cono(0.26, 0.04, 1.05)} | {mat("colmillo", (0.93,0.90,0.78), rough=0.35)}'
-                        f' | move({s_*0.62*k:.2f}, {-1.86*k:.2f}, {z_boca-0.55:.2f}) | group("g/colmillo_{l}")'))
-
-    elif tipo == 'esqueleto':
+    if tipo == 'esqueleto':
         # caja torácica: aros elípticos, y columna al fondo
         for n, (z, w) in enumerate(((15.5, 1.00), (16.4, 0.97), (17.2, 0.90), (17.95, 0.78))):
             rx = P['hombros'] * 0.90 * w
@@ -954,9 +1020,15 @@ def extras(tipo, P, piel, k):
 
 NPC = {
     'goblin': dict(
-        perfil=dict(hombros=3.05, cadera=2.80, cintura=2.35, pecho=1.88, cuello=1.05, mandibula=0.80, cabeza=1.18),
-        piel=(0.33, 0.46, 0.25), ojos=(0.78, 0.74, 0.18), pelo='mohawk', nariz='respingona', boca='carnosa',
-        orejas='grande', ojo_r=0.34, arma='daga', escala=0.78, grosor=0.90, cabeza_escala=1.58),
+        # Patas cortas y brazos largos: la muñeca queda por debajo de la
+        # entrepierna, que es lo que hace que se lea bicho y no niño.
+        z=dict(tobillo=1.05, rodilla=6.30, cadera=12.20, cintura=15.40, pecho=17.30,
+               hombro=19.10, cuello=19.30, codo=14.60, muneca=11.60),
+        perfil=dict(hombros=2.85, cadera=2.60, cintura=2.15, pecho=1.70, cuello=0.85,
+                    mandibula=0.95, cabeza=1.18),
+        piel=(0.33, 0.46, 0.25), ojos=(0.78, 0.74, 0.18), pelo='calvo', nariz='ganchuda',
+        boca='carnosa', orejas='punta', ojo_r=0.34, arma='daga', escala=0.78, grosor=0.90,
+        cabeza_escala=1.58, mandibula_g=1.15, colmillos=1.25, mano=1.35),
     'esqueleto': dict(
         perfil=dict(hombros=3.55, cadera=2.80, cintura=2.25, pecho=1.80, cuello=1.18, mandibula=0.92, cabeza=1.02),
         piel=(0.87, 0.85, 0.75), ojos=(0.04, 0.04, 0.04), pelo='calvo', nariz='recta', boca='fina',
@@ -1022,6 +1094,7 @@ def generar_npc(tipo, salida, con_equipo=True):
     # Cada bicho tiene su proporción: un goblin cabezón no son 6,5 cabezas.
     # La barbilla se recoloca sola, así que agrandar la cabeza no hunde el cuello.
     ESCALA_CABEZA_ACTUAL = ESCALA_CABEZA * cfg.get('cabeza_escala', 1.0)
+    fijar_cuerpo(cfg.get('z'))
     P = dict(BASE); P.update(cfg['perfil'])
     # el balrog lleva la piel con un emisivo tenue: sin él es una silueta negra
     P['_piel'] = mat('piel_' + tipo, cfg['piel'], rough=0.78, emis=cfg.get('piel_emis'))
@@ -1038,7 +1111,11 @@ def generar_npc(tipo, salida, con_equipo=True):
     piezas += [(f'pelo_{cfg["pelo"]}__{n}', e) for n, e in piezas_pelo(P, cfg['pelo'], k)]
     piezas += cabeza_variante_nariz(P, cfg['nariz'])
     piezas += cabeza_variante_boca(P, cfg['boca'])
-    piezas += extras(tipo, P, P['_piel'], k)
+    # Las piezas de cabeza que salen de extras() (colmillos, cuernos, orejas)
+    # están en el espacio PRE-encogido de la cabeza: sin pasar por
+    # encoger_cabeza() se quedaban donde estaban y flotaban sobre el cráneo.
+    for n, e in extras(tipo, P, P['_piel'], k):
+        piezas.append((n, encoger_cabeza(e) if n.startswith(('colmillo_', 'cuerno_', 'oreja_')) else e))
     piezas += arma_npc(P, cfg['arma'])
     if con_equipo:
         piezas += [x for x in equipo(P, False) if not x[0].startswith('sword_')]
