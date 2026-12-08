@@ -353,7 +353,9 @@ function espejoBaile(p) {
 class Marioneta {
   constructor(tipo, proto) {
     this.tipo = tipo; this.estado = 'idle'; this.t = 0; this.fase = 0; this.atk = 0; this.tFall = 0;
-    this.estilo = ATAQUES[NPC[tipo].ataque];
+    // si el manifiesto no trae ataque (p. ej. servir.py antiguo), el banco
+    // seguía arrancando y petaba al primer update leyendo 'ritmo'
+    this.estilo = ATAQUES[NPC[tipo].ataque] || ATAQUES.tajo;
     this.pose = { ...POSE_QUIETA };
     this.equipo = { arma: true, escudo: false };
     this.clavePorte = '';

@@ -73,6 +73,7 @@ def manifiestos() -> tuple[dict, dict, dict]:
             "glb": f"/glb/{f['base']}.glb?v={mtime(glb)}",
             "joints": json.loads(joints.read_text()) if joints.exists() else None,
             "escala": round(f["alto"] / 0.60, 3),
+            "ataque": f["ataque"],      # sin esto, Marioneta.update peta en 'ritmo'
             "variantes": {"pelo": f["pelo"]},
         }
     return cuerpos, items_npcs, npcs
