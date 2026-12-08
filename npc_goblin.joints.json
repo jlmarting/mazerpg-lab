@@ -17,11 +17,11 @@
   "coronilla": 26.7,
   "muneca": 9.3,
   "codo": 12.9,
-  "joroba": 2.2
+  "torso_rot": 20.0
  },
  "hombro_x": 2.736,
  "cadera_x": 1.56,
- "escala": 0.78,
+ "escala": 0.624,
  "arma": "daga",
  "pelo": "calvo",
  "nariz": "ganchuda",

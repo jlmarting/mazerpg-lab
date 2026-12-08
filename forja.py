@@ -73,6 +73,7 @@ def esculpir(rings):
 ESCALA_CABEZA = 0.708          # humano: 6,5 cabezas
 ESCALA_CABEZA_ACTUAL = ESCALA_CABEZA   # lo pone generar()/generar_npc() por especie
 JOROBA_ACTUAL = 0.0                    # ídem: cuánto se adelanta la cabeza
+TORSO_ROT_ACTUAL = 0.0                 # ídem: grados que el torso gira en la cadera
 PIVOTE_CABEZA = Z['coronilla'] + 0.10
 # La barbilla tiene que caer SIEMPRE aquí, sea la cabeza grande o pequeña: es
 # donde acaba el cuello. Si se escala sin recolocar, un bicho cabezón se le
@@ -100,12 +101,23 @@ def fijar_cuerpo(z_extra=None):
 
 
 def encoger_cabeza(op):
-    """Escala una pieza de la cabeza y la deja apoyada en la barbilla objetivo."""
+    """Escala una pieza de la cabeza, la apoya en la barbilla objetivo y la
+    lleva con la inclinación del torso, CONTRARROTÁNDOLA para que la mirada
+    siga al frente: el cuerpo se dobla, los ojos no."""
     k = ESCALA_CABEZA_ACTUAL
     barbilla = PIVOTE_CABEZA - (PIVOTE_CABEZA - Z['barbilla']) * k
+    cad, th = Z['cadera'], TORSO_ROT_ACTUAL
+    cuerpo = ''
+    if th:
+        # primero: dónde acaba el cuello cuando el torso gira sobre la cadera
+        cuerpo = (f' | move(0, 0, {-cad:.3f}) | rot({th:.2f}, 0, 0) | move(0, 0, {cad:.3f})')
+        # después: la cabeza se endereza sobre su propia barbilla
+        cuerpo += (f' | move(0, 0, {-BARBILLA_OBJETIVO:.3f}) | rot({-th:.2f}, 0, 0)'
+                   f' | move(0, 0, {BARBILLA_OBJETIVO:.3f})')
     return (f'{op} | move(0, 0, {-PIVOTE_CABEZA:.3f})'
             f' | scale({k:.4f}, {k:.4f}, {k:.4f})'
-            f' | move(0, {-JOROBA_ACTUAL:.3f}, {BARBILLA_OBJETIVO - barbilla + PIVOTE_CABEZA:.3f})')
+            f' | move(0, {-JOROBA_ACTUAL:.3f}, {BARBILLA_OBJETIVO - barbilla + PIVOTE_CABEZA:.3f})'
+            + cuerpo)
 
 
 def mat(nombre, color, metal=0.0, rough=0.75, emis=None):
@@ -160,7 +172,7 @@ def cabeza(P, pelo, nariz, boca, ojos):
         # "esto no es un humano".
         for lado, s_ in (('l', -1), ('r', 1)):
             p.append((f'oreja_{lado}',
-                      f'{cono(1.35, 0.03, 4.60, segs=8)} | scale({0.34*k:.3f}, {1.00*k:.3f}, {0.66*k:.3f})'
+                      f'{cono(1.45, 0.03, 5.55, segs=8)} | scale({0.34*k:.3f}, {1.00*k:.3f}, {0.66*k:.3f})'
                       f' | rot({-30}, {s_*48}, 0) | {piel}'
                       f' | move({s_*2.02*k:.2f}, {0.30*k:.2f}, {Z["ojos"]-0.05:.2f})'
                       f' | group("g/oreja_{lado}")'))
@@ -190,7 +202,7 @@ def cabeza(P, pelo, nariz, boca, ojos):
         rw, rh = 0.30 * k * P.get('ojo_ancho', 1.0), 0.18 * k * P.get('ojo_alto', 1.0)   # apertura
         p.append((f'ojo_{lado}', f'revolve({perfil_globo}, segs=12)'
                                  f' | scale({rw:.3f}, {0.09*k:.3f}, {rh:.3f}) | {P.get("_blanco", BLANCO)}'
-                                 f' | move({ox:.2f}, {(-2.08 + yf)*k:.2f}, {Z["ojos"]:.2f}) | group("g/ojo_{lado}")'))
+                                 f' | rot(0, {s_*14}, 0) | move({ox:.2f}, {(-2.08 + yf)*k:.2f}, {Z["ojos"]:.2f}) | group("g/ojo_{lado}")'))
         p.append((f'iris_{lado}', f'cyl({0.105*k*P.get("ojo_iris", 1.0):.3f}, 0.05, segs=12)'
                                   f' | {mat("iris", COLOR_OJO[ojos], rough=0.22, emis=P.get("ojo_emis"))}'
                                   f' | rot(90, 0, 0) | move({ox:.2f}, {(-2.245 + yf)*k:.2f}, {Z["ojos"]:.2f})'
@@ -201,12 +213,12 @@ def cabeza(P, pelo, nariz, boca, ojos):
         kb = k * P.get('ojo_iris', 1.0)
         p.append((f'brillo_{lado}', f'revolve({perfil_globo}, segs=6)'
                                     f' | scale({0.035*kb:.3f}, {0.05*kb:.3f}, {0.035*kb:.3f}) | {P.get("_brillo", BLANCO)}'
-                                    f' | move({ox-s_*0.05*k:.2f}, {(-2.300 + yf)*k:.2f}, {Z["ojos"]+0.05*k:.2f})'
+                                    f' | rot(0, {s_*14}, 0) | move({ox-s_*0.05*k:.2f}, {(-2.300 + yf)*k:.2f}, {Z["ojos"]+0.05*k:.2f})'
                                     f' | group("g/brillo_{lado}")'))
         # párpado: un pliegue de piel que cae sobre el borde alto del ojo
         p.append((f'parpado_{lado}', f'revolve({perfil_globo}, segs=12)'
                                      f' | scale({rw*1.22:.3f}, {0.10*k:.3f}, {0.08*k:.3f}) | {piel}'
-                                     f' | move({ox:.2f}, {(-2.09 + yf)*k:.2f}, {Z["ojos"]+rh*0.80:.2f})'
+                                     f' | rot(0, {s_*14}, 0) | move({ox:.2f}, {(-2.09 + yf)*k:.2f}, {Z["ojos"]+rh*0.80:.2f})'
                                      f' | group("g/parpado_{lado}")'))
         cg = ceja_g * P.get('ceja', 1.0)
         cl = 0.92 * k * P.get('ceja_largo', 1.0)
@@ -259,16 +271,28 @@ def cabeza(P, pelo, nariz, boca, ojos):
     # lente no tiene labios: parece una mancha.
     ancho, alto = (0.44, 0.09) if boca == 'fina' else ((0.50, 0.12) if boca == 'neutra' else (0.54, 0.15))
     ancho *= P.get('labio', 1.0) * P.get('boca_ancho', 1.0); alto *= P.get('labio', 1.0)
-    p.append(('labio_sup', f'revolve({perfil_globo}, segs=14)'
-                           f' | scale({ancho*k:.3f}, {0.13*k*P.get("labio", 1.0):.3f}, {alto*1.15*k:.3f})'
-                           f' | {mat("labio", (0.50, 0.22, 0.20), rough=0.45)}'
-                           f' | move(0, {-2.07*k:.2f}, {Z["boca"]+alto*0.55*k:.2f}) | group("g/boca")'))
-    p.append(('boca_linea', f'box({ancho*1.5*k:.3f}, {0.06*k:.3f}, {0.05*k:.3f}) | bevel("all", 0.02) | {BOCA}'
-                            f' | move(0, {-2.13*k:.2f}, {Z["boca"]:.2f}) | group("g/boca")'))
-    p.append(('labio_inf', f'revolve({perfil_globo}, segs=14)'
-                           f' | scale({ancho*0.88*k:.3f}, {0.15*k*P.get("labio", 1.0):.3f}, {alto*1.25*k:.3f})'
-                           f' | {mat("labio", (0.56, 0.26, 0.23), rough=0.45)}'
-                           f' | move(0, {-2.08*k:.2f}, {Z["boca"]-alto*0.75*k:.2f}) | group("g/boca")'))
+    if P.get('sin_labios'):
+        # Sin labios: la boca es un hueco oscuro entre la quijada y el maxilar,
+        # con los colmillos saliendo de él. Dos labios rojos en una cara verde
+        # se leen como pintalabios, no como boca de bicho.
+        p.append(('boca_hueco',
+                  f'box({ancho*2.0*k:.3f}, {0.55*k:.3f}, {alto*1.1*k:.3f}) | bevel("all", 0.10) | {BOCA}'
+                  f' | move(0, {-1.62*k:.3f}, {Z["boca"]+alto*0.25*k:.3f}) | group("g/boca")'))
+        p.append(('boca_dientes',
+                  f'box({ancho*1.7*k:.3f}, {0.22*k:.3f}, {0.22*k:.3f}) | bevel("all", 0.05)'
+                  f' | {mat("dientes", (0.93, 0.91, 0.82), rough=0.35)}'
+                  f' | move(0, {-1.78*k:.3f}, {Z["boca"]+alto*0.55*k:.3f}) | group("g/boca")'))
+    else:
+        p.append(('labio_sup', f'revolve({perfil_globo}, segs=14)'
+                               f' | scale({ancho*k:.3f}, {0.13*k*P.get("labio", 1.0):.3f}, {alto*1.15*k:.3f})'
+                               f' | {mat("labio", (0.50, 0.22, 0.20), rough=0.45)}'
+                               f' | move(0, {-2.07*k:.2f}, {Z["boca"]+alto*0.55*k:.2f}) | group("g/boca")'))
+        p.append(('boca_linea', f'box({ancho*1.5*k:.3f}, {0.06*k:.3f}, {0.05*k:.3f}) | bevel("all", 0.02) | {BOCA}'
+                                f' | move(0, {-2.13*k:.2f}, {Z["boca"]:.2f}) | group("g/boca")'))
+        p.append(('labio_inf', f'revolve({perfil_globo}, segs=14)'
+                               f' | scale({ancho*0.88*k:.3f}, {0.15*k*P.get("labio", 1.0):.3f}, {alto*1.25*k:.3f})'
+                               f' | {mat("labio", (0.56, 0.26, 0.23), rough=0.45)}'
+                               f' | move(0, {-2.08*k:.2f}, {Z["boca"]-alto*0.75*k:.2f}) | group("g/boca")'))
 
     # --- mandíbula prominente: un bloque bajo la boca que sale por delante.
     # Sin él, "mandíbula fuerte" solo se puede pedir engordando el cráneo por
@@ -400,9 +424,12 @@ def cuerpo(P, f):
     jory = -P.get('joroba', 0.0)
     # El cuello nace en los hombros y muere en la barbilla: con la espalda
     # inclinada, los dos extremos van adelantados lo mismo.
+    # Ancho del cuello: un bicho con la cabeza grande y un cuello de fideo
+    # queda desmontado. `cuello_ancho` lo engorda sin tocar el resto.
+    cw = P.get('cuello_ancho', 1.0)
     anillos_cuello = esculpir([
-        (Z['cuello'] - 0.5, P['cuello']*1.15*ESTILO['cuello'], P['cuello']*1.10*ESTILO['cuello'], 0, jory),
-        (BARBILLA_NUEVA + 0.25, P['cuello']*0.98*ESTILO['cuello'], P['cuello']*0.93*ESTILO['cuello'], 0, jory),
+        (Z['cuello'] - 0.25, P['cuello']*1.15*ESTILO['cuello']*cw, P['cuello']*1.10*ESTILO['cuello']*cw, 0, jory),
+        (BARBILLA_NUEVA + 0.30, P['cuello']*1.02*ESTILO['cuello']*cw, P['cuello']*0.98*ESTILO['cuello']*cw, 0, jory),
     ])
     out.append(('cuello', f'loft({formato_loft(anillos_cuello)}) | smooth(50) | {piel} | group("g/cuello")'))
 
@@ -483,13 +510,24 @@ def cuerpo(P, f):
                         f'revolve({perfil_rotula}, segs=24)'
                         f' | scale({r:.3f}, {r:.3f}, {r*0.94:.3f}) | smooth(45) | {piel}'
                         f' | move({s_*radio_x:.3f}, 0, {z:.3f}) | group("g/{grupo}")'))
+    brazo = ('uparm_', 'forearm_', 'hand_', 'pulgar_', 'rotula_codo_',
+             'rotula_hombro_', 'rotula_muneca_')
     if jor:
         # Con la espalda inclinada los hombros quedan por delante de la cadera:
         # brazos, manos y rótulas tienen que irse con ellos o cuelgan del aire.
-        brazo = ('uparm_', 'forearm_', 'hand_', 'pulgar_', 'rotula_codo_',
-                 'rotula_hombro_', 'rotula_muneca_')
         out = [(n, e.replace(' | group(', f' | move(0, {-jor:.2f}, 0) | group(', 1)
                 if n.startswith(brazo) else e) for n, e in out]
+
+    th = P.get('torso_rot', 0.0)
+    if th:
+        # El torso GIRA sobre la cadera. Es lo que pide el usuario: hombros por
+        # delante de la cadera, y los brazos colgando por delante de las piernas.
+        # Con la rotación, la joroba por anillos deja de hacer falta.
+        cad = Z['cadera']
+        giro = f' | move(0, 0, {-cad:.3f}) | rot({th:.2f}, 0, 0) | move(0, 0, {cad:.3f})'
+        suben = ('torso', 'pelvis', 'cuello') + brazo
+        out = [(n, e.replace(' | group(', giro + ' | group(', 1)
+                if n.startswith(suben) else e) for n, e in out]
 
     out.append(('rotula_cuello',
                 f'revolve({perfil_rotula}, segs=24)'
@@ -1051,13 +1089,14 @@ NPC = {
         # Espalda inclinada y brazos hasta la rodilla: la muñeca cae por debajo
         # de la entrepierna y los nudillos llegan a la altura de la rótula.
         z=dict(tobillo=1.05, rodilla=6.30, cadera=12.20, cintura=15.40, pecho=17.30,
-               hombro=19.10, cuello=19.30, codo=12.90, muneca=9.30, joroba=2.20),
+               hombro=19.10, cuello=19.30, codo=12.90, muneca=9.30, torso_rot=20.0),
         perfil=dict(hombros=2.85, cadera=2.60, cintura=2.15, pecho=1.70, cuello=0.85,
                     mandibula=0.95, cabeza=1.18),
         piel=(0.33, 0.46, 0.25), ojos=(0.78, 0.74, 0.18), pelo='calvo', nariz='ganchuda',
-        boca='carnosa', orejas='punta', ojo_r=0.34, arma='daga', escala=0.78, grosor=0.90,
-        cabeza_escala=1.58, mandibula_g=1.15, colmillos=1.25, mano=1.60, boca_ancho=1.55,
-        ojo_ancho=1.95, ojo_alto=1.30, ojo_sep=1.04, ojo_iris=1.45, ceja=1.30),
+        boca='carnosa', orejas='punta', ojo_r=0.34, arma='daga', escala=0.624, grosor=0.90,
+        cabeza_escala=1.58, mandibula_g=1.38, colmillos=1.35, mano=1.60, boca_ancho=1.55,
+        ojo_ancho=1.95, ojo_alto=1.30, ojo_sep=1.04, ojo_iris=1.45, ceja=1.30,
+        cuello_ancho=3.0, sin_labios=True),
     'esqueleto': dict(
         perfil=dict(hombros=3.55, cadera=2.80, cintura=2.25, pecho=1.80, cuello=1.18, mandibula=0.92, cabeza=1.02),
         piel=(0.87, 0.85, 0.75), ojos=(0.04, 0.04, 0.04), pelo='calvo', nariz='recta', boca='fina',

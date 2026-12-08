@@ -13,7 +13,7 @@ LAB = pathlib.Path(__file__).resolve().parent
 FICHAS = {
     'heroe':     dict(base='hm',   alto=0.92, ataque='tajo',     pelo='corto'),
     'heroina':   dict(base='hf',   alto=0.846, ataque='tajo',    pelo='largo'),
-    'goblin':    dict(base='npc_goblin',    alto=0.767, ataque='estocada',  pelo='mohawk'),
+    'goblin':    dict(base='npc_goblin',    alto=0.614, ataque='estocada',  pelo='calvo'),
     'esqueleto': dict(base='npc_esqueleto', alto=0.920, ataque='tajo',      pelo='calvo'),
     'orco':      dict(base='npc_orco',      alto=1.104, ataque='lateral',   pelo='calvo'),
     'minotauro': dict(base='npc_minotauro', alto=1.325, ataque='mazazo',    pelo='coleta'),
