@@ -14,6 +14,7 @@
     brazo: { color: '#e2b95f', nombre: 'brazo' },
     pierna: { color: '#b99ccc', nombre: 'pierna' },
     cabeza: { color: '#e6e9ef', nombre: 'cabeza' },
+    pelvis: { color: '#79cbb0', nombre: 'pelvis' },
   };
 
   let J = null;            // tabla de articulaciones del personaje en curso
@@ -79,6 +80,10 @@
   }
 
   const SEGMENTOS = [
+    // pelvis: el hueso que une las dos caderas y las lleva hasta la cintura.
+    // Sin él las piernas salían colgando del aire.
+    ['caderaL', 'caderaR', 'pelvis'],
+    ['cintura', 'caderaL', 'pelvis'], ['cintura', 'caderaR', 'pelvis'],
     ['cintura', 'pecho', 'tronco'], ['pecho', 'cuello', 'tronco'],
     ['cuello', 'cabeza', 'cabeza'],
     ['cuello', 'hombroL', 'clavicula'], ['cuello', 'hombroR', 'clavicula'],
@@ -231,7 +236,7 @@
     const sel = a.gente[0];
     if (sel === m) return false;
     m = sel;
-    const tabla = (window.NPC || {})[m.tipo]?.joints;
+    const tabla = (window.__anim.NPC || window.NPC || {})[m.tipo]?.joints;
     J = tabla || { z: { cadera: 13.9, cintura: 16.9, hombro: 21.7, cuello: 21.9,
                         codo: 16.3, muneca: 14.0, rodilla: 7.6, tobillo: 1.05 },
                    hombro_x: 4.13, cadera_x: 3.4 };
@@ -248,16 +253,18 @@
     d.id = 'mani-panel';
     d.innerHTML = `
       <style>
-        #mani-panel { position: fixed; right: 14px; bottom: 14px; width: 286px; z-index: 60;
+        #mani-panel { position: fixed; right: 14px; bottom: 14px; width: 300px; height: 470px;
+          min-width: 240px; min-height: 260px; resize: both; overflow: hidden;
+          display: flex; flex-direction: column; z-index: 60;
           background: rgba(12,16,23,.97); border: 1px solid #3d4a63; border-radius: 12px;
           font: 12px/1.45 ui-monospace, Menlo, monospace; color: #e6e9ef;
           box-shadow: 0 14px 40px rgba(0,0,0,.5); }
-        #mani-panel h4 { margin: 0; padding: 9px 12px; font-size: 11px; letter-spacing: .06em;
+        #mani-panel h4 { cursor: grab; user-select: none; margin: 0; padding: 9px 12px; font-size: 11px; letter-spacing: .06em;
           text-transform: uppercase; color: #8fa0bd; border-bottom: 1px solid #232e3f;
           display: flex; justify-content: space-between; align-items: center; }
-        #mani-canvas { width: 100%; height: 300px; display: block; touch-action: none;
+        #mani-canvas { width: 100%; flex: 1 1 auto; min-height: 130px; display: block; touch-action: none;
           cursor: default; background: radial-gradient(circle at 50% 38%, #16202c, #0b131b 72%); }
-        #mani-panel .cuerpo { padding: 9px 11px 11px; }
+        #mani-panel .cuerpo { padding: 9px 11px 11px; flex: 0 0 auto; }
         #mani-panel button { background: #222c3d; color: #e6e9ef; border: 1px solid #3d4a63;
           border-radius: 6px; padding: 5px 9px; font: inherit; font-size: 11.5px; cursor: pointer; }
         #mani-panel button:hover { background: #2b3850; border-color: #55708f; }
@@ -316,6 +323,25 @@
 
     const c = cv();
     new ResizeObserver(() => dibujar()).observe(c);
+    // arrastrar el panel por la cabecera; la esquina inferior derecha lo estira
+    const cab = d.querySelector('h4');
+    cab.addEventListener('pointerdown', ev => {
+      const r = d.getBoundingClientRect();
+      d.style.left = r.left + 'px'; d.style.top = r.top + 'px';
+      d.style.right = 'auto'; d.style.bottom = 'auto';
+      const ini = { x: ev.clientX - r.left, y: ev.clientY - r.top };
+      cab.setPointerCapture(ev.pointerId);
+      cab.style.cursor = 'grabbing';
+      const mover = e => {
+        d.style.left = Math.max(0, Math.min(innerWidth - 120, e.clientX - ini.x)) + 'px';
+        d.style.top = Math.max(0, Math.min(innerHeight - 60, e.clientY - ini.y)) + 'px';
+      };
+      const soltar = () => { cab.removeEventListener('pointermove', mover);
+        cab.removeEventListener('pointerup', soltar); cab.style.cursor = 'grab'; dibujar(); };
+      cab.addEventListener('pointermove', mover);
+      cab.addEventListener('pointerup', soltar);
+      ev.preventDefault();
+    });
 
     c.addEventListener('pointerdown', ev => {
       const r = c.getBoundingClientRect();

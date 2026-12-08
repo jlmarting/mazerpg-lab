@@ -53,7 +53,7 @@ ESTILO = dict(
 # estiraba 3 unidades y la figura parecía un muñeco con la cabeza pinchada.
 Z = dict(suelo=0.0, tobillo=1.05, rodilla=7.60, cadera=13.90, cintura=16.90,
          pecho=19.30, hombro=21.70, cuello=21.90, barbilla=20.8, boca=22.3,
-         nariz=23.2, ojos=23.9, sien=24.3, coronilla=26.7, muneca=14.00, codo=16.30)
+         nariz=23.2, ojos=23.9, sien=24.3, coronilla=26.7, muneca=11.90, codo=16.30)
 
 
 def anillo(z, cx, cy, rx, ry, n=14):
@@ -84,7 +84,7 @@ BARBILLA_OBJETIVO = 23.05
 # la cabeza (barbilla, boca, nariz, ojos, sien, coronilla) van en un espacio
 # propio y no se tocan: un goblin con las piernas cortas no cambia de cara.
 Z_CUERPO = dict(tobillo=1.05, rodilla=7.60, cadera=13.90, cintura=16.90,
-                pecho=19.30, hombro=21.70, cuello=21.90, muneca=14.00, codo=16.30)
+                pecho=19.30, hombro=21.70, cuello=21.90, muneca=11.90, codo=16.30)
 
 
 def fijar_cuerpo(z_extra=None):
