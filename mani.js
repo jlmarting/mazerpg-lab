@@ -20,7 +20,7 @@
   let J = null;            // tabla de articulaciones del personaje en curso
   let m = null;            // marioneta seleccionada
   let pose = {};           // canales
-  let yaw = -0.55, pitch = 0.22, zoomF = 2.55;   // zoom relativo al alto del personaje
+  let yaw = -0.55, pitch = 0.22, zoomF = 2.9;   // zoom relativo al alto del personaje
   let activo = null, arrastre = null, hover = null;
   let lista = [];
   const cv = () => document.getElementById('mani-canvas');
@@ -47,7 +47,6 @@
     const gT = v => RZ(RX(v, p.torsoX || 0), p.torsoZ || 0);
     const cint = [0, cintura, 0];
     n.cintura = cint;
-    n.pecho = add(cint, mul(gT([0, 1, 0]), (cuello - cintura) * 0.55));
     n.cuello = add(cint, mul(gT([0, 1, 0]), cuello - cintura));
     n.cabeza = add(n.cuello, gT([0, 2.8, 0]));
 
@@ -84,7 +83,7 @@
     // Sin él las piernas salían colgando del aire.
     ['caderaL', 'caderaR', 'pelvis'],
     ['cintura', 'caderaL', 'pelvis'], ['cintura', 'caderaR', 'pelvis'],
-    ['cintura', 'pecho', 'tronco'], ['pecho', 'cuello', 'tronco'],
+    ['cintura', 'cuello', 'tronco'],
     ['cuello', 'cabeza', 'cabeza'],
     ['cuello', 'hombroL', 'clavicula'], ['cuello', 'hombroR', 'clavicula'],
     ['hombroL', 'codoL', 'brazo'], ['codoL', 'munecaL', 'brazo'],
@@ -105,7 +104,10 @@
     codoR: { canales: ['homRx', 'homRz'], seg: ['hombroR', 'codoR'], padre: null },
     munecaL: { canales: ['codL'], seg: ['codoL', 'munecaL'], padre: 'homLx' },
     munecaR: { canales: ['codR'], seg: ['codoR', 'munecaR'], padre: 'homRx' },
-    pecho: { canales: ['torsoX', 'torsoZ'], seg: ['cintura', 'pecho'], padre: null },
+    // el tronco no tiene articulación intermedia: gira en la cintura, y se
+    // agarra por su extremo (el cuello). 'pecho' no era un punto de giro.
+    cuello: { canales: ['torsoX', 'torsoZ'], seg: ['cintura', 'cuello'], padre: null },
+    cintura: { canales: ['torsoX', 'torsoZ'], seg: ['cintura', 'cuello'], padre: null, soloLectura: true },
   };
 
   // ---- proyección ---------------------------------------------------------
@@ -113,7 +115,7 @@
     // el encuadre se calcula del ALTO del personaje: el goblin mide 22 y el
     // héroe 25, y con una distancia fija uno salía cortado y el otro diminuto
     const alto = (J ? J.z.cuello : 21.9) + 3.6;
-    const obj = [0, alto * 0.44, 0];
+    const obj = [0, alto * 0.50, 0];
     const dir = [Math.cos(pitch) * Math.cos(yaw), Math.sin(pitch), Math.cos(pitch) * Math.sin(yaw)];
     const ojo = add(obj, mul(dir, alto * zoomF));
     const fwd = mul(dir, -1);
@@ -170,6 +172,16 @@
 
     for (const k of Object.keys(AGARRES)) {
       const p = P[k]; if (!p) continue;
+      const cfgN = AGARRES[k];
+      if (cfgN.soloLectura) {
+        // la cintura es el PIVOTE del tronco, no un agarre: se marca hueca
+        ctx.strokeStyle = 'rgba(226,185,95,.9)'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(p.x, p.y, 5.5, 0, 7); ctx.stroke();
+        ctx.fillStyle = 'rgba(226,185,95,.85)';
+        ctx.font = '10px ui-monospace, Menlo, monospace';
+        ctx.fillText('cintura · pivote', p.x + 9, p.y + 3.5);
+        continue;
+      }
       const esA = k === activo, esH = k === hover;
       ctx.fillStyle = esA ? '#ffffff' : esH ? '#f0d089' : '#dfe6f3';
       ctx.strokeStyle = '#4a5770'; ctx.lineWidth = 1.5;
@@ -384,7 +396,7 @@
     const P = {}; for (const k in n) P[k] = proy(n[k], cam, c.clientWidth, c.clientHeight);
     let mejor = null, dmin = 15;
     for (const k of Object.keys(AGARRES)) {
-      const p = P[k]; if (!p) continue;
+      const p = P[k]; if (!p || AGARRES[k].soloLectura) continue;
       const d = Math.hypot(p.x - pt.x, p.y - pt.y);
       if (d < dmin) { dmin = d; mejor = k; }
     }
