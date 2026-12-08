@@ -592,11 +592,11 @@ def equipo(P, f):
         # guantelete: bocamanga + placa del dorso de la mano
         out.append((f'guantelete_{l}_boca',
                     f'revolve([(0,0),(1.00,0.10),(0.98,0.30),(0,0.42)], segs=12)'
-                    f' | scale({1.06*gr:.2f}, {1.06*gr:.2f}, {0.80*gr:.2f}) | {hierro}'
-                    f' | move({s_*ax:.2f}, 0, {Z["muneca"]+0.05:.2f}) | group("g/guant{lado}")'))
+                    f' | scale({1.32*gr:.2f}, {1.32*gr:.2f}, {1.10*gr:.2f}) | {hierro}'
+                    f' | move({s_*ax:.2f}, 0, {Z["muneca"]+0.15:.2f}) | group("g/guant{lado}")'))
         out.append((f'guantelete_{l}_dorso',
-                    f'box({1.62*gr:.2f}, {1.05*gr:.2f}, {1.35*gr:.2f}) | bevel("all", 0.30) | {acero}'
-                    f' | move({s_*(ax - 0.47*gr):.2f}, {-0.52*gr:.2f}, {Z["muneca"]-0.62:.2f}) | group("g/guant{lado}")'))
+                    f'box({1.95*gr:.2f}, {1.30*gr:.2f}, {1.75*gr:.2f}) | bevel("all", 0.34) | {acero}'
+                    f' | move({s_*ax:.2f}, {-0.78*gr:.2f}, {Z["muneca"]-0.55:.2f}) | group("g/guant{lado}")'))
         # correa de la mochila
         out.append((f'mochila_correa_{l}',
                     f'box(0.58, 0.34, 6.40) | bevel("all", 0.12) | {cuero2}'
@@ -725,7 +725,7 @@ def item_ropajes(P, f):
     out.append(('tunica', f'loft({formato_loft(tunica)}) | smooth(58) | {tela} | group("g/tunica")'))
 
     # --- cinturón de cuero sobre la cintura
-    out.append(('cinturon', f'cyl(2.28, 0.55, segs=16) | {cuero} | move(0, 0, {Z["cintura"] - 0.30:.2f})'
+    out.append(('cinturon', f'cyl(2.62, 0.80, segs=16) | {cuero} | move(0, 0, {Z["cintura"] - 0.30:.2f})'
                             f' | group("g/cinturon")'))
 
     # --- arco de madera: arma de arquero, sin clase

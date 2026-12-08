@@ -1,0 +1,48 @@
+{
+ "iteraciones": [
+  {
+   "n": 1,
+   "fecha": "2026-12-08T11:59:23+01:00",
+   "dimension": "encaje del equipo",
+   "medida": "píxeles visibles del item sobre cuerpo femenino (1000x600)",
+   "antes": {
+    "arco_madera": 1262,
+    "baston_madera": 190,
+    "botas_cuero": 1057,
+    "brazales_acero": 910,
+    "capirote_tela": 7370,
+    "capucha_cuero": 6681,
+    "carcaj_cuero": 610,
+    "casco_acero": 2786,
+    "cinturon_cuero": 54,
+    "escudo_acero": 8858,
+    "espada_acero": 188,
+    "espaldar_acero": 1562,
+    "gorjal_acero": 445,
+    "grebas_acero": 1073,
+    "guanteletes_acero": 5,
+    "hombreras_acero": 1113,
+    "mochila_cuero": 1555,
+    "peto_acero": 2383,
+    "quijotes_acero": 1181,
+    "rodilleras_acero": 500,
+    "tunica_tela": 3763,
+    "vaina_cuero": 5889
+   },
+   "cambios": [
+    "guanteletes: bocamanga 1.06->1.32 gr, placa 1.62x1.05x1.35 -> 1.95x1.30x1.75 y fuera del brazal",
+    "cinturon: r 2.28 -> 2.62, alto 0.55 -> 0.80 (la túnica lo tapaba)"
+   ],
+   "despues": {
+    "guanteletes_acero": {
+     "f": 114,
+     "m": 363
+    },
+    "cinturon_cuero": {
+     "f": 200,
+     "m": 166
+    }
+   }
+  }
+ ]
+}

@@ -2,10 +2,10 @@ units("mm")
 
 # item guanteletes_acero - ranura manos
 
-guantelete_l_boca = revolve([(0,0),(1.00,0.10),(0.98,0.30),(0,0.42)], segs=12) | scale(0.93, 0.93, 0.70) | mat("hierro", color=(0.440,0.470,0.530), metallic=0.6, roughness=0.52) | move(-2.83, 0, 9.65) | group("g/guantL")
+guantelete_l_boca = revolve([(0,0),(1.00,0.10),(0.98,0.30),(0,0.42)], segs=12) | scale(1.16, 1.16, 0.97) | mat("hierro", color=(0.440,0.470,0.530), metallic=0.6, roughness=0.52) | move(-2.83, 0, 9.75) | group("g/guantL")
 
-guantelete_l_dorso = box(1.43, 0.92, 1.19) | bevel("all", 0.30) | mat("acero", color=(0.600,0.640,0.700), metallic=0.75, roughness=0.34) | move(-2.42, -0.46, 8.98) | group("g/guantL")
+guantelete_l_dorso = box(1.72, 1.14, 1.54) | bevel("all", 0.34) | mat("acero", color=(0.600,0.640,0.700), metallic=0.75, roughness=0.34) | move(-2.83, -0.69, 9.05) | group("g/guantL")
 
-guantelete_r_boca = revolve([(0,0),(1.00,0.10),(0.98,0.30),(0,0.42)], segs=12) | scale(0.93, 0.93, 0.70) | mat("hierro", color=(0.440,0.470,0.530), metallic=0.6, roughness=0.52) | move(2.83, 0, 9.65) | group("g/guantR")
+guantelete_r_boca = revolve([(0,0),(1.00,0.10),(0.98,0.30),(0,0.42)], segs=12) | scale(1.16, 1.16, 0.97) | mat("hierro", color=(0.440,0.470,0.530), metallic=0.6, roughness=0.52) | move(2.83, 0, 9.75) | group("g/guantR")
 
-guantelete_r_dorso = box(1.43, 0.92, 1.19) | bevel("all", 0.30) | mat("acero", color=(0.600,0.640,0.700), metallic=0.75, roughness=0.34) | move(2.42, -0.46, 8.98) | group("g/guantR")
+guantelete_r_dorso = box(1.72, 1.14, 1.54) | bevel("all", 0.34) | mat("acero", color=(0.600,0.640,0.700), metallic=0.75, roughness=0.34) | move(2.83, -0.69, 9.05) | group("g/guantR")
