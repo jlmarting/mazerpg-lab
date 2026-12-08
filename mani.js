@@ -56,7 +56,9 @@
     const cint = [0, espina, 0];
     n.cintura = cint;
     n.cuello = add(cint, mul(gT([0, 1, 0]), cuello - espina));
-    n.cabeza = add(n.cuello, gT([0, 2.8, 0]));
+    // El cráneo cuelga del cuello y se INCLINA con cuelloX: es el nudo que
+    // orienta la cara (antes la cabeza era un punto fijo y no se podía tocar).
+    n.cabeza = add(n.cuello, mul(gT(RX([0, 1, 0], p.cuelloX || 0)), 2.8));
 
     for (const lado of ['L', 'R']) {
       const sg = (lado === 'L' ? -1 : 1);
@@ -71,17 +73,29 @@
       const dB2 = gT(RZ(RX([0, -1, 0], aH + (p['cod' + lado] || 0)), zH));
       n['muneca' + lado] = add(codoP, mul(dB2, codo - muneca));
 
+      // mano: el PUÑO gira respecto del antebrazo. Derecha = munR (la muñeca que
+      // orienta la hoja); izquierda = giroL (giro) y giroLz (ladeo), que en el
+      // rig mueven escudoG. Antes muñeca y mano eran el mismo nudo.
+      const aM = aH + (p['cod' + lado] || 0) + (lado === 'R' ? (p.munR || 0) : (p.giroL || 0));
+      const zM = zH + (lado === 'R' ? 0 : (p.giroLz || 0));
+      n['mano' + lado] = add(n['muneca' + lado], mul(gT(RZ(RX([0, -1, 0], aM), zM)), 1.5));
+
       // pierna: cadera -> rodilla -> tobillo -> puntera
+      const zP = p['cad' + lado + 'z'] || 0;      // apertura lateral del muslo
+      const dirP = a => RZ(RX([0, -1, 0], a), zP);
       const hip = [sg * J.cadera_x, cadera, 0];
       n['cadera' + lado] = hip;
       const aP = p['cad' + lado] || 0;
-      const rodP = add(hip, mul(RX([0, -1, 0], aP), cadera - rodilla));
+      const rodP = add(hip, mul(dirP(aP), cadera - rodilla));
       n['rodilla' + lado] = rodP;
       const aR = aP + (p['rod' + lado] || 0);
-      const tobP = add(rodP, mul(RX([0, -1, 0], aR), rodilla - tobillo));
+      const tobP = add(rodP, mul(dirP(aR), rodilla - tobillo));
       n['tobillo' + lado] = tobP;
+      // El pie es un vector RÍGIDO (0,−1,4 / 1,3) girado por el tobillo: así el
+      // arrastre se puede invertir (antes la punta mezclaba un 1,3 fijo con el
+      // seno del ángulo y la puntera no giraba como un hueso).
       const aT = aR + (p['tob' + lado] || 0);
-      n['pie' + lado] = add(tobP, [0, Math.cos(aT) * -1.4, Math.sin(aT) * 1.4 + 1.3]);
+      n['pie' + lado] = add(tobP, RZ(RX([0, -1.4, 1.3], aT), zP));
     }
     return n;
   }
@@ -96,29 +110,55 @@
     ['cintura', 'cuello', 'tronco'],
     ['cuello', 'cabeza', 'cabeza'],
     ['cuello', 'hombroL', 'clavicula'], ['cuello', 'hombroR', 'clavicula'],
-    ['hombroL', 'codoL', 'brazo'], ['codoL', 'munecaL', 'brazo'],
-    ['hombroR', 'codoR', 'brazo'], ['codoR', 'munecaR', 'brazo'],
+    ['hombroL', 'codoL', 'brazo'], ['codoL', 'munecaL', 'brazo'], ['munecaL', 'manoL', 'brazo'],
+    ['hombroR', 'codoR', 'brazo'], ['codoR', 'munecaR', 'brazo'], ['munecaR', 'manoR', 'brazo'],
     ['caderaL', 'rodillaL', 'pierna'], ['rodillaL', 'tobilloL', 'pierna'],
     ['tobilloL', 'pieL', 'pierna'],
     ['caderaR', 'rodillaR', 'pierna'], ['rodillaR', 'tobilloR', 'pierna'],
     ['tobilloR', 'pieR', 'pierna'],
   ];
 
-  // nudo agarrable -> canales que lo mueven y de qué hueso es el eje
+  // nudo agarrable -> canales que lo mueven y de qué hueso es el eje.
+  //   canales: 1 canal = bisagra (grados en el plano del hueso); 2 canales =
+  //            giro + ladeo (como homLx/homLz en el codo).
+  //   seg:     [pivote, punta] — se resuelve el ángulo del hueso con esa punta.
+  //   padre:   canales que ya giran ese hueso (se restan para no contar dos veces).
+  //   base:    ángulo de reposo del hueso en el plano (y,z). π = cuelga; 0 = sube.
+  //   r:       radio de agarre en px (menor en nudos pegados a otro).
+  const BASE_ABAJO = Math.PI;                 // hueso que cuelga: (0,−1,0)
+  const BASE_PIE = Math.atan2(1.3, -1.4);     // la puntera apunta al frente
+
   const AGARRES = {
-    rodillaL: { canales: ['cadL'], seg: ['caderaL', 'rodillaL'], padre: null },
-    rodillaR: { canales: ['cadR'], seg: ['caderaR', 'rodillaR'], padre: null },
-    tobilloL: { canales: ['rodL'], seg: ['rodillaL', 'tobilloL'], padre: 'cadL' },
-    tobilloR: { canales: ['rodR'], seg: ['rodillaR', 'tobilloR'], padre: 'cadR' },
+    rodillaL: { canales: ['cadL', 'cadLz'], seg: ['caderaL', 'rodillaL'], padre: null },
+    rodillaR: { canales: ['cadR', 'cadRz'], seg: ['caderaR', 'rodillaR'], padre: null },
+    tobilloL: { canales: ['rodL'], seg: ['rodillaL', 'tobilloL'], padre: ['cadL'] },
+    tobilloR: { canales: ['rodR'], seg: ['rodillaR', 'tobilloR'], padre: ['cadR'] },
+    // punta del pie: dobla el TOBILLO (tobL/tobR), distinta del nudo del tobillo
+    pieL: { canales: ['tobL'], seg: ['tobilloL', 'pieL'], padre: ['cadL', 'rodL'], base: BASE_PIE, r: 16, lim: [[-1.2, 1.2]] },
+    pieR: { canales: ['tobR'], seg: ['tobilloR', 'pieR'], padre: ['cadR', 'rodR'], base: BASE_PIE, r: 16, lim: [[-1.2, 1.2]] },
     codoL: { canales: ['homLx', 'homLz'], seg: ['hombroL', 'codoL'], padre: null },
     codoR: { canales: ['homRx', 'homRz'], seg: ['hombroR', 'codoR'], padre: null },
-    munecaL: { canales: ['codL'], seg: ['codoL', 'munecaL'], padre: 'homLx' },
-    munecaR: { canales: ['codR'], seg: ['codoR', 'munecaR'], padre: 'homRx' },
+    // MUÑECA: el antebrazo se dobla por el codo (codL/codR)
+    munecaL: { canales: ['codL'], seg: ['codoL', 'munecaL'], padre: ['homLx'], r: 20 },
+    munecaR: { canales: ['codR'], seg: ['codoR', 'munecaR'], padre: ['homRx'], r: 20 },
+    // MANO: el puño gira sobre la muñeca (giroL/giroLz izq., munR der.)
+    manoL: { canales: ['giroL', 'giroLz'], seg: ['munecaL', 'manoL'], padre: ['homLx', 'codL'], r: 15, lim: [[-1.6, 1.6], [-1.2, 1.2]] },
+    manoR: { canales: ['munR'], seg: ['munecaR', 'manoR'], padre: ['homRx', 'codR'], r: 15, lim: [[-1.6, 1.6]] },
+    // Cabeza: inclina el cráneo sobre el cuello (cuelloX). El cuello sube, por eso
+    // base 0 y no π: antes el nudo del cuello usaba la fórmula del hueso que
+    // cuelga y arrastrarlo volcaba el tronco hacia abajo.
+    cabeza: { canales: ['cuelloX'], seg: ['cuello', 'cabeza'], padre: null, base: 0, r: 22, lim: [[-0.9, 0.9]] },
     // el tronco no tiene articulación intermedia: gira en la cintura, y se
     // agarra por su extremo (el cuello). 'pecho' no era un punto de giro.
-    cuello: { canales: ['torsoX', 'torsoZ'], seg: ['cintura', 'cuello'], padre: null },
+    cuello: { canales: ['torsoX', 'torsoZ'], seg: ['cintura', 'cuello'], padre: null, base: 0 },
     cintura: { canales: ['torsoX', 'torsoZ'], seg: ['cintura', 'cuello'], padre: null, soloLectura: true },
   };
+
+  // nombres cortos para las etiquetas del lienzo
+  const ET = { rodillaL: 'rod L', rodillaR: 'rod R', tobilloL: 'tob L', tobilloR: 'tob R',
+    pieL: 'pie L', pieR: 'pie R', codoL: 'codo L', codoR: 'codo R',
+    munecaL: 'muñ L', munecaR: 'muñ R', manoL: 'mano L', manoR: 'mano R',
+    cabeza: 'cabeza', cuello: 'cuello' };
 
   // ---- proyección ---------------------------------------------------------
   function camara() {
@@ -194,18 +234,41 @@
         continue;
       }
       const esA = k === activo, esH = k === hover;
+      // nudos pegados a otro (mano/cuello del pie) se dibujan algo menores
+      const rb = cfgN.r && cfgN.r < 20 ? 4.4 : 5.6;
       ctx.fillStyle = esA ? '#ffffff' : esH ? '#f0d089' : '#dfe6f3';
       ctx.strokeStyle = '#4a5770'; ctx.lineWidth = 1.5;
-      ctx.beginPath(); ctx.arc(p.x, p.y, esA ? 7 : 5.6, 0, 7); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.arc(p.x, p.y, esA ? rb + 1.4 : rb, 0, 7); ctx.fill(); ctx.stroke();
       if (esA || esH) { ctx.strokeStyle = 'rgba(240,208,137,.55)'; ctx.beginPath(); ctx.arc(p.x, p.y, 12, 0, 7); ctx.stroke(); }
     }
 
+    // etiqueta tenue de cada asa: sin ella, tres nudos en el brazo se leen igual.
+    // Si dos etiquetas se pisan (muñeca/mano), se deja la primera: texto encima
+    // de texto no se lee y es peor que no ponerlo.
+    ctx.font = '8.5px ui-monospace, Menlo, monospace';
+    ctx.fillStyle = 'rgba(167,179,201,.62)';
+    const cajas = [];
+    for (const k of Object.keys(AGARRES)) {
+      const p = P[k]; if (!p || AGARRES[k].soloLectura || k === activo) continue;
+      if (p.y > H - 36) continue;   // no pisar la leyenda del pie del lienzo
+      const t = ET[k] || k, w = ctx.measureText(t).width;
+      const caja = { x: p.x + 7, y: p.y - 4, w, h: 9 };
+      if (cajas.some(o => caja.x < o.x + o.w + 2 && o.x < caja.x + caja.w + 2 &&
+                          caja.y < o.y + o.h && o.y < caja.y + caja.h)) continue;
+      cajas.push(caja);
+      ctx.fillText(t, caja.x, p.y + 3.2);
+    }
+
     ctx.font = '10.5px ui-monospace, Menlo, monospace';
-    let x = 9;
+    // leyenda en filas: en un panel de 300 px las seis cadenas no caben en una
+    // sola línea y las dos últimas (cabeza, pelvis) se salían del lienzo
+    let x = 9, ly = H - 17;
     for (const k in HUESOS) {
-      ctx.fillStyle = HUESOS[k].color; ctx.fillRect(x, H - 17, 12, 3);
-      ctx.fillStyle = 'rgba(167,179,201,.9)'; ctx.fillText(HUESOS[k].nombre, x + 16, H - 12);
-      x += 16 + ctx.measureText(HUESOS[k].nombre).width + 13;
+      const wEt = ctx.measureText(HUESOS[k].nombre).width;
+      if (x + 16 + wEt > W - 8 && x > 9) { x = 9; ly -= 13; }
+      ctx.fillStyle = HUESOS[k].color; ctx.fillRect(x, ly, 12, 3);
+      ctx.fillStyle = 'rgba(167,179,201,.9)'; ctx.fillText(HUESOS[k].nombre, x + 16, ly + 5);
+      x += 16 + wEt + 13;
     }
     if (activo && P[activo]) {
       ctx.fillStyle = '#f0d089';
@@ -222,6 +285,8 @@
     return mul(v, 1 / l);
   }
 
+  const sumaCanales = ks => (ks || []).reduce((s, k) => s + (pose[k] || 0), 0);
+
   function resolver(k, pt) {
     const cfg = AGARRES[k], n = esqueleto(), cam = camara();
     const d = puntoDeRaton(pt), piv = n[cfg.seg[0]];
@@ -229,20 +294,28 @@
     if (Math.abs(den) < 1e-6) return;
     const t = ((piv[0] - cam.ojo[0]) * cam.fwd[0] + (piv[1] - cam.ojo[1]) * cam.fwd[1] + (piv[2] - cam.ojo[2]) * cam.fwd[2]) / den;
     const objetivo = add(cam.ojo, mul(d, t));
-    const act = n[cfg.seg[1]];
     const nuevo = [objetivo[0] - piv[0], objetivo[1] - piv[1], objetivo[2] - piv[2]];
     const ln = Math.hypot(nuevo[0], nuevo[1], nuevo[2]);
     if (ln < 0.05) return;
     const u = mul(nuevo, 1 / ln);
 
-    const x = Math.atan2(-u[2], -u[1]);
+    // Ángulo del hueso en el plano (y,z), medido desde su reposo: atan2(z,y) y
+    // se le resta la base del hueso (π si cuelga, 0 si sube, BASE_PIE la puntera).
+    const x = Math.atan2(u[2], u[1]) - (cfg.base !== undefined ? cfg.base : BASE_ABAJO);
+    const padre = sumaCanales(cfg.padre);
+    // Tope articular por asa: los huesos cortos (pie 1,9 · mano 1,5) giran casi
+    // el ángulo entero con 20 px, y el tobillo/puño no pasan de ~±1,2 rad en un
+    // cuerpo real. Sin tope el nudo se iba a 4 rad y no había forma de posar.
+    const tope = (i, v) => {
+      const l = cfg.lim && cfg.lim[i];
+      return l ? Math.max(l[0], Math.min(l[1], v)) : v;
+    };
     if (cfg.canales.length === 1) {
-      const padre = cfg.padre ? (pose[cfg.padre] || 0) : 0;
-      pose[cfg.canales[0]] = +(x - padre).toFixed(3);
+      pose[cfg.canales[0]] = +tope(0, x - padre).toFixed(3);
     } else {
       const z = Math.atan2(u[0], Math.max(0.08, Math.hypot(u[1], u[2])));
-      pose[cfg.canales[0]] = +x.toFixed(3);
-      pose[cfg.canales[1]] = +z.toFixed(3);
+      pose[cfg.canales[0]] = +tope(0, x - padre).toFixed(3);
+      pose[cfg.canales[1]] = +tope(1, z).toFixed(3);
     }
   }
 
@@ -255,8 +328,11 @@
 
   function fijarModelo() {
     const a = window.__anim;
-    if (!a || !a.gente || !a.gente.length) return false;
-    const sel = a.gente[0];
+    if (!a) return false;
+    // __anim.marioneta es el objeto DIBUJADO (getter de gente[0]). Se lee de ahí
+    // y no de `gente`, que se confundía con el dato del manifiesto.
+    const sel = a.marioneta || (a.gente && a.gente[0]);
+    if (!sel) return false;
     if (sel === m) return false;
     m = sel;
     const tabla = (window.__anim.NPC || window.NPC || {})[m.tipo]?.joints;
@@ -405,11 +481,15 @@
   function buscar(pt) {
     const c = cv(), n = esqueleto(), cam = camara();
     const P = {}; for (const k in n) P[k] = proy(n[k], cam, c.clientWidth, c.clientHeight);
-    let mejor = null, dmin = 24;
+    let mejor = null, dmin = Infinity;
     for (const k of Object.keys(AGARRES)) {
-      const p = P[k]; if (!p || AGARRES[k].soloLectura) continue;
+      const cfg = AGARRES[k], p = P[k];
+      if (!p || cfg.soloLectura) continue;
+      const r = cfg.r || 24;
       const d = Math.hypot(p.x - pt.x, p.y - pt.y);
-      if (d < dmin) { dmin = d; mejor = k; }
+      // gana el MÁS CERCANO que esté dentro de SU radio: con la mano a 15 px de
+      // la muñeca, un radio único de 24 px dejaba elegir el nudo equivocado
+      if (d <= r && d < dmin) { dmin = d; mejor = k; }
     }
     return mejor;
   }
@@ -450,8 +530,17 @@
     // al cambiar de personaje el banco reconstruye la marioneta: hay que volver
     // a engancharse o el maniquí se queda hablando con el modelo que ya no está
     setInterval(() => { if (fijarModelo()) { aplicarAlModelo(); dibujar(); } }, 600);
-    window.__mani = { pose: () => pose, dif, esqueleto, fijarModelo,
+    window.__mani = { pose: () => pose, dif, esqueleto, fijarModelo, nudos, buscar,
+      arrastrar: (k, pt) => { resolver(k, pt); aplicarAlModelo(); refrescar(); dibujar(); return dif(); },
       poner: (c, v) => { pose = { ...pose, [c]: v }; aplicarAlModelo(); refrescar(); dibujar(); return dif(); } };
+  }
+
+  // posiciones en pantalla de cada asa, para comprobar el agarre por medida
+  function nudos() {
+    const c = cv(); if (!c || !J) return {};
+    const n = esqueleto(), cam = camara(), o = {};
+    for (const k of Object.keys(AGARRES)) o[k] = proy(n[k], cam, c.clientWidth, c.clientHeight);
+    return o;
   }
 
   if (document.readyState === 'loading') addEventListener('DOMContentLoaded', () => setTimeout(montar, 900));
