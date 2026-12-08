@@ -199,6 +199,9 @@ let VARIANTES = { pelo: 'corto' };
 // a qué articulación va cada pieza
 function destino(n){
   if (n === 'peto') return 'petoT';
+  // la pieza que une las dos caderas: forja la genera y aqui se tiraba
+  // a la basura en silencio, por eso el cuerpo aparecia partido en dos
+  if (n === 'pelvis') return 'pelvis';
   // piezas de armadura con grupo propio (cuelgan del hueso que cubren)
   // el lado va como token suelto: bota_l_suela, hombrera_r_lame1, codal_l
   const lado = n.split('_').includes('l') ? 'L' : 'R';
@@ -377,6 +380,7 @@ class Marioneta {
     // cuerpo → pelvis → {piernas, torso → {brazos, cuello}}, igual que el juego
     this.cuerpo = P(0,0,0,R);
     this.pelvis = P(0, J.z.cadera, 0, this.cuerpo);
+    put(this.pelvis, 'pelvis');
 
     this.torso = P(0, J.z.cintura - J.z.cadera, 0, this.pelvis);
     this.mTorso = put(this.torso,'torso');
