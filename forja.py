@@ -51,9 +51,15 @@ ESTILO = dict(
 # 4,0, pecho 4,6, hombro 5,1, base del cuello 5,17, barbilla 5,44.
 # Antes el cuerpo era de 4,6 cabezas: al encoger solo la cabeza, el cuello se
 # estiraba 3 unidades y la figura parecía un muñeco con la cabeza pinchada.
-Z = dict(suelo=0.0, tobillo=1.05, rodilla=7.60, cadera=13.90, cintura=16.90,
-         pecho=19.30, hombro=21.70, cuello=21.90, barbilla=20.8, boca=22.3,
-         nariz=23.2, ojos=23.9, sien=24.3, coronilla=26.7, muneca=11.90, codo=16.30)
+Z = dict(suelo=0.0, tobillo=1.05, rodilla=7.60, cadera=13.90, espina=14.20,
+         cintura=16.90, pecho=19.30, hombro=21.70, cuello=21.90, barbilla=20.8,
+         boca=22.3, nariz=23.2, ojos=23.9, sien=24.3, coronilla=26.7,
+         muneca=11.90, codo=16.30)
+# `espina` es el EJE REAL DEL TRONCO: la union lumbar, 0,3 sobre la cadera.
+# La cintura (16,9) es el punto ESTRECHO de la tunica y NO se toca: de ahi
+# cuelgan la vaina, el cinturon, los pliegues y el faldon del peto. Usar el
+# estrecho como pivote hacia girar el cuerpo por encima de donde debe y
+# estiraba el dobladillo en un pliegue que se leia como corte.
 
 
 def anillo(z, cx, cy, rx, ry, n=14):
@@ -83,8 +89,9 @@ BARBILLA_OBJETIVO = 23.05
 # Claves de Z que son del CUERPO (las que una especie puede cambiar). Las de
 # la cabeza (barbilla, boca, nariz, ojos, sien, coronilla) van en un espacio
 # propio y no se tocan: un goblin con las piernas cortas no cambia de cara.
-Z_CUERPO = dict(tobillo=1.05, rodilla=7.60, cadera=13.90, cintura=16.90,
-                pecho=19.30, hombro=21.70, cuello=21.90, muneca=11.90, codo=16.30)
+Z_CUERPO = dict(tobillo=1.05, rodilla=7.60, cadera=13.90, espina=14.20,
+                cintura=16.90, pecho=19.30, hombro=21.70, cuello=21.90,
+                muneca=11.90, codo=16.30)
 
 
 def fijar_cuerpo(z_extra=None):
@@ -94,6 +101,10 @@ def fijar_cuerpo(z_extra=None):
     Z.update(Z_CUERPO)
     if z_extra:
         Z.update(z_extra)
+    # La espina es la union lumbar DE ESA especie: 0,3 sobre su cadera. Si se
+    # resetea a la del humano, un goblin (cadera 12,2) giraria el tronco 2
+    # unidades por encima de su propia cadera y volveria el corte.
+    Z['espina'] = float((z_extra or {}).get('espina', round(Z['cadera'] + 0.30, 3)))
     global JOROBA_ACTUAL
     BARBILLA_OBJETIVO = round(Z['cuello'] + 1.15, 3)
     BARBILLA_NUEVA = BARBILLA_OBJETIVO
@@ -546,10 +557,18 @@ def cuerpo(P, f):
     #  - iba con material de PIEL; en un cuerpo vestido la junta tiene que ser
     #    del mismo paño que la ropa o el corte se ve igual, solo que en color carne;
     #  - con radio 1,02×cintura era más ancha que la túnica (1,00×): asomaba en reposo.
+    # Y va a la altura del EJE del tronco (espina), no a la del punto estrecho:
+    # si se queda en 16,9 tapa una junta que ya no está ahí y deja al aire la
+    # de verdad. A la altura de la cadera el cuerpo es más ancho, así que el
+    # radio se interpola de la túnica EN ESA ALTURA (cadera -> cintura-1,2).
+    z0, z1 = Z['cadera'] - 0.6, Z['cintura'] - 1.2
+    t_esp = (Z['espina'] - z0) / max(1e-6, z1 - z0)
+    r_esp_x = P['cadera'] + t_esp * (P['cintura'] + 0.1 - P['cadera'])
+    r_esp_y = P['pecho'] * (0.92 + t_esp * (0.80 - 0.92))
     out.append(('rotula_cintura',
                 f'revolve({perfil_rotula}, segs=24)'
-                f' | scale({P["cintura"]*0.94:.3f}, {P["pecho"]*0.82:.3f}, {P["cintura"]*0.95:.3f})'
-                f' | smooth(45) | {tela} | move(0, 0, {Z["cintura"]:.3f}) | group("g/torso")'))
+                f' | scale({r_esp_x*0.96:.3f}, {r_esp_y*0.98:.3f}, {r_esp_x*0.96:.3f})'
+                f' | smooth(45) | {tela} | move(0, 0, {Z["espina"]:.3f}) | group("g/torso")'))
     out.append(('rotula_cuello',
                 f'revolve({perfil_rotula}, segs=24)'
                 f' | scale({P["cuello"]*0.82:.3f}, {P["cuello"]*0.82:.3f}, {P["cuello"]*0.72:.3f})'

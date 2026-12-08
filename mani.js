@@ -45,16 +45,22 @@
     const cadera = J.z.cadera, cintura = J.z.cintura, hombro = J.z.hombro,
           cuello = J.z.cuello, codo = J.z.codo, muneca = J.z.muneca,
           rodilla = J.z.rodilla, tobillo = J.z.tobillo;
+    // El tronco gira en la ESPINA (junta lumbar, 0,3 sobre la cadera), no en el
+    // punto estrecho de la cintura: es el eje real del cuerpo y el que usa el
+    // rig. Fallback para joints viejos sin la clave.
+    const espina = J.z.espina != null ? J.z.espina : cadera + 0.30;
 
     const gT = v => RZ(RX(v, p.torsoX || 0), p.torsoZ || 0);
-    const cint = [0, cintura, 0];
+    // La cintura es el nudo que hace de pivote: centro de la barra de las
+    // caderas, a la altura del eje. De ahí sube el tronco.
+    const cint = [0, espina, 0];
     n.cintura = cint;
-    n.cuello = add(cint, mul(gT([0, 1, 0]), cuello - cintura));
+    n.cuello = add(cint, mul(gT([0, 1, 0]), cuello - espina));
     n.cabeza = add(n.cuello, gT([0, 2.8, 0]));
 
     for (const lado of ['L', 'R']) {
       const sg = (lado === 'L' ? -1 : 1);
-      const homb = add(cint, gT([sg * J.hombro_x, hombro - cintura, 0]));
+      const homb = add(cint, gT([sg * J.hombro_x, hombro - espina, 0]));
       n['hombro' + lado] = homb;
 
       // brazo: el hombro gira en X y en Z; el codo solo en X
@@ -81,10 +87,12 @@
   }
 
   const SEGMENTOS = [
-    // pelvis: el hueso que une las dos caderas y las lleva hasta la cintura.
-    // Sin él las piernas salían colgando del aire.
+    // pelvis: la barra que une las dos caderas (cada extremo es a la vez nudo
+    // de arrastre y pivote de su muslo). SIN las dos diagonales a la cintura:
+    // hacían un triángulo con el vértice en el pivote viejo y se leían como un
+    // hueso que no existe. El tronco sube desde el nudo de la cintura, en el
+    // centro de la barra y a la altura del eje.
     ['caderaL', 'caderaR', 'pelvis'],
-    ['cintura', 'caderaL', 'pelvis'], ['cintura', 'caderaR', 'pelvis'],
     ['cintura', 'cuello', 'tronco'],
     ['cuello', 'cabeza', 'cabeza'],
     ['cuello', 'hombroL', 'clavicula'], ['cuello', 'hombroR', 'clavicula'],

@@ -61,7 +61,7 @@ rotula_muneca_l = revolve([(0, -1), (0.55, -0.84), (0.9, -0.44), (1, 0), (0.9, 0
 
 rotula_muneca_r = revolve([(0, -1), (0.55, -0.84), (0.9, -0.44), (1, 0), (0.9, 0.44), (0.55, 0.84), (0, 1)], segs=24) | scale(0.824, 0.824, 0.775) | smooth(45) | mat("piel", color=(0.760,0.580,0.440), metallic=0.0, roughness=0.72) | move(3.475, 0, 11.900) | group("g/forearm_r")
 
-rotula_cintura = revolve([(0, -1), (0.55, -0.84), (0.9, -0.44), (1, 0), (0.9, 0.44), (0.55, 0.84), (0, 1)], segs=24) | scale(2.867, 2.017, 2.897) | smooth(45) | mat("tela", color=(0.300,0.250,0.210), metallic=0.0, roughness=0.95) | move(0, 0, 16.900) | group("g/torso")
+rotula_cintura = revolve([(0, -1), (0.55, -0.84), (0.9, -0.44), (1, 0), (0.9, 0.44), (0.55, 0.84), (0, 1)], segs=24) | scale(3.006, 2.109, 3.006) | smooth(45) | mat("tela", color=(0.300,0.250,0.210), metallic=0.0, roughness=0.95) | move(0, 0, 14.200) | group("g/torso")
 
 rotula_cuello = revolve([(0, -1), (0.55, -0.84), (0.9, -0.44), (1, 0), (0.9, 0.44), (0.55, 0.84), (0, 1)], segs=24) | scale(1.148, 1.148, 1.008) | smooth(45) | mat("piel", color=(0.760,0.580,0.440), metallic=0.0, roughness=0.72) | move(0, 0, 21.900) | group("g/torso")
 

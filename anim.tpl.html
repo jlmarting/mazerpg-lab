@@ -277,9 +277,16 @@ function construir(escenas, J, escala){
   const bb = new THREE.Box3().setFromObject(lista[0]);
   const alto = bb.max.y;
 
+  // Eje del tronco. `?? cadera+0,3` para que un joints.json viejo (sin
+  // 'espina') no deje TODOS los pivotes en NaN: se cae a la cadera y avisa.
+  const zEspina = J.z.espina != null ? J.z.espina : (console.warn('joints sin z.espina: se usa cadera+0,3'), J.z.cadera + 0.30);
+
   const orig = {
-    torso:[0,J.z.cintura,0], cuello:[0,J.z.cuello,0],
-    petoT:[0,J.z.cintura,0], casco:[0,J.z.cuello,0], espalda:[0,J.z.cintura,0],
+    // El tronco gira en la ESPINA (J.z.espina, 0,3 sobre la cadera), no en el
+    // punto estrecho de la cintura. Con el pivote en la cintura el cuerpo
+    // giraba por encima de donde dobla una espalda y el dobladillo se estiraba.
+    torso:[0,zEspina,0], cuello:[0,J.z.cuello,0],
+    petoT:[0,zEspina,0], casco:[0,J.z.cuello,0], espalda:[0,zEspina,0],
     escL:[-J.hombro_x, J.z.muneca, 0], armaR:[J.hombro_x, J.z.muneca, 0], vaina:[0, J.z.cadera, 0],
     cadL:[-J.cadera_x, J.z.cadera, 0], cadR:[J.cadera_x, J.z.cadera, 0],
     rodL:[-J.cadera_x, J.z.rodilla, 0], rodR:[J.cadera_x, J.z.rodilla, 0],
@@ -287,7 +294,7 @@ function construir(escenas, J, escala){
     homL:[-J.hombro_x, J.z.hombro, 0], homR:[J.hombro_x, J.z.hombro, 0],
     codL:[-J.hombro_x, J.z.codo, 0],  codR:[J.hombro_x, J.z.codo, 0],
     munL:[-J.hombro_x, J.z.muneca, 0], munR:[J.hombro_x, J.z.muneca, 0],
-    homT:[0, J.z.cintura, 0], mochila:[0, J.z.cintura, 0],
+    homT:[0, zEspina, 0], mochila:[0, zEspina, 0],
     pelo:[0, J.z.cuello, 0],
     homAL:[-J.hombro_x, J.z.hombro, 0], homAR:[J.hombro_x, J.z.hombro, 0],
     guantL:[-J.hombro_x, J.z.muneca, 0], guantR:[J.hombro_x, J.z.muneca, 0],
@@ -386,13 +393,17 @@ class Marioneta {
     };
     const J = NPC[tipo].joints;
     const R = this.root;
+    // Eje del tronco: la espina (junta lumbar), 0,3 sobre la cadera. Tiene que
+    // ir en PAREJA con la tabla `orig` de construir(): si se mueve una sola,
+    // el tronco salta 2,7 unidades.
+    const zE = J.z.espina != null ? J.z.espina : J.z.cadera + 0.30;
 
     // cuerpo → pelvis → {piernas, torso → {brazos, cuello}}, igual que el juego
     this.cuerpo = P(0,0,0,R);
     this.pelvis = P(0, J.z.cadera, 0, this.cuerpo);
     put(this.pelvis, 'pelvis');
 
-    this.torso = P(0, J.z.cintura - J.z.cadera, 0, this.pelvis);
+    this.torso = P(0, zE - J.z.cadera, 0, this.pelvis);
     this.mTorso = put(this.torso,'torso');
     this.peto = put(this.torso,'petoT');
     this.espaldaG = P(0, 0, 0, this.torso);
@@ -400,7 +411,7 @@ class Marioneta {
 
     this.homT = put(this.torso,'homT');
     this.mochilaP = put(this.torso,'mochila');
-    this.cuello = P(0, J.z.cuello - J.z.cintura, 0, this.torso);
+    this.cuello = P(0, J.z.cuello - zE, 0, this.torso);
     put(this.cuello,'cuello');
     this.casco = put(this.cuello,'casco');
     this.peloG = put(this.cuello,'pelo');
@@ -426,8 +437,8 @@ class Marioneta {
       if (malla) { malla.geometry.computeBoundingBox(); this.pies.push({grupo: g, malla}); }
     }
 
-    this.homL = P(-J.hombro_x, J.z.hombro - J.z.cintura, 0, this.torso);
-    this.homR = P(J.hombro_x, J.z.hombro - J.z.cintura, 0, this.torso);
+    this.homL = P(-J.hombro_x, J.z.hombro - zE, 0, this.torso);
+    this.homR = P(J.hombro_x, J.z.hombro - zE, 0, this.torso);
     this.codL = P(0, J.z.codo - J.z.hombro, 0, this.homL);
     this.codR = P(0, J.z.codo - J.z.hombro, 0, this.homR);
     this.munL = P(0, J.z.muneca - J.z.codo, 0, this.codL);

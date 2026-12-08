@@ -61,7 +61,7 @@ rotula_muneca_l = revolve([(0, -1), (0.55, -0.84), (0.9, -0.44), (1, 0), (0.9, 0
 
 rotula_muneca_r = revolve([(0, -1), (0.55, -0.84), (0.9, -0.44), (1, 0), (0.9, 0.44), (0.55, 0.84), (0, 1)], segs=24) | scale(0.989, 0.989, 0.929) | smooth(45) | mat("piel_minotauro", color=(0.330,0.210,0.140), metallic=0.0, roughness=0.78) | move(5.232, 0, 11.900) | group("g/forearm_r")
 
-rotula_cintura = revolve([(0, -1), (0.55, -0.84), (0.9, -0.44), (1, 0), (0.9, 0.44), (0.55, 0.84), (0, 1)], segs=24) | scale(3.525, 2.501, 3.562) | smooth(45) | mat("piel_minotauro", color=(0.330,0.210,0.140), metallic=0.0, roughness=0.78) | move(0, 0, 16.900) | group("g/torso")
+rotula_cintura = revolve([(0, -1), (0.55, -0.84), (0.9, -0.44), (1, 0), (0.9, 0.44), (0.55, 0.84), (0, 1)], segs=24) | scale(3.546, 2.615, 3.546) | smooth(45) | mat("piel_minotauro", color=(0.330,0.210,0.140), metallic=0.0, roughness=0.78) | move(0, 0, 14.200) | group("g/torso")
 
 rotula_cuello = revolve([(0, -1), (0.55, -0.84), (0.9, -0.44), (1, 0), (0.9, 0.44), (0.55, 0.84), (0, 1)], segs=24) | scale(1.558, 1.558, 1.368) | smooth(45) | mat("piel_minotauro", color=(0.330,0.210,0.140), metallic=0.0, roughness=0.78) | move(0, 0, 21.900) | group("g/torso")
 
