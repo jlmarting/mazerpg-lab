@@ -184,6 +184,36 @@
     return { tipo: tipo, gravedad: gravedad, valor: red(valor, 3), umbral: umbral, texto: texto };
   }
 
+  /**
+   * Ventanas de deslizamiento INTENCIONADO del clip, por pie: {L: [[t0,t1]], R: [...]}.
+   * Un moonwalk desliza a proposito: el pie de apoyo va plano y se arrastra.
+   * Eso no es patinaje, pero TAMPOCO se puede declarar y olvidarse: el
+   * validador sigue midiendo la velocidad y la reporta aparte, y fuera de las
+   * ventanas el patinaje cuenta igual que siempre.
+   * Forma aceptada: [[t0,t1],...] (los dos pies) o {izq:[...], der:[...]}.
+   */
+  var NOMBRE_PIE = { izq: 'L', izquierda: 'L', l: 'L', L: 'L', der: 'R', derecha: 'R', r: 'R', R: 'R' };
+  function ventanasDe(clip) {
+    var v = { L: [], R: [] };
+    if (!clip || !clip.deslizamiento) return v;
+    var d = clip.deslizamiento;
+    if (Array.isArray(d)) { v.L = d.slice(); v.R = d.slice(); return v; }
+    if (typeof d !== 'object') return v;
+    for (var k in d) {
+      if (!Object.prototype.hasOwnProperty.call(d, k)) continue;
+      var pie = NOMBRE_PIE[k];
+      if (pie && Array.isArray(d[k])) v[pie] = d[k].slice();
+    }
+    return v;
+  }
+  function enVentana(ventanas, t) {
+    for (var i = 0; i < ventanas.length; i++) {
+      var w = ventanas[i];
+      if (Array.isArray(w) && t >= w[0] && t <= w[1]) return true;
+    }
+    return false;
+  }
+
   /** Salto de derivada de cada canal en el empalme del bucle. */
   function tironBucle(clip) {
     var dur = clip.duracion, h = Math.min(dur / 50, 0.02);
@@ -245,24 +275,35 @@
       P.push({ t: (k === nPuntos - 1 && !bucle) ? dur : t, q: q });
     }
 
-    // 2. apoyo y patinaje, pie a pie
+    // 2. apoyo y patinaje, pie a pie. El deslizamiento DENTRO de las ventanas
+    //    declaradas por el clip (moonwalk) se mide, pero aparte: no es defecto.
+    //    Fuera de ellas, cada cm/s cuenta como siempre.
+    var ventanas = ventanasDe(clip);
     var pies = { L: [], R: [] }, contacto = [];
     for (k = 0; k < P.length; k++) {
-      var q = P[k].q;
-      var cL = q.pieL.baja < umbralApoyo, cR = q.pieR.baja < umbralApoyo;
+      var qk = P[k].q;
+      var cL = qk.pieL.baja < umbralApoyo, cR = qk.pieR.baja < umbralApoyo;
       pies.L.push(cL); pies.R.push(cR); contacto.push(cL || cR);
     }
     var porPie = {};
     ['L', 'R'].forEach(function (lado) {
       var arr = P.map(function (f) { return f.q['pie' + lado]; });
       var maxV = 0, maxT = 0, total = 0, nApoyo = 0, maxPar = null;
+      var maxI = 0, maxIT = 0, totalI = 0, nInt = 0;
       for (var i = 1; i < arr.length; i++) {
         if (!(pies[lado][i] && pies[lado][i - 1])) continue;
         var dx = arr[i].tobillo.x - arr[i - 1].tobillo.x;
         var dz = arr[i].tobillo.z - arr[i - 1].tobillo.z;
         var d = Math.sqrt(dx * dx + dz * dz);
         var v = d / dt;
-        total += d; nApoyo++;
+        nApoyo++;
+        var tm = 0.5 * (P[i].t + P[i - 1].t);
+        if (enVentana(ventanas[lado], tm)) {      // intencionado: se reporta aparte
+          totalI += d; nInt++;
+          if (v > maxI) { maxI = v; maxIT = P[i].t; }
+          continue;
+        }
+        total += d;
         if (v > maxV) { maxV = v; maxT = P[i].t; maxPar = [arr[i - 1], arr[i]]; }
       }
       porPie[lado] = {
@@ -271,7 +312,11 @@
         total_cm: red(total * escala, 2),
         t_max: red(maxT, 3),
         dx_par: maxPar ? red((maxPar[1].tobillo.x - maxPar[0].tobillo.x) * escala, 3) : 0,
-        dz_par: maxPar ? red((maxPar[1].tobillo.z - maxPar[0].tobillo.z) * escala, 3) : 0
+        dz_par: maxPar ? red((maxPar[1].tobillo.z - maxPar[0].tobillo.z) * escala, 3) : 0,
+        intencionado_cm_s: red(maxI * escala, 2),
+        intencionado_cm: red(totalI * escala, 2),
+        t_intencionado: red(maxIT, 3),
+        apoyoS_intencionado: red(nInt * dt, 3)
       };
     });
     var maxPatinaje = Math.max(porPie.L.max_cm_s, porPie.R.max_cm_s);
@@ -282,12 +327,27 @@
       total_cm: red(totalPatinaje, 2),
       porPie: porPie
     };
+    var maxInt = Math.max(porPie.L.intencionado_cm_s, porPie.R.intencionado_cm_s);
+    var totalInt = porPie.L.intencionado_cm + porPie.R.intencionado_cm;
+    medidas.deslizamiento = {
+      max_cm_s: red(maxInt, 2),
+      pie: porPie.L.intencionado_cm_s >= porPie.R.intencionado_cm_s ? 'L' : 'R',
+      total_cm: red(totalInt, 2),
+      porPie: { izq: { max_cm_s: porPie.L.intencionado_cm_s, total_cm: porPie.L.intencionado_cm },
+                der: { max_cm_s: porPie.R.intencionado_cm_s, total_cm: porPie.R.intencionado_cm } },
+      ventanas: { izq: ventanas.L, der: ventanas.R },
+      // fraccion del tiempo en apoyo que el clip declara deslizamiento: si es 1,
+      // el clip se esta declarando entero y el validador no ve nada
+      fraccion_apoyo: red((porPie.L.apoyoS_intencionado + porPie.R.apoyoS_intencionado) /
+                          Math.max(1e-9, porPie.L.apoyoS + porPie.R.apoyoS), 3)
+    };
     if (maxPatinaje > PATINA_AVISO) {
       problemas.push(problema('patinaje', maxPatinaje > PATINA_GRAVE ? 'grave' : 'aviso',
         maxPatinaje, PATINA_GRAVE,
         'el pie ' + medidas.patinaje.pie + ' patina a ' + red(maxPatinaje, 1) + ' cm/s' +
         ' (aviso >' + PATINA_AVISO + ', grave >' + PATINA_GRAVE + '); total ' +
-        red(totalPatinaje, 1) + ' cm deslizados'));
+        red(totalPatinaje, 1) + ' cm deslizados' +
+        (maxInt > 0 ? ' FUERA de las ventanas de deslizamiento declaradas' : '')));
     }
 
     // 3. penetracion: la Y minima de cualquier pie
@@ -394,6 +454,9 @@
     if (m.error) return 'sin medidas: ' + m.error;
     return (informe.ok ? 'OK' : 'NO') +
       ' · patina ' + m.patinaje.max_cm_s + ' cm/s (total ' + m.patinaje.total_cm + ')' +
+      (m.deslizamiento && m.deslizamiento.max_cm_s > 0
+        ? ' · desliza a proposito ' + m.deslizamiento.max_cm_s + ' cm/s (total ' +
+          m.deslizamiento.total_cm + ')' : '') +
       ' · suelo ' + m.penetracion_cm + ' cm' +
       ' · apoyo ' + Math.round(m.apoyo * 100) + ' %' +
       ' · flota ' + Math.round(m.flotacion * 100) + ' %' +
@@ -413,6 +476,7 @@
     },
     postura: postura,
     analizar: analizar,
+    ventanasDe: ventanasDe,
     resumen: resumen
   };
 });

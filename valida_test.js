@@ -172,6 +172,98 @@ comprobar('la salida trae medidas y no un booleano a secas',
   typeof iGolpe.medidas.flotacion === 'number' &&
   typeof iGolpe.medidas.apoyo === 'number');
 
+// ------------------------------------ 11. moonwalk: deslizamiento intencionado
+// El moonwalk ES un deslizamiento: el pie de apoyo va plano y se arrastra. El
+// clip lo declara en `deslizamiento` y el validador lo mide APARTE. Lo que hay
+// que demostrar no es que el moonwalk salga verde, sino que las ventanas no
+// han vuelto ciego al validador: el mismo clip sin ventanas (o con las
+// ventanas en otro sitio) tiene que volver a salir rojo.
+const mw = Clip.ejemploMoonwalk();
+const iMw = Valida.analizar(mw);
+medidas.moonwalk = { ok: iMw.ok, problemas: iMw.problemas.map(p => p.gravedad + ': ' + p.texto),
+                     patinaje: iMw.medidas.patinaje.max_cm_s,
+                     deslizamiento: iMw.medidas.deslizamiento,
+                     apoyo: iMw.medidas.apoyo, penetracion: iMw.medidas.penetracion_cm,
+                     centro: iMw.medidas.centro_masa.fuera_cm, bucle: iMw.medidas.bucle };
+comprobar('moonwalk: valida OK', iMw.ok, iMw.problemas.map(p => p.texto).join(' | '));
+comprobar('moonwalk: sin patinaje fuera de ventana (<5 cm/s)',
+  iMw.medidas.patinaje.max_cm_s < 5, iMw.medidas.patinaje.max_cm_s);
+comprobar('moonwalk: declara deslizamiento intencionado (>20 cm/s)',
+  iMw.medidas.deslizamiento.max_cm_s > 20, iMw.medidas.deslizamiento.max_cm_s);
+comprobar('moonwalk: el deslizamiento es el que se declaro (>40 cm en total)',
+  iMw.medidas.deslizamiento.total_cm > 40, iMw.medidas.deslizamiento.total_cm);
+comprobar('moonwalk: penetracion 0 cm (planta plana en el suelo)',
+  iMw.medidas.penetracion_cm >= -0.05 && iMw.medidas.penetracion_cm <= 0.05,
+  iMw.medidas.penetracion_cm);
+comprobar('moonwalk: apoyo >= 0,9 (un pie siempre en el suelo)',
+  iMw.medidas.apoyo >= 0.9, iMw.medidas.apoyo);
+comprobar('moonwalk: centro de masa dentro de la base',
+  iMw.medidas.centro_masa.fuera_cm < 10, iMw.medidas.centro_masa.fuera_cm);
+comprobar('moonwalk: el bucle no pega tiron',
+  iMw.medidas.bucle.tiron && iMw.medidas.bucle.tiron.delta < 0.5,
+  JSON.stringify(iMw.medidas.bucle.tiron));
+
+// claves exactas y bucle exacto
+let peorClave = 0, nClaves = 0;
+for (const canal of Object.keys(mw.canales)) {
+  for (const [t, v] of mw.canales[canal]) {
+    peorClave = Math.max(peorClave, Math.abs(Clip.muestrear(mw, t)[canal] - v));
+    nClaves++;
+  }
+}
+const iniMw = Clip.muestrear(mw, 0), finMw = Clip.muestrear(mw, mw.duracion);
+let peorBucle = 0;
+for (const k of Object.keys(mw.canales)) peorBucle = Math.max(peorBucle, Math.abs(iniMw[k] - finMw[k]));
+medidas.moonwalkClaves = { claves: nClaves, peorErrorClave: peorClave, peorErrorBucle: peorBucle };
+comprobar('moonwalk: en cada clave el muestreo ES la clave (error 0)', peorClave === 0, peorClave);
+comprobar('moonwalk: muestrear(0) == muestrear(duracion) en todos los canales (<1e-12)',
+  peorBucle < 1e-12, peorBucle);
+
+// el clip NO se ha vuelto verde por las ventanas: sin ellas vuelve a patinar
+const sinVent = Object.assign({}, mw); delete sinVent.deslizamiento;
+const iSin = Valida.analizar(sinVent);
+const patSin = iSin.problemas.find(p => p.tipo === 'patinaje');
+medidas.moonwalkSinVentanas = { ok: iSin.ok, patinaje: iSin.medidas.patinaje.max_cm_s,
+                                gravedad: patSin && patSin.gravedad };
+comprobar('moonwalk SIN ventanas: vuelve a salir patinaje grave (no se debilito el validador)',
+  !!patSin && patSin.gravedad === 'grave' && iSin.ok === false,
+  JSON.stringify(medidas.moonwalkSinVentanas));
+
+// y con las ventanas donde NO desliza, tambien
+const malVent = Object.assign({}, mw, { deslizamiento: { izq: [[0, 0.20]], der: [[0.80, 1.00]] } });
+const iMalVent = Valida.analizar(malVent);
+comprobar('moonwalk con las ventanas en otro sitio: sigue saliendo patinaje grave',
+  iMalVent.problemas.some(p => p.tipo === 'patinaje' && p.gravedad === 'grave'),
+  JSON.stringify(iMalVent.medidas.patinaje.porPie.L.max_cm_s));
+
+// ventanas mal formadas = estructura invalida (no se puede declarar de cualquier manera)
+const ventMala = Object.assign({}, mw, { deslizamiento: { izq: [[1.2, 0.4]] } });
+comprobar('deslizamiento mal formado (t0 > t1) sale como estructura',
+  Clip.validar(ventMala).some(f => f.indexOf('deslizamiento') === 0) &&
+  !Valida.analizar(ventMala).ok,
+  Clip.validar(ventMala).join(' | '));
+comprobar('deslizamiento fuera de [0, duracion] sale como estructura',
+  Clip.validar(Object.assign({}, mw, { deslizamiento: [[0, 2.5]] }))
+    .some(f => f.indexOf('deslizamiento') === 0));
+
+// el moonwalk se genera por pierna: en el goblin (11,15 de pierna) tambien aterriza
+const gob = require('./npc_goblin.joints.json').z;
+const gobPlano = { tobillo: gob.tobillo, rodilla: gob.rodilla, cadera: gob.cadera,
+                   espina: gob.espina, cintura: gob.cintura, pecho: gob.pecho, hombro: gob.hombro,
+                   cuello: gob.cuello, codo: gob.codo, muneca: gob.muneca,
+                   hombro_x: 2.736, cadera_x: 1.56 };
+const iGob = Valida.analizar(Clip.ejemploMoonwalk(gob), { J: gobPlano });
+medidas.moonwalkGoblin = { ok: iGob.ok, apoyo: iGob.medidas.apoyo,
+                           penetracion: iGob.medidas.penetracion_cm,
+                           patinaje: iGob.medidas.patinaje.max_cm_s,
+                           problemas: iGob.problemas.map(p => p.texto) };
+comprobar('moonwalk en el goblin: tambien valida (la pierna mide 11,15, no 12,85)',
+  iGob.ok && iGob.medidas.apoyo > 0.9, JSON.stringify(medidas.moonwalkGoblin));
+
+// y el negativo de siempre sigue rojo: la puerta que no se toca
+comprobar('el negativo NO se ha debilitado: ejemploPatinaje sigue grave',
+  iPat.ok === false && iPat.problemas.some(p => p.tipo === 'patinaje' && p.gravedad === 'grave'));
+
 const informe = { ok: fallos.length === 0, fallos, medidas };
 console.log(JSON.stringify(informe, null, 2));
 process.exit(fallos.length ? 1 : 0);

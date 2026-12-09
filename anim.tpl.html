@@ -233,10 +233,11 @@
     <h2>Clip de claves</h2>
     <div class="row comb">
       <span class="et">clip</span>
-      <select id="clip-sel" aria-label="clip de claves">
+      <select id="clip-sel" aria-label="clip de claves" title="clip de claves (atajo: m pone el moonwalk)">
         <option value="">— sin clip —</option>
         <option value="golpe">golpe de espada · 0,9 s</option>
         <option value="respiracion">respiración · 1,2 s · bucle</option>
+        <option value="moonwalk">moonwalk · 1,6 s · bucle · baile</option>
         <option value="patinaje">patinaje · 1,2 s · MALO a propósito</option>
       </select>
     </div>
@@ -2803,8 +2804,21 @@ pintarLeyenda();          // deja la leyenda y la etiqueta en el DOM, ocultas
 const CLIPS = {
   golpe:       () => Clip.ejemploGolpe(),
   respiracion: () => Clip.ejemploRespiracion(),
+  // el moonwalk se genera con la PIERNA del personaje en curso: el goblin mide
+  // 11,15 u de cadera a tobillo y el humano 12,85, y con la tabla del humano
+  // el bicho se quedaria con los pies en el aire
+  moonwalk:    (J) => Clip.ejemploMoonwalk(J),
   patinaje:    () => Clip.ejemploPatinaje()      // malo a proposito: lo juzga `validar`
 };
+
+// J plana ({tobillo, rodilla, cadera, ...}) desde el .joints.json del bicho,
+// que viene anidado ({z:{...}}). El validador y el generador del clip la
+// quieren plana; sin aplanar, el goblin se medía con la pierna del humano.
+function jointsPlanos(m) {
+  const j = (m && NPC[m.tipo] && NPC[m.tipo].joints);
+  if (!j) return undefined;
+  return j.z ? Object.assign({}, j, j.z) : j;
+}
 const clipSel    = document.getElementById('clip-sel');
 const clipPlay   = document.getElementById('clip-play');
 const clipBucle  = document.getElementById('clip-bucle');
@@ -2843,7 +2857,7 @@ function clipCargar(nombre) {
     clipPintar();
     return null;
   }
-  const datos = CLIPS[nombre] ? CLIPS[nombre]() : null;
+  const datos = CLIPS[nombre] ? CLIPS[nombre](jointsPlanos(m)) : null;
   if (!datos) return null;
   const problemas = Clip.validar(datos);
   // el clip trae su intencion (golpe: una vez; respiracion: bucle), y el
@@ -2872,6 +2886,16 @@ function clipSincronizar() {
 }
 
 clipSel.onchange = () => clipCargar(clipSel.value);
+// atajo `m`: pone el moonwalk, y lo quita si ya esta. No dispara al escribir
+// en un campo ni con modificadores.
+window.addEventListener('keydown', (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const t = e.target;
+  if (t && t.tagName && /^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName)) return;
+  if (e.key !== 'm' && e.key !== 'M') return;
+  if (clipSel.value === 'moonwalk' && clipDe()) { clipSel.value = ''; clipCargar(''); }
+  else { clipSel.value = 'moonwalk'; clipCargar('moonwalk'); }
+});
 clipPlay.onclick = () => {
   const c = clipDe(); if (!c) return;
   if (!c.jugando && !c.bucle && c.t >= c.datos.duracion - 1e-9) { c.t = 0; c.peso = 1; }
@@ -2912,10 +2936,17 @@ function pintarInforme(inf) {
     clipInf.hidden = false;
     return;
   }
-  const pat = m.patinaje, bu = m.bucle;
+  const pat = m.patinaje, bu = m.bucle, dl = m.deslizamiento;
   const filas = [
-    filaVal('patinaje', num(pat.max_cm_s) + ' cm/s · ' + num(pat.total_cm) + ' cm',
+    filaVal(dl && dl.max_cm_s > 0 ? 'patinaje fuera' : 'patinaje',
+      num(pat.max_cm_s) + ' cm/s · ' + num(pat.total_cm) + ' cm',
       semaforo(pat.max_cm_s, u.patinaje_aviso, u.patinaje_grave)),
+    // el deslizamiento DECLARADO por el clip (moonwalk) no es un defecto: se
+    // enseña aparte y con su cifra, para que se vea que se midio
+    dl && dl.max_cm_s > 0
+      ? filaVal('desliza a propósito',
+          num(dl.max_cm_s) + ' cm/s · ' + num(dl.total_cm) + ' cm', 'ok')
+      : '',
     filaVal('suelo', (m.penetracion_cm > 0 ? '+' : '') + num(m.penetracion_cm) + ' cm',
       suficiente(m.penetracion_cm, -u.penetracion_aviso, -u.penetracion_grave)),
     filaVal('apoyo', Math.round(m.apoyo * 100) + ' % · 2 pies ' + Math.round(m.dos_pies * 100) + ' %',
@@ -2957,7 +2988,7 @@ function clipValidar(datos) {
   const m = gente[0];
   // la MISMA tabla de articulaciones del personaje en curso: el goblin no
   // patina como el héroe porque sus piernas miden otra cosa
-  const J = (m && NPC[m.tipo] && NPC[m.tipo].joints) || undefined;
+  const J = jointsPlanos(m);
   const inf = Valida.analizar(c, { J: J, base: POSE_CLIP });
   pintarInforme(inf);
   return inf;
