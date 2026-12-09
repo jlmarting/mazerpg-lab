@@ -56,6 +56,13 @@
     #foot{ display:none; }
   }
 
+  /* ---- clip de claves -------------------------------------------------- */
+  #clip-estado{ font:15px/1.35 ui-monospace,Menlo,monospace; color:#9fb2cc; margin-top:6px;
+    font-variant-numeric:tabular-nums; word-break:break-word; }
+  #clip-estado.ok{ color:#7fc79a; }
+  #clip-estado.mal{ color:#ff8f6b; }
+  #clip-t{ min-width:104px; text-align:right; }
+
   /* ---- objetos sueltos -------------------------------------------------- */
   /* En modo objeto no hay rig: el maniquí y los nudos no tienen nada que
      posar ni marcar, así que se retiran en vez de quedarse mintiendo. */
@@ -206,6 +213,27 @@
       <button data-p="1.0" class="on">normal</button>
       <button data-p="1.8">rápido</button>
     </div>
+  </div>
+  <div class="panel" id="panel-clip">
+    <h2>Clip de claves</h2>
+    <div class="row comb">
+      <span class="et">clip</span>
+      <select id="clip-sel" aria-label="clip de claves">
+        <option value="">— sin clip —</option>
+        <option value="golpe">golpe de espada · 0,9 s</option>
+        <option value="respiracion">respiración · 1,2 s · bucle</option>
+      </select>
+    </div>
+    <div class="row">
+      <button id="clip-play" title="reproducir o pausar el clip">play</button>
+      <button id="clip-bucle" class="on" title="al acabar, volver al principio">bucle: ON</button>
+    </div>
+    <div class="zoombox" style="margin-top:6px">
+      <input id="clip-scrub" type="range" min="0" max="0.9" step="0.001" value="0"
+             aria-label="tiempo del clip" title="arrastra para congelar el clip en un instante">
+      <output id="clip-t" for="clip-scrub">—</output>
+    </div>
+    <div class="vlee" id="clip-estado">sin clip · el muelle sigue mandando</div>
   </div>
   <div class="panel" id="panel-equipo">
     <h2>Equipo</h2>
@@ -493,6 +521,16 @@ const POSE_BASE = {
 const POSE_QUIETA = POSE_BASE;
 window.POSE_NEUTRA = POSE_QUIETA;   // el editor de poses lee el mismo objeto
 function mezclar(a, b, k){ const o = {}; for (const c in a) o[c] = (a[c]||0) + ((b[c]||0)-(a[c]||0))*k; if (b.munR === undefined) o.munR = a.munR; o.giroL = (a.giroL||0) + ((b.giroL||0)-(a.giroL||0))*k; o.giroLz = (a.giroLz||0) + ((b.giroLz||0)-(a.giroLz||0))*k; o.hoja = b.hoja; return o; }
+
+// Pose completa a partir de los canales de un clip: lo que el clip no trae
+// vale lo de POSE_BASE (y munR -2,19, que es el reposo implicito de aplicar()).
+// Sin esto, `mezclar` rellenaria con 0 y el cross-fade arrancaria con un salto.
+const POSE_CLIP = { ...POSE_QUIETA, munR: -2.19, giroL: 0, giroLz: 0 };
+function poseCompleta(p) {
+  const o = { ...POSE_CLIP };
+  if (p) for (const k in p) if (p[k] !== undefined) o[k] = p[k];
+  return o;
+}
 const easeOutCubic = x => 1 - Math.pow(1-x, 3);
 const easeInQuad   = x => x*x;
 
@@ -518,6 +556,8 @@ class Marioneta {
     // seguía arrancando y petaba al primer update leyendo 'ritmo'
     this.estilo = ATAQUES[NPC[tipo].ataque] || ATAQUES.tajo;
     this.pose = { ...POSE_QUIETA };
+    // clip de claves activo (ver `ponerClip`): manda sobre el muelle
+    this.clip = null;
     this.equipo = { arma: true, escudo: false };
     this.clavePorte = '';
     this.velPaso = 2.6;
@@ -625,7 +665,7 @@ class Marioneta {
     if (this.mochilaP) this.mochilaP.visible = EQUIPO.mochila;
   }
 
-  update(dt) {
+  update(dt, dtReal) {
     this.t += dt;
     const S = this.estado;
     if (S === 'walking') this.fase += dt * Math.min(21, Math.max(3.2, Math.PI * this.velPaso / 0.282));
@@ -650,12 +690,46 @@ class Marioneta {
     // el filtro de 85 ms se come justo los acentos del ritmo.
     // poserLibre: el editor de poses manda. El bucle no interpola hacia la
     // pose objetivo porque se comería lo que el usuario acaba de arrastrar.
-    this.pose = this.poserLibre ? this.pose : (S === 'dance')
-      ? this.poseObjetivo()
-      : mezclar(this.pose, this.poseObjetivo(), Math.min(1, dt / 0.085));
+    // CLIP: si hay un clip de claves activo manda él, no el muelle. La pose
+    // sale de muestrear(clip, t) y se alcanza CLAVE A CLAVE; el suavizado
+    // exponencial nunca pisa el objetivo y un golpe no llegaría a la pose.
+    if (this.clip) {
+      const c = this.clip;
+      const avance = (dtReal === undefined) ? dt : dtReal;   // reloj real: un golpe dura lo que dice el clip
+      if (c.jugando) {
+        c.t += avance;
+        if (c.bucle) {
+          if (c.t >= c.datos.duracion) c.t = c.t % c.datos.duracion;
+        } else if (c.t >= c.datos.duracion) {
+          c.t = c.datos.duracion; c.jugando = false;
+        }
+      }
+      const objetivo = poseCompleta(Clip.muestrear(c.datos, c.t));
+      // cross-fade de entrada: 120 ms a 60 fps, con tope de 1/6 por fotograma
+      // (6 fotogramas minimo). Sin ese tope, en una VM a 6 fps un solo fotograma
+      // se comeria el fundido y la entrada seria un teletransporte.
+      if (c.peso < 1) c.peso = Math.min(1, c.peso + Math.min(avance / 0.12, 1 / 6));
+      this.pose = (c.peso >= 1) ? objetivo : mezclar(c.desde, objetivo, c.peso);
+    } else {
+      this.pose = this.poserLibre ? this.pose : (S === 'dance')
+        ? this.poseObjetivo()
+        : mezclar(this.pose, this.poseObjetivo(), Math.min(1, dt / 0.085));
+    }
     this.aplicar(this.pose);
-    if (S !== 'fallen') this.apoyarEnSuelo();
+    // El clip lleva su bob/sway en coordenadas absolutas: apoyar en el suelo
+    // restaria justo ese desplazamiento y se comeria la respiracion.
+    if (S !== 'fallen' && !this.clip) this.apoyarEnSuelo();
   }
+
+  /** Arranca un clip de claves con cross-fade desde la pose actual (120 ms). */
+  ponerClip(datos, bucle) {
+    const desde = poseCompleta(this.pose);
+    delete desde.cuelloX;          // lo deriva aplicar() de torsoX, fotograma a fotograma
+    this.clip = { datos, t: 0, jugando: true, bucle: bucle !== false, peso: 0, desde };
+    return this.clip;
+  }
+
+  quitarClip() { this.clip = null; }
 
   /** Sin IK el pie es rígido: se mide el punto más bajo y se sube el cuerpo lo justo. */
   apoyarEnSuelo() {
@@ -1168,12 +1242,14 @@ class Marioneta {
     // porte: al pelear, espada en mano y escudo en el brazo; el resto,
     // espada envainada y escudo a la espalda
     const peleando = this.estado === 'attacking' || this.estado === 'defending';
-    const clave = this.estado + '|' + this.equipo.arma + '|' + this.equipo.escudo;
+    const clave = this.estado + '|' + this.equipo.arma + '|' + this.equipo.escudo + '|' + !!this.clip;
     if (clave !== this.clavePorte) {
       this.clavePorte = clave;
-      // sin vaina no hay dónde guardar el arma: se queda en la mano
-      this.armaG.visible = this.equipo.arma && (peleando || EQUIPO.sinVaina === true);
-      if (this.vainaG) this.vainaG.visible = this.equipo.arma && !peleando;
+      // sin vaina no hay dónde guardar el arma: se queda en la mano.
+      // Con un clip de acción activo el arma también va en la mano: el golpe
+      // se juzga con la hoja, no con la espada envainada.
+      this.armaG.visible = this.equipo.arma && (peleando || EQUIPO.sinVaina === true || !!this.clip);
+      if (this.vainaG) this.vainaG.visible = this.equipo.arma && !peleando && !this.clip;
       if (this.espaldaG) this.espaldaG.visible = this.equipo.escudo && !peleando;
       if (this.escudo) this.escudo.visible = this.equipo.escudo && peleando;
     }
@@ -2701,11 +2777,152 @@ function ponerNudos(on){
 }
 pintarLeyenda();          // deja la leyenda y la etiqueta en el DOM, ocultas
 
+// ---------------------------------------------------------------- clip de claves
+// Reproduce un clip (clip.js) sobre el personaje dibujado. Sin clip manda el
+// muelle de siempre: esto es una capa encima, no un reemplazo del suavizado
+// pose-a-pose. Los mandos y la API `__anim.clip` viven aquí; las medidas de
+// aceptación se hacen con `__anim.clip.nudo('munR', t)`.
+const CLIPS = {
+  golpe:       () => Clip.ejemploGolpe(),
+  respiracion: () => Clip.ejemploRespiracion()
+};
+const clipSel    = document.getElementById('clip-sel');
+const clipPlay   = document.getElementById('clip-play');
+const clipBucle  = document.getElementById('clip-bucle');
+const clipScrub  = document.getElementById('clip-scrub');
+const clipT      = document.getElementById('clip-t');
+const clipEstado = document.getElementById('clip-estado');
+let clipFrames = 0;
+
+const clipDe = () => { const m = gente[0]; return (m && m.clip) || null; };
+const fmtSeg = v => (v === undefined || v === null) ? '—' : v.toFixed(3).replace('.', ',') + ' s';
+
+function clipPintar() {
+  const c = clipDe(), hay = !!c;
+  clipPlay.disabled = !hay; clipScrub.disabled = !hay;
+  clipPlay.textContent = !hay ? 'play' : (c.jugando ? 'pausa' : 'play');
+  if (!hay) { clipT.textContent = '—'; return; }
+  if (document.activeElement !== clipScrub) clipScrub.value = String(c.t);
+  clipT.textContent = fmtSeg(c.t) + ' / ' + fmtSeg(c.datos.duracion);
+}
+
+function clipCargar(nombre) {
+  const m = gente[0];
+  if (!m) return null;
+  if (!window.Clip) {
+    clipEstado.textContent = 'clip.js no cargado · sin interpolador de claves';
+    clipEstado.className = 'mal';
+    return null;
+  }
+  if (!nombre) {
+    m.quitarClip();
+    clipEstado.textContent = 'sin clip · el muelle sigue mandando';
+    clipEstado.className = '';
+    clipPintar();
+    return null;
+  }
+  const datos = CLIPS[nombre] ? CLIPS[nombre]() : null;
+  if (!datos) return null;
+  const problemas = Clip.validar(datos);
+  // el clip trae su intencion (golpe: una vez; respiracion: bucle), y el
+  // boton queda como override manual
+  const bucle = datos.bucle === true;
+  clipBucle.classList.toggle('on', bucle);
+  clipBucle.textContent = 'bucle: ' + (bucle ? 'ON' : 'OFF');
+  m.ponerClip(datos, bucle);
+  clipScrub.max = String(datos.duracion);
+  clipScrub.value = '0';
+  clipEstado.className = problemas.length ? 'mal' : 'ok';
+  clipEstado.textContent = problemas.length
+    ? 'inválido: ' + problemas[0]
+    : datos.nombre + ' · ' + Object.keys(datos.canales).length + ' canales · válido' +
+      (datos.bucle ? ' · bucle cerrado' : ' · ' + datos.duracion.toFixed(2).replace('.', ',') + ' s');
+  clipPintar();
+  return m.clip;
+}
+
+function clipSincronizar() {
+  // al cambiar de personaje la marioneta se reconstruye: hay que reenganchar
+  const m = gente[0];
+  if (m && clipSel.value && !m.clip) clipCargar(clipSel.value);
+  if ((++clipFrames % 6) === 0) clipPintar();
+}
+
+clipSel.onchange = () => clipCargar(clipSel.value);
+clipPlay.onclick = () => {
+  const c = clipDe(); if (!c) return;
+  if (!c.jugando && !c.bucle && c.t >= c.datos.duracion - 1e-9) { c.t = 0; c.peso = 1; }
+  c.jugando = !c.jugando;
+  clipPintar();
+};
+clipBucle.onclick = () => {
+  const on = !clipBucle.classList.contains('on');
+  clipBucle.classList.toggle('on', on);
+  clipBucle.textContent = 'bucle: ' + (on ? 'ON' : 'OFF');
+  const c = clipDe(); if (c) c.bucle = on;
+};
+clipScrub.addEventListener('input', () => {
+  const c = clipDe(); if (!c) return;
+  c.jugando = false; c.t = +clipScrub.value; c.peso = 1;
+  gente[0].update(0);
+  clipT.textContent = fmtSeg(c.t) + ' / ' + fmtSeg(c.datos.duracion);
+  clipPlay.textContent = 'play';
+});
+clipPintar();
+
+const CLIP_API = {
+  cargar: n => { if (n) clipSel.value = n; return clipCargar(n); },
+  quitar: () => { clipSel.value = ''; return clipCargar(''); },
+  play() { const c = clipDe(); if (c) { c.jugando = true; clipPintar(); } return !!c; },
+  pausa() { const c = clipDe(); if (c) { c.jugando = false; clipPintar(); } return !!c; },
+  // congelar en un instante exacto (segundos)
+  tiempo(t) {
+    const c = clipDe(); if (!c) return null;
+    c.jugando = false;
+    c.t = Math.max(0, Math.min(c.datos.duracion, +t));
+    c.peso = 1;
+    if (gente[0]) gente[0].update(0);
+    clipPintar();
+    return c.t;
+  },
+  bucle(on) {
+    const c = clipDe(); if (c) c.bucle = !!on;
+    clipBucle.classList.toggle('on', !!on);
+    clipBucle.textContent = 'bucle: ' + (on ? 'ON' : 'OFF');
+    return !!c;
+  },
+  estado() {
+    const c = clipDe();
+    return c ? { nombre: c.datos.nombre, t: +c.t.toFixed(6), duracion: c.datos.duracion,
+                 jugando: c.jugando, bucle: c.bucle, peso: +c.peso.toFixed(4),
+                 canales: Object.keys(c.datos.canales) } : null;
+  },
+  validar: c => window.Clip ? window.Clip.validar(c || (clipDe() ? clipDe().datos : null)) : ['clip.js no cargado'],
+  muestrear: (c, t) => window.Clip ? window.Clip.muestrear(c, t) : {},
+  golpe: () => window.Clip ? window.Clip.ejemploGolpe() : null,
+  respiracion: () => window.Clip ? window.Clip.ejemploRespiracion() : null,
+  // posición de mundo de un nudo, con el clip congelado en t (si se da t)
+  nudo(clave, t) {
+    const m = gente[0]; if (!m || !m[clave]) return null;
+    const c = m.clip;
+    if (t !== undefined && c) { c.jugando = false; c.t = Math.max(0, Math.min(c.datos.duracion, +t)); c.peso = 1; }
+    m.update(0);
+    m.root.updateMatrixWorld(true);
+    const v = new THREE.Vector3(); m[clave].getWorldPosition(v);
+    return [+v.x.toFixed(6), +v.y.toFixed(6), +v.z.toFixed(6)];
+  }
+};
+
 const reloj = new THREE.Clock();
 let frames = 0, tPrev = performance.now();
 function loop() {
-  const dt = Math.min(reloj.getDelta(), 0.05) * SEL.vel;
-  for (const g of gente) g.update(dt);
+  // el muelle se queda con el dt acotado de siempre; el CLIP avanza con el
+  // reloj real (tope 0,25 s) para que un golpe dure lo que dice el clip
+  const dtBruto = reloj.getDelta();
+  const dtReal = Math.min(dtBruto, 0.25);
+  const dt = Math.min(dtBruto, 0.05) * SEL.vel;
+  for (const g of gente) g.update(dt, dtReal);
+  clipSincronizar();          // clip: reenganche al cambiar de personaje y lectura del tiempo
   // depuración: window.__atk = 0.45 congela el ataque en ese instante
   if (window.__atk !== undefined) {
     for (const g of gente) { g.estado = 'attacking'; g.atk = window.__atk; g.update(0); }
@@ -2832,6 +3049,11 @@ window.__anim = { scene, camera, controls, gente, protos, SEL, EQUIPO, ubicarCam
                   verticesPantalla: () => VERT.sel.map(s => ({ ...s, pantalla:
                     pantallaDeMundo(new THREE.Vector3().fromArray(s.mundo)).map(n => Math.round(n)) })),
                   get gizmoPuntas(){ return EDIT.ctl.map(([k, p]) => ({ eje:k, pantalla:p.map(n => Math.round(n)) })); } };
+
+// Clips de claves: el muelle sigue existiendo para pose-a-pose; esto lo manda
+// cuando hay un clip activo (play/pausa/bucle/scrub y medidas por nudo).
+window.__anim.clip = CLIP_API;
+window.__anim.Clip = (typeof Clip !== 'undefined') ? Clip : null;
 </script>
 <script>
 // el boton de alambre aparece cuando el banco ya tiene el objeto dibujado

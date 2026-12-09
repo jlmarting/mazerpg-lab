@@ -82,6 +82,11 @@ def main() -> int:
     html = html.replace('__ITEMS__', json.dumps(items, ensure_ascii=False))
     # sin servidor: nada de abrir el SSE ni de recargarse solo
     html = html.replace('__SERVIDOR__', 'false')
+    # clip.js va INLINE en el HTML autocontenido: se abre desde file://, sin
+    # servidor que sirva /clip.js. Script clásico al final del body, así que
+    # corre antes que el módulo diferido de la plantilla.
+    clip = (LAB / 'clip.js').read_text(encoding='utf-8')
+    html = html.replace('</body>', '<script>\n' + clip + '\n</script></body>')
     salida = LAB / 'anim.html'
     salida.write_text(html, encoding='utf-8')
     print(f'{salida.name}: {len(html)/1024:.0f} KB, {len(datos)} personajes '

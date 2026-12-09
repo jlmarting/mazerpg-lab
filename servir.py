@@ -105,8 +105,10 @@ def pagina() -> bytes:
     html = html.replace("__ITEMS__", json.dumps(items, ensure_ascii=False))
     html = html.replace("__NPC__", json.dumps(npcs, ensure_ascii=False))
     html = html.replace("__SERVIDOR__", "true")
-    # el editor de poses solo tiene sentido con servidor (necesita guardar)
-    html = html.replace("</body>", '<script src="/mani.js"></script></body>')
+    # el editor de poses solo tiene sentido con servidor (necesita guardar);
+    # clip.js es el interpolador de claves y va antes (script clásico: se
+    # ejecuta antes que el módulo diferido de la plantilla)
+    html = html.replace("</body>", '<script src="/clip.js"></script><script src="/mani.js"></script></body>')
     return html.encode("utf-8")
 
 
@@ -318,8 +320,8 @@ class Handler(BaseHTTPRequestHandler):
 
         if ruta in ("/", "/index.html"):
             return self._bytes(pagina(), "text/html; charset=utf-8")
-        if ruta == "/mani.js":
-            f = LAB / "mani.js"
+        if ruta in ("/mani.js", "/clip.js"):
+            f = LAB / ruta.lstrip("/")
             if not f.is_file():
                 return self._bytes(b"no", "text/plain", 404)
             return self._bytes(f.read_bytes(), "text/javascript; charset=utf-8")
