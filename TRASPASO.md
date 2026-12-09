@@ -1,0 +1,77 @@
+# Traspaso — mazerpg, personajes 3D y banco de pruebas
+
+Documento para **retomar el trabajo en frío** (otro agente, otra sesión, OpenCode).
+No repite lo que ya está en los commits: recoge lo que git no guarda —qué se pidió,
+qué se descartó, qué invariantes no se pueden romper y qué quedó abierto.
+
+Compañeros: `RONDAS.md` (tabla generada desde git, `python3 rondas.py`) y
+`DESCARTES.md` (lo revocado y los fallos conocidos).
+
+## Dónde está todo
+
+| qué | dónde |
+|---|---|
+| Juego | `/home/jl/Proyectos/html/mazerpg`, rama **`experimental/personajes-3d`**. Nada a `main`. |
+| Laboratorio | `/home/jl/mazerpg-lab` (repo propio). Aquí se forja y se prueba. |
+| Banco en vivo | `python3 servir.py --puerto 8801` → http://localhost:8801 (recarga por SSE) |
+| Juego en dev | `npm run dev` → http://localhost:5173 (`?p3d=1` expone el arnés de medida) |
+| Generador | `forja.py` → `.forma` → `.glb` + `.joints.json` |
+| Skill del proyecto | `skill_view(name='mazerpg-personajes')` |
+
+## Invariantes: lo que rompe el modelo si se toca mal
+
+1. **`Z` de `forja.py` y `Z` de `src/render/personajes3d.ts` tienen que coincidir.** Si no, cada pieza se separa de su hueso al montar.
+2. **Toda pieza nueva necesita tres entradas**: `destino()` (banco), `grupoDeNodo()` (juego) y un `case` en `pivoteDe()`. Si falta una, **la pieza desaparece en silencio**; si falta el pivote, aparece desplazada la altura de su nodo.
+3. **El tronco pivota en `Z['espina'] = 14,2`** (línea de la cadera), NO en `Z['cintura'] = 16,9`. `cintura` se queda para cinturón, vaina y pliegues. Mover uno sin el otro desplaza el tronco 2,7 unidades.
+4. **La pelvis se monta**: `montar(this.pelvis, 'pelvis')` en el rig. Sin esa línea el grupo existe vacío y el cuerpo sale partido por la cadera.
+5. **En el banco, `orig[d]` y `grupos[d]` necesitan guardia**: una pieza sin pivote no puede tumbar la escena (`orig[d] = [0,0,0]` + aviso, `(grupos[d] = grupos[d] || []).push(g)`).
+6. **La consola del banco expone el objeto DIBUJADO**: `__anim.marioneta`. `gente[0]` es el dato; ocultar cosas ahí no cambia nada en pantalla.
+7. **`servir.py` muere con quien lo lanza.** Arráncalo en la sesión principal, no desde un subagente.
+8. **Puertas antes de commitear**: `npm test` (74/74), `npx tsc --noEmit`, `npm run build`.
+9. **Se mide, no se mira.** La cifra va en el mensaje del commit.
+
+## Las rondas
+
+Petición (palabras del usuario) → qué se hizo → medida que lo prueba.
+
+| # | pidió | se hizo | medida |
+|---|---|---|---|
+| 1 | «hay alguna herramienta para editar glb?» | Inventario real: nada instalado salvo Forma 0.4.6; gltf-transform vía `npx`; Blender solo para esculpir a mano. | — |
+| 2 | «un documento … html … usa forma … abre el informe en brave» | Informe autocontenido: 4 figuras renderizadas con `forma-3d`, 2 SVG a mano, visor interactivo propio. | 123 KB, 0 recursos externos |
+| 3 | «el modelo del punto 4 fuera interactivo … pinchar y mover un segmento» | Visor propio con proyección en perspectiva y cuaternión mínimo entre vectores. | rodilla `[−3.4,0,7.6] → [0.36,3.52,10.27]`, muñeca intacta |
+| 4 | «en el banco … manipular la posición para probar poses … la espada mejor agarrada» | Editor que escribe **canales** de `POSE_BASE` (17), no transformaciones libres. | calibración px→canal medida en caliente |
+| 5 | «vamos por la primera opción» | Guardado en `poses.json` del laboratorio y exportación a mano. **El banco no escribe en el juego.** | `POST /poses` → `{"ok":true}` |
+| 6 | «ok» (seguir con pivotes 3D) | Intento de deducir pivotes del bbox → **revertido**: el centro de la caja de la cabeza es el cráneo, no la base del cuello. | 0 commits |
+| 7 | «me cuesta ajustar el zoom … esqueleto en una sección aparte, moverlo y ver cómo se mueve el modelo … colorear hombros, cadera-cintura y extremidades» | Maniquí esquemático en panel propio, coloreado por cadena, drawn desde la tabla de articulaciones. | 6 colores, reenganche cada 600 ms |
+| 8 | «el panel es muy pequeño … desplazarlo y estirarlo … el antebrazo es sumamente corto … no veo la conexión cadera» | Panel arrastrable + `resize:both`; hueso de pelvis; **`muneca 14,0 → 11,9`** en `forja.py` y `personajes3d.ts`. | antebrazo **2,30 → 4,40** (razón 0,43 → 0,81); dedos a media pierna |
+| 9 | «el punto que denominas pecho debería estar más abajo, justo en la cintura» | El pecho no es articulación: fuera el nudo; el tronco es **un** hueso y gira en la cintura (hueco, no arrastrable). | tronco 5,0, `cintura [0,16.9,0]` |
+| 10 | «no tiene precisión para escoger los puntos … la cintura no la puedo escoger» | Radio de agarre 15 → 24 px; nudos mayores; arreglado el lienzo que no se redimensionaba a lo alto. | — |
+| 11 | «creo que el problema es que no tenemos una unión entre piernas y caderas» | **La pieza `pelvis` existía en el GLB y se descartaba**: no estaba en los dos mapas de nombres. | `strings npc_goblin.glb` la encuentra; los mapas no |
+| 12 | «ok, 1» (grupo pelvis en el juego) | `GrupoRig` + `pivoteDe` + `grupoDeNodo` con pivote en `Z.cadera`. | 74/74, tsc, build |
+| 13 | «no parece que se instancie la pelvis. Puedes iterar tú» | Faltaba `montar(this.pelvis,'pelvis')`; pelvis subida a `cintura−0,40`; rótula de cintura pasa a material de tela. De propina: gambeson de tela y falchion de acero. | pelvis **0 → 1 malla**; huecos **−3,85 / −3,23**; 0 px de agujero |
+| 14 | «¿qué rayos es eso que me has marcado dentro de un círculo?» | **No era el casco: era la pelvis del banco en (0,0,0)** por falta de pivote en `orig`. Se arregló antes el banco para poder diagnosticar. | desviación **+13,3 → 0** |
+| 15 | «otro punto en la cabeza … punta de los pies … punta de las manos, diferenciando muñeca de mano» | 5 asas nuevas + auditoría de canales. | cabeza `cuelloX` +0,900; resto de nudos 0,000 |
+| 16 | «¿sería posible tener una vista en wireframe?» | Botón flotante que pone los 35 materiales en alambre, sin recargar. | 35 mallas |
+| 17 | «sigo teniendo dificultades con el zoom de la rueda: o máximo o mínimo» | Factor fijo → **proporcional al `deltaY`**, tope 2 % por evento. | 8 eventos: 1,563 → 1,831 (17 %/muesca) |
+| 18 | «sube el tamaño de letra del UI … y un slider para el zoom de la escena» | 15 px en toda la UI y 12,5 en el lienzo; slider que mueve **solo la distancia** de la cámara. | 11 → **15 px**; 1,713/2,29/3,063 sin cortes |
+| 19 | «necesito ver con precisión los puntos de articulación al ver el wireframe» | Nudos 3D sobre el modelo, color por cadena, `depthTest:false`. | **22 marcadores / 22 grupos**, distancia **0,0** |
+| 20 | «¿podríamos cargar objetos?» | Modo OBJETOS con los 24 GLB de items por género, encuadre por caja y medidas. | espada 1,5×11,42×2,2 · 352 v; casco 3,94 de ancho |
+| 21 | «¿podríamos hacer pequeñas ediciones … estirar algunos vértices?» | Inspección de vértices e **edición con parche JSON** por pieza (gizmo, normales, salvaguarda). | 32 px → Δ0,93 u; recarga idéntica; 999 vértices → **no aplica** |
+
+## Estado al cerrar esta tanda
+
+- Rama `experimental/personajes-3d`, **árbol limpio** en los dos repos. Servidores 8801 y 5173 levantados.
+- El parche de vértices vive en `patches/` del laboratorio y **no llega al juego**.
+- Último commit del juego: `dcacc97`; del laboratorio: el de este documento.
+
+## Pendiente, con la decisión que hace falta
+
+| tema | qué falta | decisión abierta |
+|---|---|---|
+| Armadura rígida | Con el peto puesto, al inclinarse se ve la túnica entre peto y quijotes | ¿Pieza de cintura en el peto (articular la armadura) o dar el peto por bueno? |
+| Parche al juego | Hoy solo se ve en el banco | ¿El cargador aplica el JSON, o se cuece en el GLB al exportar? El segundo rompe la regeneración |
+| Vértices en cuerpos | Solo objetos (352-649 vértices, sin rig) | Mover un vértice del tronco puede abrir la costura con la pelvis |
+| `torsoY` y `hoja` sin asa | Se animan pero no se pueden tocar | ¿Asa nueva en el maniquí? |
+| Zoom a primer plano | El objetivo está en la cadera: el mínimo deja al personaje al 75 % | ¿Subir `controls.target` al pecho? Cambia la órbita |
+| Esqueleto, minotauro, balrog | Regenerados con el eje 14,2, sin medir | — |
+| Rodilla sin tope articular | 6 rad de un tirón al arrastrar | El resolutor nuevo ya tiene tope; falta aplicarlo |
