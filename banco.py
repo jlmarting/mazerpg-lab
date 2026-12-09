@@ -86,7 +86,8 @@ def main() -> int:
     # servidor que sirva /clip.js. Script clásico al final del body, así que
     # corre antes que el módulo diferido de la plantilla.
     clip = (LAB / 'clip.js').read_text(encoding='utf-8')
-    html = html.replace('</body>', '<script>\n' + clip + '\n</script></body>')
+    valida = (LAB / 'valida.js').read_text(encoding='utf-8')
+    html = html.replace('</body>', '<script>\n' + clip + '\n' + valida + '\n</script></body>')
     salida = LAB / 'anim.html'
     salida.write_text(html, encoding='utf-8')
     print(f'{salida.name}: {len(html)/1024:.0f} KB, {len(datos)} personajes '

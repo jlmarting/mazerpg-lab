@@ -62,6 +62,21 @@
   #clip-estado.ok{ color:#7fc79a; }
   #clip-estado.mal{ color:#ff8f6b; }
   #clip-t{ min-width:104px; text-align:right; }
+  /* informe del validador de movimiento: verde/ambar/rojo por MEDIDA */
+  #clip-informe{ margin-top:7px; border-top:1px solid var(--line); padding-top:5px; }
+  #clip-informe[hidden]{ display:none; }
+  #clip-informe .vsum{ font-size:15px; font-weight:600; margin-bottom:3px; }
+  #clip-informe .vsum.ok{ color:#7fc79a; }
+  #clip-informe .vsum.aviso{ color:#e2b95f; }
+  #clip-informe .vsum.mal{ color:#ff8f6b; }
+  #clip-informe .vrow{ display:flex; justify-content:space-between; gap:10px; font-size:15px;
+    line-height:1.45; font-variant-numeric:tabular-nums; }
+  #clip-informe .vrow span{ color:#9fb2cc; }
+  #clip-informe .vrow b{ font-weight:600; color:#dfe7f4; white-space:nowrap; }
+  #clip-informe .vrow.ok b{ color:#7fc79a; }
+  #clip-informe .vrow.aviso b{ color:#e2b95f; }
+  #clip-informe .vrow.mal b{ color:#ff8f6b; }
+  #clip-informe .vnota{ font-size:15px; color:#8a94a6; line-height:1.35; margin-top:4px; }
 
   /* ---- objetos sueltos -------------------------------------------------- */
   /* En modo objeto no hay rig: el maniquí y los nudos no tienen nada que
@@ -222,11 +237,13 @@
         <option value="">— sin clip —</option>
         <option value="golpe">golpe de espada · 0,9 s</option>
         <option value="respiracion">respiración · 1,2 s · bucle</option>
+        <option value="patinaje">patinaje · 1,2 s · MALO a propósito</option>
       </select>
     </div>
     <div class="row">
       <button id="clip-play" title="reproducir o pausar el clip">play</button>
       <button id="clip-bucle" class="on" title="al acabar, volver al principio">bucle: ON</button>
+      <button id="clip-validar" title="mide patinaje de pies, suelo, flotación, apoyo y centro de masa">validar</button>
     </div>
     <div class="zoombox" style="margin-top:6px">
       <input id="clip-scrub" type="range" min="0" max="0.9" step="0.001" value="0"
@@ -234,6 +251,7 @@
       <output id="clip-t" for="clip-scrub">—</output>
     </div>
     <div class="vlee" id="clip-estado">sin clip · el muelle sigue mandando</div>
+    <div id="clip-informe" hidden></div>
   </div>
   <div class="panel" id="panel-equipo">
     <h2>Equipo</h2>
@@ -2784,7 +2802,8 @@ pintarLeyenda();          // deja la leyenda y la etiqueta en el DOM, ocultas
 // aceptación se hacen con `__anim.clip.nudo('munR', t)`.
 const CLIPS = {
   golpe:       () => Clip.ejemploGolpe(),
-  respiracion: () => Clip.ejemploRespiracion()
+  respiracion: () => Clip.ejemploRespiracion(),
+  patinaje:    () => Clip.ejemploPatinaje()      // malo a proposito: lo juzga `validar`
 };
 const clipSel    = document.getElementById('clip-sel');
 const clipPlay   = document.getElementById('clip-play');
@@ -2792,6 +2811,8 @@ const clipBucle  = document.getElementById('clip-bucle');
 const clipScrub  = document.getElementById('clip-scrub');
 const clipT      = document.getElementById('clip-t');
 const clipEstado = document.getElementById('clip-estado');
+const clipVal    = document.getElementById('clip-validar');
+const clipInf    = document.getElementById('clip-informe');
 let clipFrames = 0;
 
 const clipDe = () => { const m = gente[0]; return (m && m.clip) || null; };
@@ -2818,6 +2839,7 @@ function clipCargar(nombre) {
     m.quitarClip();
     clipEstado.textContent = 'sin clip · el muelle sigue mandando';
     clipEstado.className = '';
+    if (clipInf) clipInf.hidden = true;
     clipPintar();
     return null;
   }
@@ -2832,6 +2854,7 @@ function clipCargar(nombre) {
   m.ponerClip(datos, bucle);
   clipScrub.max = String(datos.duracion);
   clipScrub.value = '0';
+  if (clipInf) clipInf.hidden = true;      // el informe es del clip que se validó, no de este
   clipEstado.className = problemas.length ? 'mal' : 'ok';
   clipEstado.textContent = problemas.length
     ? 'inválido: ' + problemas[0]
@@ -2870,6 +2893,77 @@ clipScrub.addEventListener('input', () => {
 });
 clipPintar();
 
+// --------------------------------------------------- validar el movimiento
+// `Clip.validar` dice si el clip esta bien FORMADO (tiempos, easings, bucle).
+// Esto otro dice si el movimiento se SOSTIENE: reconstruye el esqueleto desde
+// la tabla de articulaciones y mide patinaje de pies, suelo, flotacion, apoyo
+// y centro de masa. Los numeros son cm y cm/s, no una impresion.
+const semaforo  = (v, okMax, avisoMax) => v <= okMax ? 'ok' : (v <= avisoMax ? 'aviso' : 'mal');
+const suficiente = (v, okMin, avisoMin) => v >= okMin ? 'ok' : (v >= avisoMin ? 'aviso' : 'mal');
+const num = (v, d) => (Number(v) || 0).toFixed(d === undefined ? 1 : d).replace('.', ',');
+const filaVal = (nombre, valor, nivel) =>
+  '<div class="vrow ' + nivel + '"><span>' + nombre + '</span><b>' + valor + '</b></div>';
+
+function pintarInforme(inf) {
+  if (!clipInf) return;
+  const m = inf.medidas, u = Valida.umbrales;
+  if (m.error) {
+    clipInf.innerHTML = '<div class="vsum mal">' + m.error + '</div>';
+    clipInf.hidden = false;
+    return;
+  }
+  const pat = m.patinaje, bu = m.bucle;
+  const filas = [
+    filaVal('patinaje', num(pat.max_cm_s) + ' cm/s · ' + num(pat.total_cm) + ' cm',
+      semaforo(pat.max_cm_s, u.patinaje_aviso, u.patinaje_grave)),
+    filaVal('suelo', (m.penetracion_cm > 0 ? '+' : '') + num(m.penetracion_cm) + ' cm',
+      suficiente(m.penetracion_cm, -u.penetracion_aviso, -u.penetracion_grave)),
+    filaVal('apoyo', Math.round(m.apoyo * 100) + ' % · 2 pies ' + Math.round(m.dos_pies * 100) + ' %',
+      suficiente(m.apoyo, u.apoyo_min, 0.45)),
+    filaVal('flota', Math.round(m.flotacion * 100) + ' %',
+      semaforo(m.flotacion, u.flotacion_aviso, 0.6)),
+    filaVal('centro', num(m.centro_masa.fuera_cm) + ' cm fuera',
+      semaforo(m.centro_masa.fuera_cm, u.centro_aviso, u.centro_grave)),
+    filaVal('bucle', bu.bucle
+      ? (bu.tiron ? 'tirón ' + num(bu.tiron.delta, 2) + ' u/s' : 'cierra')
+      : 'no aplica (una vez)',
+      bu.bucle ? semaforo(bu.tiron ? bu.tiron.delta : 0, u.tiron_aviso, u.tiron_aviso * 4) : 'ok')
+  ].join('');
+  const graves = inf.problemas.filter(p => p.gravedad === 'grave').length;
+  const cab = inf.ok ? 'sin problemas'
+    : inf.problemas.length + (inf.problemas.length === 1 ? ' problema' : ' problemas') +
+      (graves ? ' · ' + graves + ' grave' + (graves > 1 ? 's' : '') : '');
+  const nota = inf.problemas.length
+    ? '<div class="vnota">' + inf.problemas
+        .map(p => '· ' + p.texto.replace(/(\d)\.(\d)/g, '$1,$2')).join('<br>') + '</div>' : '';
+  clipInf.innerHTML = '<div class="vsum ' + (inf.ok ? 'ok' : (graves ? 'mal' : 'aviso')) + '">' +
+    cab + '</div>' + filas + nota;
+  clipInf.hidden = false;
+}
+
+function clipValidar(datos) {
+  const c = datos || (clipDe() && clipDe().datos);
+  if (!c) {
+    if (clipInf) clipInf.hidden = true;
+    clipEstado.textContent = 'sin clip que validar';
+    clipEstado.className = 'mal';
+    return null;
+  }
+  if (!window.Valida) {
+    clipEstado.textContent = 'valida.js no cargado · sin cinemática directa';
+    clipEstado.className = 'mal';
+    return null;
+  }
+  const m = gente[0];
+  // la MISMA tabla de articulaciones del personaje en curso: el goblin no
+  // patina como el héroe porque sus piernas miden otra cosa
+  const J = (m && NPC[m.tipo] && NPC[m.tipo].joints) || undefined;
+  const inf = Valida.analizar(c, { J: J, base: POSE_CLIP });
+  pintarInforme(inf);
+  return inf;
+}
+if (clipVal) clipVal.onclick = () => clipValidar();
+
 const CLIP_API = {
   cargar: n => { if (n) clipSel.value = n; return clipCargar(n); },
   quitar: () => { clipSel.value = ''; return clipCargar(''); },
@@ -2898,9 +2992,15 @@ const CLIP_API = {
                  canales: Object.keys(c.datos.canales) } : null;
   },
   validar: c => window.Clip ? window.Clip.validar(c || (clipDe() ? clipDe().datos : null)) : ['clip.js no cargado'],
+  // validador de MOVIMIENTO: {ok, problemas, medidas} con cm y cm/s
+  movimiento: c => clipValidar(c),
+  // cinemática directa en un instante, sin pasar por three (para contrastar)
+  postura: (c, t) => window.Valida ? Valida.postura(c || (clipDe() ? clipDe().datos : null), t || 0,
+    (gente[0] && NPC[gente[0].tipo]) ? NPC[gente[0].tipo].joints : null, POSE_CLIP) : null,
   muestrear: (c, t) => window.Clip ? window.Clip.muestrear(c, t) : {},
   golpe: () => window.Clip ? window.Clip.ejemploGolpe() : null,
   respiracion: () => window.Clip ? window.Clip.ejemploRespiracion() : null,
+  patinaje: () => window.Clip && window.Clip.ejemploPatinaje ? window.Clip.ejemploPatinaje() : null,
   // posición de mundo de un nudo, con el clip congelado en t (si se da t)
   nudo(clave, t) {
     const m = gente[0]; if (!m || !m[clave]) return null;

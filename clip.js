@@ -186,6 +186,26 @@
     return { nombre: 'respiracion', fps: 30, duracion: duracion, bucle: true, canales: canales };
   }
 
+  /** CLIP MALO A PROPOSITO: 1,2 s en bucle meciendo el cuerpo ±1,20 u en sway
+   *  con las piernas quietas, o sea con los dos pies clavados en el suelo.
+   *  Es el caso conocido del validador de movimiento: si no sale PATINAJE
+   *  (>20 cm/s) es que el validador no mide nada. bob va de 0 a 0,10 (nunca
+   *  negativo) para que el defecto sea UNO: desliza, no atraviesa el suelo. */
+  function ejemploPatinaje() {
+    var duracion = 1.20, N = 8;
+    var canales = { sway: [], bob: [] };
+    for (var i = 0; i <= N; i++) {
+      var u = i / N;
+      var t = Math.round(duracion * u * 1e6) / 1e6;
+      var ida = (i === N) ? 0 : Math.sin(2 * Math.PI * u);
+      var bob = (i === N) ? 0 : 0.05 * (1 - Math.cos(2 * Math.PI * u));
+      canales.sway.push([t, 1.20 * ida, 'linear']);
+      canales.bob.push([t, bob, 'linear']);
+    }
+    return { nombre: 'patinaje (malo a proposito)', fps: 30, duracion: duracion,
+             bucle: true, canales: canales };
+  }
+
   return {
     version: 1,
     easings: EASINGS.slice(),
@@ -193,6 +213,7 @@
     muestrear: muestrear,
     validar: validar,
     ejemploGolpe: ejemploGolpe,
-    ejemploRespiracion: ejemploRespiracion
+    ejemploRespiracion: ejemploRespiracion,
+    ejemploPatinaje: ejemploPatinaje
   };
 });
