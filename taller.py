@@ -64,8 +64,9 @@ def forge(_args: argparse.Namespace) -> int:
     return 0
 
 
-def contract(_args: argparse.Namespace) -> int:
-    run([PY, LAB / "contrato.py", "--out", LAB / "contrato" / "personajes.json"])
+def contract(args: argparse.Namespace) -> int:
+    out = Path(args.out) if args.out else LAB / "contrato" / "personajes.json"
+    run([PY, LAB / "contrato.py", "--out", out])
     return 0
 
 
@@ -129,6 +130,7 @@ def main() -> int:
     p.set_defaults(func=forge)
 
     p = sub.add_parser("contract", help="genera contrato/personajes.json")
+    p.add_argument("--out", default=None)
     p.set_defaults(func=contract)
 
     p = sub.add_parser("export", help="genera el bundle versionado")
