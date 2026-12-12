@@ -73,6 +73,7 @@ Petición (palabras del usuario) → qué se hizo → medida que lo prueba.
 - **F2:** bundle `0.1.0` validado (`gltf-validator`), determinista (mismo `SHA256SUMS`), sync del consumidor y 24 items en el visor.
 - **F3a:** runtime de producción extraído a `runtime/`, vendorizado en el juego; demo `demo/runtime.html`; 6 tests de runtime y golden de matrices.
 - **F4:** `taller.py`, README independiente y `rondas.py` sin ruta al consumidor.
+- **F5:** rama del consumidor archivada en `origin` con tag `personajes-3d-2026-12-12`; `main` en 2D.
 - **Pendiente F3b:** el banco (`Marioneta`/`anim.tpl.html`) aún no usa el runtime; no hay paridad visual medida con el banco.
 
 ## Pendiente, con la decisión que hace falta
