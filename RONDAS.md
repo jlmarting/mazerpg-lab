@@ -21,5 +21,8 @@ consumidor para la vista mezclada; el taller no depende de esa ruta.
 | 12 18:33 | lab | `842f415` | fix(demo): conserva la altura de visor del goblin (0,614), no la del consumidor |  |
 | 12 18:43 | lab | `41afc91` | feat(export): bundle versionado, validación y demo (F2) |  |
 | 12 19:01 | lab | `36e3954` | feat(runtime): núcleo de personajes compartido (F3a) |  |
+| 12 19:05 | lab | `41a81d9` | feat(cli): taller.py, README independiente y rondas sin consumidor (F4) |  |
+| 12 19:06 | lab | `c424764` | feat(cli): contract admite --out para builds limpios |  |
+| 12 19:09 | lab | `b0e79da` | docs(traspaso): F5 archivado y F3b pendiente |  |
 
-(11 taller, 0 consumidor) en los últimos 3 días.
+(14 taller, 0 consumidor) en los últimos 3 días.
