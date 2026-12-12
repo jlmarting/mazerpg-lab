@@ -21,7 +21,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from banco import FICHAS
+from banco import FICHAS, ALTO_CUERPO
 
 LAB = Path(__file__).resolve().parent
 VIGILAR = ("*.glb", "*.joints.json", "*.tpl.html")
@@ -65,7 +65,7 @@ def manifiestos() -> tuple[dict, dict, dict]:
         joints = LAB / f"cuerpo_{g}.joints.json"
         if not cuerpo.exists():
             continue
-        alto = 0.92 if g == "m" else 0.846
+        alto = ALTO_CUERPO[g]
         cuerpos[g] = {
             "glb": f"/glb/cuerpo_{g}.glb?v={mtime(cuerpo)}",
             "joints": json.loads(joints.read_text()) if joints.exists() else None,
@@ -79,8 +79,7 @@ def manifiestos() -> tuple[dict, dict, dict]:
                 tabla[ident] = _item(ident, datos["ranura"], g, datos.get("piezas", 0))
         items_npcs[g] = tabla
 
-    # Las mismas fichas que banco.py: el alto es el del JUEGO, y sin él el
-    # banco enseñaba a todos los bichos del mismo tamaño que al héroe.
+    # Las mismas fichas que banco.py: altura de visor del perfil de demo.
     npcs = {}
     for tipo, f in FICHAS.items():
         glb = LAB / f"{f['base']}.glb"

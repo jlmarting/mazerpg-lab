@@ -1,23 +1,25 @@
 #!/usr/bin/env python3
 """Construye anim.html a partir de anim.tpl.html y de los GLB de la forja.
 
-El banco carga los MISMOS ficheros que el juego (base64 dentro del HTML, para
-que funcione desde file:// sin servidor) y las mismas articulaciones, así que
-lo que se ve aquí es lo que se ve en la partida.
+El banco carga los ficheros del taller (base64 dentro del HTML, para que
+funcione desde file:// sin servidor). El perfil de demostración vive en
+`demo/perfil-demo.json`; no se copian fichas ni alturas del consumidor.
 """
 import base64, json, pathlib
 
 LAB = pathlib.Path(__file__).resolve().parent
 
-# alto en celdas del juego (ALTO_POR_CLASE de personajes3d.ts) / 0,60
+# Perfil de demostración del taller: alturas de visor, no celdas del juego.
+# El perfil vive en demo/perfil-demo.json; el banco no copia FICHAS del juego.
+PERFIL = json.loads((LAB / 'demo' / 'perfil-demo.json').read_text(encoding='utf-8'))
 FICHAS = {
-    'heroe':     dict(base='hm',   alto=0.92, ataque='tajo',     pelo='corto'),
-    'heroina':   dict(base='hf',   alto=0.846, ataque='tajo',    pelo='largo'),
-    'goblin':    dict(base='npc_goblin',    alto=0.614, ataque='estocada',  pelo='calvo'),
-    'esqueleto': dict(base='npc_esqueleto', alto=0.920, ataque='tajo',      pelo='calvo'),
-    'orco':      dict(base='npc_orco',      alto=1.104, ataque='lateral',   pelo='calvo'),
-    'minotauro': dict(base='npc_minotauro', alto=1.325, ataque='mazazo',    pelo='coleta'),
-    'balrog':    dict(base='npc_balrog',    alto=1.590, ataque='barrido',   pelo='calvo'),
+    nombre: {
+        'base': ficha['base'],
+        'alto': ficha['viewerHeight'],
+        'ataque': ficha['attack'],
+        'pelo': ficha.get('hair', 'calvo'),
+    }
+    for nombre, ficha in PERFIL['characters'].items()
 }
 
 
@@ -25,8 +27,8 @@ def _b64(ruta: pathlib.Path) -> str:
     return base64.b64encode(ruta.read_bytes()).decode('ascii')
 
 
-# alto en celdas del juego: héroe 0,92 / heroína 0,846 (8 % menos)
-ALTO_CUERPO = {'m': 0.92, 'f': 0.846}
+# Altura de visor del taller (no celdas del juego).
+ALTO_CUERPO = {g: PERFIL['bodies'][g]['viewerHeight'] for g in ('m', 'f')}
 
 
 def cuerpos_e_items():
