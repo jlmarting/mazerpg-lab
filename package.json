@@ -3,6 +3,12 @@
   "private": true,
   "scripts": {
     "validate": "node scripts/validar_glb.mjs",
+    "forge": "python3 taller.py forge",
+    "contract": "python3 taller.py contract",
+    "export": "python3 taller.py export",
+    "test": "python3 taller.py test",
+    "demo": "python3 taller.py demo",
+    "serve": "python3 taller.py serve",
     "runtime:build": "tsc -p runtime/tsconfig.json",
     "runtime:test": "node --test runtime/test/runtime.test.mjs"
   },

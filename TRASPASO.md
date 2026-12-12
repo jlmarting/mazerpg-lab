@@ -11,23 +11,25 @@ Compañeros: `RONDAS.md` (tabla generada desde git, `python3 rondas.py`) y
 
 | qué | dónde |
 |---|---|
-| Juego | `/home/jl/Proyectos/html/mazerpg`, rama **`experimental/personajes-3d`**. Nada a `main`. |
-| Laboratorio | `/home/jl/mazerpg-lab` (repo propio). Aquí se forja y se prueba. |
-| Banco en vivo | `python3 servir.py --puerto 8801` → http://localhost:8801 (recarga por SSE) |
-| Juego en dev | `npm run dev` → http://localhost:5173 (`?p3d=1` expone el arnés de medida) |
-| Generador | `forja.py` → `.forma` → `.glb` + `.joints.json` |
-| Skill del proyecto | `skill_view(name='mazerpg-personajes')` |
+| Taller | `/home/jl/mazerpg-lab` (repo propio, `git@github.com:jlmarting/mazerpg-lab.git`, privado). Aquí se forja, mide y exporta. |
+| Consumidor actual | `/home/jl/Proyectos/html/mazerpg`, rama **`experimental/personajes-3d`** (archivada en `origin`; `main` sigue en 2D). |
+| Contrato | `contrato/personajes.json` (genérico, inglés); el perfil de clases vive en el consumidor. |
+| Bundle | `dist/personajes/0.1.0/` (GLB + contrato + `SHA256SUMS`). |
+| Banco en vivo | `python3 taller.py serve` → http://localhost:8801 (recarga por SSE) |
+| Demo | `python3 taller.py demo` → http://localhost:8802/demo/ y `/demo/runtime.html` |
+| Generador | `python3 taller.py forge` → `.forma` → `.glb` + `.joints.json` |
+| Runtime | `runtime/dist/personajes-runtime.js` + `.d.ts`; el consumidor vendoriza. |
 
 ## Invariantes: lo que rompe el modelo si se toca mal
 
-1. **`Z` de `forja.py` y `Z` de `src/render/personajes3d.ts` tienen que coincidir.** Si no, cada pieza se separa de su hueso al montar.
-2. **Toda pieza nueva necesita tres entradas**: `destino()` (banco), `grupoDeNodo()` (juego) y un `case` en `pivoteDe()`. Si falta una, **la pieza desaparece en silencio**; si falta el pivote, aparece desplazada la altura de su nodo.
+1. **`Z` de `forja.py` y los `joints` del contrato/runtime tienen que coincidir.** Si no, cada pieza se separa de su hueso al montar. El goblin tiene su propia tabla (`espina 12,5`).
+2. **Toda pieza nueva necesita tres entradas**: `grupoDeNodo()` (runtime, fuente canónica), `destino()` (banco, hasta F3b) y un `case` en `pivoteDe()` (runtime). Si falta una, **la pieza desaparece en silencio**; si falta el pivote, aparece desplazada la altura de su nodo.
 3. **El tronco pivota en `Z['espina'] = 14,2`** (línea de la cadera), NO en `Z['cintura'] = 16,9`. `cintura` se queda para cinturón, vaina y pliegues. Mover uno sin el otro desplaza el tronco 2,7 unidades.
 4. **La pelvis se monta**: `montar(this.pelvis, 'pelvis')` en el rig. Sin esa línea el grupo existe vacío y el cuerpo sale partido por la cadera.
 5. **En el banco, `orig[d]` y `grupos[d]` necesitan guardia**: una pieza sin pivote no puede tumbar la escena (`orig[d] = [0,0,0]` + aviso, `(grupos[d] = grupos[d] || []).push(g)`).
 6. **La consola del banco expone el objeto DIBUJADO**: `__anim.marioneta`. `gente[0]` es el dato; ocultar cosas ahí no cambia nada en pantalla.
 7. **`servir.py` muere con quien lo lanza.** Arráncalo en la sesión principal, no desde un subagente.
-8. **Puertas antes de commitear**: `npm test` (74/74), `npx tsc --noEmit`, `npm run build`.
+8. **Puertas antes de commitear**: juego `npm test` (75/75), `npx tsc --noEmit`, `npm run build`; taller `python3 taller.py test`.
 9. **Se mide, no se mira.** La cifra va en el mensaje del commit.
 
 ## Las rondas
@@ -63,6 +65,15 @@ Petición (palabras del usuario) → qué se hizo → medida que lo prueba.
 - Rama `experimental/personajes-3d`, **árbol limpio** en los dos repos. Servidores 8801 y 5173 levantados.
 - El parche de vértices vive en `patches/` del laboratorio y **no llega al juego**.
 - Último commit del juego: `dcacc97`; del laboratorio: el de este documento.
+
+## Estado 2026-12-12 (F0–F4)
+
+- **F0:** repos con remoto privado, rama del consumidor y tags `personajes-3d-2026-12-08` y `lab-2026-12-10`; expediente `mazerpg-lab` en el vault; `forma` 0.4.6 fijado.
+- **F1:** contrato genérico en inglés (`contrato/personajes.json`), perfil del consumidor, `Z` por base (goblin) y 352 comprobaciones de contrato.
+- **F2:** bundle `0.1.0` validado (`gltf-validator`), determinista (mismo `SHA256SUMS`), sync del consumidor y 24 items en el visor.
+- **F3a:** runtime de producción extraído a `runtime/`, vendorizado en el juego; demo `demo/runtime.html`; 6 tests de runtime y golden de matrices.
+- **F4:** `taller.py`, README independiente y `rondas.py` sin ruta al consumidor.
+- **Pendiente F3b:** el banco (`Marioneta`/`anim.tpl.html`) aún no usa el runtime; no hay paridad visual medida con el banco.
 
 ## Pendiente, con la decisión que hace falta
 

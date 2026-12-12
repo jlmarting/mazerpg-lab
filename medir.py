@@ -13,12 +13,18 @@ bbox, volumen, watertight y genus. Aquí solo se derivan ratios.
 """
 import argparse
 import json
+import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
 
 LAB = Path(__file__).resolve().parent
-FORMA3D = ["npx", "-y", "forma-3d", "eval", "--scene", "--json"]
+# `forma` 0.4.6 (Sculta) es el compilador fijado; `npx forma-3d` queda como
+# respaldo si no está instalado. El taller no debe depender de una versión
+# flotante: FORMA_BIN permite fijarla.
+FORMA_BIN = os.environ.get("FORMA_BIN") or shutil.which("forma")
+FORMA3D = ([FORMA_BIN] if FORMA_BIN else ["npx", "-y", "forma-3d"]) + ["eval", "--scene", "--json"]
 
 # alto de referencia del rig en mm (coronilla): sirve para ratios adimensionales
 ALTO_RIG = 26.7

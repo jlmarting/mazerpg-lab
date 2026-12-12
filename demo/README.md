@@ -2,7 +2,7 @@
 
 ## `index.html` — carga simple
 
-Carga `dist/personajes/0.1.0/` desde el taller, sin el juego: cuerpo `cuerpo_m` + casco, peto y espada.
+Carga `dist/personajes/0.1.0/` desde el taller, sin el juego: cuerpo `cuerpo_m` + casco, peto y espada. Usa `three` de `node_modules/` (sin red).
 
 ```bash
 cd ~/mazerpg-lab

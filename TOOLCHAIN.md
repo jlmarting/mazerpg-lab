@@ -44,6 +44,19 @@ python3 exportar.py --out dist/personajes/0.1.0
 - **`SHA256SUMS`**: se calcula al final, ordenado por ruta; dos exports del mismo commit producen los mismos hashes.
 - El bundle versionado vive en `dist/personajes/0.1.0/` y **sí** se versiona (`.gitignore` lo desmarca); los GLB de trabajo de la raíz siguen ignorados.
 
+## CLI del taller
+
+```bash
+python3 taller.py forge       # .forma -> .glb con FORMA_BIN o `forma`
+python3 taller.py contract
+python3 taller.py export
+python3 taller.py test
+python3 taller.py serve
+python3 taller.py demo
+```
+
+`FORMA_BIN` permite fijar el binario; si no existe, `taller.py` lo dice y apunta a este documento. `medir.py` usa `FORMA_BIN`/`forma` y solo cae a `npx -y forma-3d` si no está instalado.
+
 ## Notas
 
 - Los `.glb` **no** se versionan en este repo (`.gitignore`); el bundle de F2 los versiona o los publica como release. Sin `forma`, los `.forma` no producen assets: la versión del compilador debe quedar fijada.

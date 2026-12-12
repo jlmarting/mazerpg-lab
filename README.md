@@ -1,125 +1,114 @@
-# banco de pruebas · personaje modular 3D
+# Taller de personajes 3D — herramienta independiente
 
-Port a 3D de los personajes de mazerpg. **No toca el repo**: todo vive en `~/mazerpg-lab/`.
+Forja personajes modulares desde parámetros, los prueba y mide en el banco, y exporta un **bundle versionado** que cualquier consumidor puede importar. El taller **no conoce** el juego que lo consume: mazerpg es uno de sus consumidores, no una dependencia.
 
 ```
-brave-browser ~/mazerpg-lab/lab.html
+forja.py ──► .forma/.joints ──► forma ──► .glb
+   │                                      │
+   ├──► medir.py (proporciones, encaje)   │
+   ├──► banco / servir.py (autoría) ◄─────┘
+   └──► contrato.py + exportar.py ──► dist/personajes/<versión>/
+                                          │
+                                    runtime/ (Rig, poses, equipo)
 ```
+
+## Arranque
+
+Requisitos: Python 3.10+, Node 18+, `npm install` y el compilador `forma` 0.4.6. Instalación y licencia: [`TOOLCHAIN.md`](TOOLCHAIN.md).
+
+```bash
+cd ~/mazerpg-lab
+npm install                 # gltf-validator, gltf-transform, typescript, three
+npm run runtime:build       # runtime/dist/personajes-runtime.js + .d.ts
+python3 taller.py forge     # .forma -> .glb (cuerpo, NPCs e items)
+python3 taller.py contract  # contrato/personajes.json
+python3 taller.py export    # dist/personajes/0.1.0/ + SHA256SUMS
+python3 taller.py test      # contrato + JS + runtime
+```
+
+Servidores:
+
+```bash
+python3 taller.py serve     # banco de autoría: http://localhost:8801
+python3 taller.py demo      # bundle: http://localhost:8802/demo/
+                            #         http://localhost:8802/demo/runtime.html
+```
+
+## `taller.py`
+
+| Comando | Qué hace |
+|---|---|
+| `forge` | compila los `.forma` con `forma` a los `.glb` de trabajo |
+| `contract` | genera `contrato/personajes.json` (genérico, en inglés) |
+| `export` | construye el bundle, valida cada GLB y calcula `SHA256SUMS` |
+| `validate` | valida con `gltf-validator` los GLB de un bundle |
+| `measure` | mide proporciones y encaje con `medir.py` |
+| `test` | contrato + tests JS + tests del runtime |
+| `serve` | banco en vivo con recarga SSE |
+| `demo` | sirve las demos del bundle y del runtime |
 
 ## Qué hay
 
-| fichero | qué es |
+| Fichero | Qué es |
 |---|---|
-| `forja.py` | **la fuente**. Genera el personaje desde parámetros (género, proporciones) y emite `.forma` + `.joints.json` |
-| `hm.forma` / `hf.forma` | hombre y mujer generados (49 piezas, 6.336 tris con todas las variantes) |
-| `hm.glb` / `hf.glb` | export para three.js |
-| `lab.html` | banco: género, rostro, equipo, estados, cámara, A/B contra el sprite |
-| `guerrero.forma` | versión anterior (caja con yelmo). Se conserva como referencia |
+| `forja.py` | fuente paramétrica: perfil, proporciones, variantes y NPCs |
+| `*.forma` / `*.joints.json` | fuentes declarativas y articulaciones (versionadas) |
+| `*.glb` (raíz e `items/`) | salida de trabajo; se regenera con `forge` |
+| `contrato.py` | genera el contrato genérico del taller |
+| `contrato/personajes.json` | contrato: bases, items, joints, version |
+| `demo/perfil-demo.json` | perfil de demostración del taller (sin clases del juego) |
+| `medir.py` | medidas, simetría, validez y encaje del equipo |
+| `banco.py` / `servir.py` / `anim.tpl.html` | banco de autoría |
+| `runtime/` | núcleo TypeScript compartido: `Rig`, poses, equipo, tinte |
+| `exportar.py` | bundle, validación, `gltf-transform`, checksums |
+| `dist/personajes/0.1.0/` | bundle versionado (GLB + contrato + `SHA256SUMS`) |
+| `demo/` | carga simple del bundle y demo con el runtime |
+| `GRUPOS.md` | mapeo GLB → rig (fuente canónica en `runtime/`) |
+| `TOOLCHAIN.md` | `forma`, Node, licencias y versiones |
 
-## La idea: una sola máquina para todo
+## Contrato, bundle y consumidor
 
-```
-perfil (género, proporciones) ──forja.py──► .forma ──forma eval──► .glb + joints.json
-                                   │
-                                   └─ variantes de rostro y equipo salen en el MISMO glb
-```
+El contrato **no contiene clases, celdas, ranuras ni zonas de ningún juego**. Un consumidor aporta su **perfil** (clases, alturas en su unidad, equipo, tintes) y mapea sus nombres a los IDs del taller.
 
-- **Género** = un perfil de proporciones (hombros, cintura, cadera, pecho, cuello, mandíbula). Mismo molde, otras medidas.
-- **Rostro personalizable** = variantes como nodos: 5 pelos, 3 narices, 3 bocas, 4 colores de ojo. El juego enciende la que toque; no se reexporta.
-- **Color de ojos** = tinte del material, no geometría nueva.
-- **Equipo** = ranuras (casco, peto, espada, escudo) que se muestran u ocultan.
-- **Articulaciones** salen del mismo generador (`joints.json`): nunca se desincronizan al cambiar proporciones.
-
-## Medidas
-
-| | valor |
-|---|---|
-| piezas por GLB | 49 (cuerpo 16 + cabeza 9 + variantes 10 + equipo 14) |
-| triángulos por GLB | 6.336 (todas las variantes incluidas) |
-| malla visible en juego | ≈ 3.300 tris |
-| draw calls por personaje | ≈ 10 (con pasada de sombra) |
-| altura de la figura | 0,60 celdas (billboard real: 0,58) |
-
-## Reglas de capa
-
-- Casco puesto → se oculta el pelo (si no, atraviesa el yelmo).
-- Peto con holgura sobre el torso (+0,2 a +0,3 de radio); si va pegado, el cuerpo asoma y parpadea.
-
-## Trampas encontradas
-
-- **El exportador glTF saca METROS.** El script está en mm: hay que escalar el modelo ×1000 al cargar.
-- **GLTFLoader deduplica nombres**: `cresta` y `cresta_1`. Emparejar quitando el sufijo `_\d+`.
-- **`rot()` gira sobre el origen del mundo**, no sobre la pieza: las orejas salían volando por eso. Se construye en local, se rota, se traslada.
-- **Una pieza sin asignar a variable desaparece**: `forma eval --scene` nombra los nodos por el nombre de variable; las expresiones sueltas caen en `result` y solo sobrevive la última.
-- **`alphaTest` sin mipmaps se come el sprite** a distancia.
-- **La cámara no puede estar dentro de un muro**: a y < 0.85 hay que quedarse dentro del pasillo o no se ve nada.
-
-## NPCs (5 tipos, mismo esqueleto)
+El bundle es lo único que cruza:
 
 ```
-python3 forja.py --npc goblin    --salida npc_goblin
-python3 forja.py --npc esqueleto --salida npc_esqueleto
-python3 forja.py --npc orco      --salida npc_orco
-python3 forja.py --npc minotauro --salida npc_minotauro
-python3 forja.py --npc balrog    --salida npc_balrog
+personajes-v0.1.0/
+├── personajes.json
+├── SHA256SUMS
+├── modelos/*.glb
+└── items/<g>/*.glb + items.json
 ```
 
-| tipo | tris | escala | rasgos |
-|---|---|---|---|
-| goblin | 3.752 | ×0,82 | orejas grandes, colmillos, cresta, daga |
-| esqueleto | 3.792 | ×0,95 | sin orejas, cuencas negras, 4 costillas, columna, espada oxidada |
-| orco | 3.752 | ×1,12 | hombros 5,05, mandíbula 1,24, colmillos, hacha |
-| minotauro | 3.776 | ×1,28 | cuernos en 2 tramos, hocico, pezuñas, cola, hacha grande |
-| balrog | 3.604 | ×1,50 | cuernos grandes, alas de membrana, ojos emisivos, hoja de fuego |
+- `gltf-validator` valida cada GLB; un error aborta el export.
+- `gltf-transform prune + dedup` es determinista; `weld`/`quantize` esperan validación visual.
+- Dos exports del mismo commit producen los mismos `SHA256SUMS`.
+- El consumidor verifica los checksums y copia los assets con su propio script.
 
-Lo que cambia entre tipos: perfil de proporciones, color de piel, rasgos
-(`orejas`, `ojo_r`, `ceja_g`, `grosor`) y el arma. La Z de las articulaciones
-NO cambia: los cinco comparten rig, así que la animación es la misma.
+## Runtime
 
-## Trampas de los sprites de NPC (aprendidas a golpes)
+`runtime/` es el núcleo de producción compartido:
 
-- El sheet `npcs.png` **sí tiene alfa**, pero cada celda trae además un fondo
-  negro opaco: en el juego se dibuja con **blending aditivo** (el negro suma
-  cero). Con blending normal salen cajas negras.
-- Las celdas de NPC son de **15×15 px**, la mitad que el jugador (32×32): en
-  pantalla van muy ampliadas y de ahí el aspecto de pegatina.
-- Recortar un frame con `texture.repeat/offset` sobre el sheet no respetó el
-  alfa; pintar el frame en un `canvas` y usar `CanvasTexture` sí.
+- `Rig`, poses, clips de ataque, equipo visible y tinte.
+- `fusionarModelo` recibe la función de fusión del host; no arrastra el cargador GLB.
+- No importa `IEntidadRPG`, `RanuraEquipo`, `EQUIPO_*`, DOM ni rutas del bundle.
+- Build determinista: `npm run runtime:build`; el consumidor vendoriza `runtime/dist/`.
 
-## Movimientos (banco `anim.html`)
+**Deuda F3b:** el banco (`Marioneta`/`anim.tpl.html`) aún no usa este núcleo; su paridad visual y de medición queda para otra ronda. `GRUPOS.md` mantiene las dos reglas mientras tanto.
 
-Cinco estados × cinco tipos, **sin clips horneados**: el estado manda y las
-articulaciones se resuelven por código. Añadir un estado es escribir código,
-no hornear un GLB.
+## Invariantes
 
-| estado | qué hace |
-|---|---|
-| quieto | respiración y balanceo, ritmo por tipo |
-| andar | ciclo de piernas + contrabalanceo de brazos, amplitud por tipo |
-| atacar | armado / golpe / vuelta, con estilo propio |
-| defender | escudo arriba, peso atrás |
-| caer | colapso con giro en el suelo |
+1. `Z`/`joints` del contrato y del rig deben coincidir; el goblin tiene su propia `Z`.
+2. Toda pieza nueva necesita grupo y pivote; si falta, desaparece sin avisar.
+3. El taller no escribe en el repo del consumidor ni asume rutas suyas.
+4. `forma` está fijado en 0.4.6; sin él no se regeneran los `.glb`.
+5. Los `.glb` del bundle se versionan; los de trabajo no.
 
-Estilos de ataque por tipo (en `ATAQUES`):
+## Documentación
 
-| tipo | ataque | ritmo |
-|---|---|---|
-| goblin | estocada | rápido (1,15) |
-| esqueleto | tajo vertical | normal (0,95) |
-| orco | hachazo lateral | pesado (0,85) |
-| minotauro | mazazo a dos manos | lento (0,70) |
-| balrog | barrido amplio | muy lento (0,62) |
-
-13 articulaciones por personaje: cadera/rodilla/tobillo y hombro/codo/muñeca
-por lado, más cuello y torso. Todos los tipos comparten la Z de las
-articulaciones, así que el mismo código anima a los cinco.
-
-### Equipo
-
-Cada NPC tiene ya las piezas de equipo como nodos independientes: casco (5
-piezas), peto, escudo y arma. Se encienden y apagan por separado. El arma es
-propia de cada tipo (daga, espada oxidada, hacha, hacha grande, hoja de fuego).
-
-Ojo con el yelmo: el del jugador le queda grande a un NPC. En el banco se
-escala 0,94 y aun así tapa la cara; por eso el visor arranca con el equipo
-apagado.
+- [`TRASPASO.md`](TRASPASO.md) — qué se pidió, qué se descartó, invariantes y pendientes.
+- [`RONDAS.md`](RONDAS.md) — registro generado con `python3 rondas.py`.
+- [`DESCARTES.md`](DESCARTES.md) — lo revertido y los fallos conocidos.
+- [`GRUPOS.md`](GRUPOS.md) — mapeo de grupos.
+- [`TOOLCHAIN.md`](TOOLCHAIN.md) — compilador y dependencias.
+- [`runtime/README.md`](runtime/README.md) — API del núcleo.
