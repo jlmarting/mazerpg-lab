@@ -1,12 +1,16 @@
 {
   "name": "mazerpg-lab-tools",
   "private": true,
-  "type": "module",
   "scripts": {
-    "validate": "node scripts/validar_glb.mjs"
+    "validate": "node scripts/validar_glb.mjs",
+    "runtime:build": "tsc -p runtime/tsconfig.json",
+    "runtime:test": "node --test runtime/test/runtime.test.mjs"
   },
   "devDependencies": {
     "@gltf-transform/cli": "4.5.1",
-    "gltf-validator": "2.0.0-dev.3.10"
+    "@types/three": "^0.187.0",
+    "gltf-validator": "2.0.0-dev.3.10",
+    "three": "^0.160.1",
+    "typescript": "^5.9.3"
   }
 }

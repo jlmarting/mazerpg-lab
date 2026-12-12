@@ -49,3 +49,15 @@ python3 exportar.py --out dist/personajes/0.1.0
 - Los `.glb` **no** se versionan en este repo (`.gitignore`); el bundle de F2 los versiona o los publica como release. Sin `forma`, los `.forma` no producen assets: la versión del compilador debe quedar fijada.
 - El compilador es GPL-3.0. Si el taller se distribuye como binario o servicio, hay que cumplir la licencia; los assets generados se revisan aparte antes de publicarlos.
 - El taller no debe depender de una instalación global: documentar y fijar la versión; el consumidor no necesita `forma`.
+
+## Runtime compartido (F3a)
+
+El núcleo TypeScript vive en `runtime/` y se compila a `runtime/dist/personajes-runtime.js` + `.d.ts`:
+
+```bash
+npm install
+npx tsc -p runtime/tsconfig.json
+node --test runtime/test/runtime.test.mjs
+```
+
+Dependencias de build: `typescript`, `three` y `@types/three` (mismas versiones que el consumidor). El runtime importa `three` como dependencia de par; no incluye cargador GLB ni `mergeGeometries`: el host inyecta la función de fusión. El build es determinista y se versiona. La demo `demo/runtime.html` lo carga como ESM junto al bundle `dist/personajes/0.1.0/`.

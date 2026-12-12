@@ -1,0 +1,22 @@
+{
+  "name": "personajes-runtime",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Núcleo determinista de personajes 3D (Rig, poses, equipo y tinte) compartido por taller y consumidores.",
+  "main": "dist/personajes-runtime.js",
+  "types": "dist/personajes-runtime.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/personajes-runtime.d.ts",
+      "import": "./dist/personajes-runtime.js"
+    }
+  },
+  "peerDependencies": {
+    "three": ">=0.160.0 <0.170.0"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "node --test test/runtime.test.mjs"
+  }
+}

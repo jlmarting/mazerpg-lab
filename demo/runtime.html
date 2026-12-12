@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Runtime compartido — taller de personajes</title>
+<style>
+  html,body{margin:0;height:100%;background:#1b212b;color:#dfe6f2;font:14px/1.4 system-ui,sans-serif;overflow:hidden}
+  #lienzo{position:fixed;inset:0}
+  #panel{position:fixed;left:12px;top:12px;background:#0f141ccc;border:1px solid #2c3849;border-radius:10px;padding:10px;max-width:380px;backdrop-filter:blur(6px)}
+  h1{font-size:13px;margin:0 0 6px;letter-spacing:.06em;text-transform:uppercase;color:#8fa6c4}
+  code{color:#cfe1ff}
+  .nota{color:#7d8ba3;font-size:12px;line-height:1.4}
+  .fila{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+  button{background:#1c2736;color:#dfe6f2;border:1px solid #33445c;border-radius:6px;padding:4px 8px;cursor:pointer;font:inherit}
+  button:hover{background:#253346}
+</style>
+</head>
+<body>
+<canvas id="lienzo"></canvas>
+<div id="panel">
+  <h1>Runtime compartido · F3a</h1>
+  <div id="estado" class="nota">Cargando runtime y bundle…</div>
+  <div class="fila">
+    <button data-estado="idle">quieto</button>
+    <button data-estado="walking">andar</button>
+    <button data-estado="attacking">atacar</button>
+    <button data-estado="defending">defender</button>
+    <button data-estado="fallen">caído</button>
+  </div>
+  <div class="nota" style="margin-top:8px">
+    Sirve el taller desde su raíz:<br><code>python3 -m http.server 8802</code><br>
+    y abre <code>http://localhost:8802/demo/runtime.html</code>.
+  </div>
+</div>
+<script type="importmap">{"imports":{
+  "three":"../node_modules/three/build/three.module.js",
+  "three/addons/":"../node_modules/three/examples/jsm/"
+}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import {
+  Rig, Z, fusionarModelo, tintar,
+} from '../runtime/dist/personajes-runtime.js';
+
+const BUNDLE = '../dist/personajes/0.1.0/';
+const BASE = 'cuerpo_m';
+const ITEMS = ['casco_acero', 'peto_acero', 'espada_acero'];
+const estado = document.getElementById('estado');
+
+const lienzo = document.getElementById('lienzo');
+const escena = new THREE.Scene();
+escena.background = new THREE.Color(0x1b212b);
+const camara = new THREE.PerspectiveCamera(35, innerWidth / innerHeight, 0.0001, 1000);
+const renderer = new THREE.WebGLRenderer({ canvas: lienzo, antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+const controles = new OrbitControls(camara, renderer.domElement);
+controles.enableDamping = true;
+
+escena.add(new THREE.HemisphereLight(0xaec4e3, 0x2a3140, 1.1));
+const dir = new THREE.DirectionalLight(0xfff0d6, 2.0);
+dir.position.set(1, 2, 1.5);
+escena.add(dir);
+escena.add(new THREE.AmbientLight(0x93a6c4, 0.35));
+
+const suelo = new THREE.Mesh(
+  new THREE.CircleGeometry(1.5, 64),
+  new THREE.MeshLambertMaterial({ color: 0x2b3446 }),
+);
+suelo.rotation.x = -Math.PI / 2;
+escena.add(suelo);
+
+const cargador = new GLTFLoader();
+const grupo = new THREE.Group();
+escena.add(grupo);
+
+/** El adaptador del taller traduce el contrato a `EsqueletoClase` y `Joints`. */
+function jointsDeContrato(j) {
+  return {
+    tobillo: j.ankle ?? Z.tobillo,
+    rodilla: j.knee ?? Z.rodilla,
+    cadera: j.hip ?? Z.cadera,
+    espina: j.spine ?? Z.espina,
+    cintura: j.waist ?? Z.cintura,
+    codo: j.elbow ?? Z.codo,
+    hombro: j.shoulder ?? Z.hombro,
+    muneca: j.wrist ?? Z.muneca,
+    cuello: j.neck ?? Z.cuello,
+  };
+}
+
+function encuadrar(alto) {
+  const centro = new THREE.Vector3(0, alto * 0.5, 0);
+  const d = alto * 1.8 / Math.tan((camara.fov * Math.PI / 180) / 2);
+  controles.target.copy(centro);
+  camara.position.set(centro.x + d * 0.08, centro.y + d * 0.10, centro.z + d);
+  controles.update();
+}
+
+let rig = null;
+let modo = 'walking';
+let t = 0;
+
+for (const boton of document.querySelectorAll('[data-estado]')) {
+  boton.addEventListener('click', () => {
+    modo = boton.dataset.estado;
+    if (rig) rig.setEstado(modo);
+  });
+}
+
+try {
+  const contrato = await (await fetch(BUNDLE + 'personajes.json')).json();
+  const base = contrato.bases[BASE];
+  if (!base) throw new Error(`el bundle no trae ${BASE}`);
+  const joints = jointsDeContrato(base.joints);
+  const esq = {
+    url: base.glb,
+    hombroX: base.shoulder_x,
+    caderaX: base.hip_x,
+    variantes: {
+      pelo: base.variants?.hair ?? 'corto',
+      nariz: base.variants?.nose ?? 'recta',
+      boca: base.variants?.mouth ?? 'neutra',
+    },
+    joints,
+  };
+
+  const cuerpo = await cargador.loadAsync(BUNDLE + base.glb);
+  for (const id of ITEMS) {
+    const item = contrato.items[id];
+    if (!item) continue;
+    const gltf = await cargador.loadAsync(BUNDLE + item.glb.m);
+    cuerpo.scene.add(gltf.scene);
+  }
+
+  // El GLB entra ×1000 y el runtime lo reparte por grupos con pivotes.
+  const proto = fusionarModelo(cuerpo.scene, esq, mergeGeometries);
+  const pintado = tintar(proto, {
+    piel: '#e0b08a', pelo: '#4a301a', torso: '#2e783c', piernas: '#5a3a2e',
+  });
+  rig = new Rig(pintado, 0.92, joints);
+  rig.aplicarEquipo({ casco: true, peto: true, escudo: false, arma: true });
+  rig.setEstado(modo);
+  grupo.add(rig.raiz);
+  encuadrar(0.92);
+  estado.textContent = `OK: runtime ${contrato.version} · ${Object.keys(proto.grupos).length} grupos · ${ITEMS.length} items`;
+} catch (e) {
+  estado.textContent = `FALLA: ${e.message}. ¿Exportaste el bundle y compilaste runtime/?`;
+  console.error(e);
+}
+
+addEventListener('resize', () => {
+  camara.aspect = innerWidth / innerHeight;
+  camara.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+let ultimo = performance.now();
+renderer.setAnimationLoop((ahora) => {
+  const dt = Math.min(0.05, Math.max(0, (ahora - ultimo) / 1000));
+  ultimo = ahora;
+  if (rig) {
+    t += dt;
+    // Paseo circular: la orientación y la cadencia salen de la velocidad real.
+    if (modo === 'walking') {
+      const x = Math.cos(t * 1.4) * 0.22;
+      const z = Math.sin(t * 1.4) * 0.22;
+      rig.raiz.position.set(x, 0, z);
+      rig.orientar(x, z);
+    } else {
+      rig.raiz.position.set(0, 0, 0);
+    }
+    rig.update(dt);
+  }
+  controles.update();
+  renderer.render(escena, camara);
+});
+</script>
+</body>
+</html>

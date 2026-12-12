@@ -1,11 +1,8 @@
 # Mapeo de grupos GLB → rig
 
-El GLB nombra cada pieza (`g/torso`, `g/cuello`, `g/thigh_l`, `g/casco_cresta`…). El rig necesita saber a qué articulación cuelga cada una. Hoy el mapeo está **duplicado** en dos sitios:
+El GLB nombra cada pieza (`g/torso`, `g/cuello`, `g/thigh_l`, `g/casco_cresta`…). El rig necesita saber a qué articulación cuelga cada una.
 
-- taller: `destino()` en `anim.tpl.html`;
-- juego: `grupoDeNodo()` en `src/render/personajes3d.ts`.
-
-F1 lo documenta; F3 lo unifica en el runtime. Este documento es la referencia para no perder piezas al mover el mapeo.
+Desde **F3a** la regla canónica vive en `runtime/src/personajes-runtime.ts` (`grupoDeNodo()`), y el juego la consume desde la copia vendorizada `src/render/runtime/`. El banco (`destino()` en `anim.tpl.html`) sigue teniendo su copia de autoría hasta F3b; si se toca una regla, hay que mantener las dos hasta que el banco migre al runtime. Este documento es la referencia para no perder piezas.
 
 ## Grupos canónicos actuales
 
@@ -25,7 +22,7 @@ F1 lo documenta; F3 lo unifica en el runtime. Este documento es la referencia pa
 
 ## Reglas por nombre
 
-Las reglas viven en `destino()` (`anim.tpl.html`) y `grupoDeNodo()` (`personajes3d.ts`); son casi idénticas. Resumen:
+Las reglas canónicas viven desde F3a en `runtime/src/personajes-runtime.ts` (`grupoDeNodo()`), consumidas por el juego desde su copia vendorizada. El banco conserva `destino()` en `anim.tpl.html` como runtime de autoría hasta F3b; son casi idénticas. Resumen:
 
 - **Lado**: el token `l`/`r` del nombre (`bota_l_suela`, `hombrera_r_lame1`, `brazal_l`).
 - **Armadura**: `hombrera_` → `homT`; `rerebrazal_` → `homAL/R`; `guantelete_` → `guantL/R`; `brazal_`/`codal_` → `bracL/R`; `quijote_`/`faldon_`/`escarcela_` → `faldL/R`; `greba_`/`rodillera_` → `grebL/R`; `bota_` → `botL/R`; `casco_` → `casco`.
@@ -38,8 +35,8 @@ Las reglas viven en `destino()` (`anim.tpl.html`) y `grupoDeNodo()` (`personajes
 
 Una pieza **sin grupo** o **sin pivote** no se dibuja y no avisa. Cualquier regla nueva debe cubrir:
 
-1. `destino()` en `anim.tpl.html`;
-2. `grupoDeNodo()` en `personajes3d.ts` (hasta F3);
+1. `grupoDeNodo()` en `runtime/src/personajes-runtime.ts` (fuente canónica);
+2. `destino()` en `anim.tpl.html` (banco de autoría, hasta F3b);
 3. un caso en `pivoteDe()` si el grupo es nuevo.
 
-El test de contrato de F1 cubre articulaciones e items; este mapeo se validará al extraer el runtime (F3). Si una pieza nueva no aparece en el banco, la causa está aquí.
+El test de contrato de F1 cubre articulaciones e items; `runtime/test/runtime.test.mjs` cubre el mapeo, pivotes y un golden de matrices. Si una pieza nueva no aparece en el banco, la causa está aquí.
