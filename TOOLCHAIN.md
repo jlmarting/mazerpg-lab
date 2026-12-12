@@ -29,6 +29,21 @@ forma eval --scene --out salida.glb fuente.forma
 
 Verificado el 2026-12-12: `hm.forma` → GLB de 328.212 bytes en ~91 ms.
 
+## Herramientas de export (F2)
+
+El bundle se construye con Node y Python:
+
+```bash
+cd ~/mazerpg-lab
+npm install
+python3 exportar.py --out dist/personajes/0.1.0
+```
+
+- **`gltf-validator`**: valida cada GLB; un error aborta el export.
+- **`@gltf-transform/cli`**: `prune` + `dedup` deterministas sobre la copia del bundle. `weld` y `quantize` quedan desactivados hasta validación visual: pueden cambiar sombreado o precisión.
+- **`SHA256SUMS`**: se calcula al final, ordenado por ruta; dos exports del mismo commit producen los mismos hashes.
+- El bundle versionado vive en `dist/personajes/0.1.0/` y **sí** se versiona (`.gitignore` lo desmarca); los GLB de trabajo de la raíz siguen ignorados.
+
 ## Notas
 
 - Los `.glb` **no** se versionan en este repo (`.gitignore`); el bundle de F2 los versiona o los publica como release. Sin `forma`, los `.forma` no producen assets: la versión del compilador debe quedar fijada.

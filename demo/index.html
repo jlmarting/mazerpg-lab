@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Demo del bundle — taller de personajes</title>
+<style>
+  html,body{margin:0;height:100%;background:#1b212b;color:#dfe6f2;font:14px/1.4 system-ui,sans-serif;overflow:hidden}
+  #lienzo{position:fixed;inset:0}
+  #panel{position:fixed;left:12px;top:12px;background:#0f141ccc;border:1px solid #2c3849;border-radius:10px;padding:10px;max-width:360px;backdrop-filter:blur(6px)}
+  h1{font-size:13px;margin:0 0 6px;letter-spacing:.06em;text-transform:uppercase;color:#8fa6c4}
+  code{color:#cfe1ff}
+  .nota{color:#7d8ba3;font-size:12px;line-height:1.35}
+</style>
+</head>
+<body>
+<canvas id="lienzo"></canvas>
+<div id="panel">
+  <h1>Bundle del taller</h1>
+  <div id="estado" class="nota">Cargando…</div>
+  <div class="nota">Sirve el taller desde su raíz:<br><code>python3 -m http.server 8802</code><br>
+  y abre <code>http://localhost:8802/demo/</code>.</div>
+</div>
+<script type="importmap">{"imports":{
+  "three":"https://unpkg.com/three@0.160.0/build/three.module.js",
+  "three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"
+}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+const BUNDLE = '../dist/personajes/0.1.0/';
+const estado = document.getElementById('estado');
+
+const lienzo = document.getElementById('lienzo');
+const escena = new THREE.Scene();
+escena.background = new THREE.Color(0x1b212b);
+const camara = new THREE.PerspectiveCamera(35, innerWidth / innerHeight, 0.0001, 1000);
+const renderer = new THREE.WebGLRenderer({ canvas: lienzo, antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+const controles = new OrbitControls(camara, renderer.domElement);
+controles.enableDamping = true;
+
+escena.add(new THREE.HemisphereLight(0xaec4e3, 0x2a3140, 1.1));
+const dir = new THREE.DirectionalLight(0xfff0d6, 2.0);
+dir.position.set(1, 2, 1.5);
+escena.add(dir);
+escena.add(new THREE.AmbientLight(0x93a6c4, 0.35));
+
+const grupo = new THREE.Group();
+escena.add(grupo);
+const cargador = new GLTFLoader();
+
+function encuadrar() {
+  const caja = new THREE.Box3().setFromObject(grupo);
+  const tam = caja.getSize(new THREE.Vector3());
+  const centro = caja.getCenter(new THREE.Vector3());
+  const alto = Math.max(tam.y, 1e-9);
+  const d = alto * 1.6 / Math.tan((camara.fov * Math.PI / 180) / 2);
+  controles.target.copy(centro);
+  camara.position.set(centro.x + d * 0.05, centro.y + d * 0.12, centro.z + d);
+  controles.update();
+  const suelo = new THREE.Mesh(
+    new THREE.CircleGeometry(Math.max(tam.x, tam.z) * 0.9, 48),
+    new THREE.MeshStandardMaterial({ color: 0x2b3446, roughness: 0.95 }),
+  );
+  suelo.rotation.x = -Math.PI / 2;
+  suelo.position.set(centro.x, caja.min.y - alto * 0.002, centro.z);
+  escena.add(suelo);
+}
+
+async function cargar(ruta) {
+  const gltf = await cargador.loadAsync(BUNDLE + ruta);
+  return gltf.scene;
+}
+
+try {
+  const contrato = await (await fetch(BUNDLE + 'personajes.json')).json();
+  const base = contrato.bases.cuerpo_m;
+  if (!base) throw new Error('el bundle no trae cuerpo_m');
+  grupo.add(await cargar(base.glb));
+  for (const id of ['casco_acero', 'peto_acero', 'espada_acero']) {
+    const item = contrato.items[id];
+    if (item) grupo.add(await cargar(item.glb.m));
+  }
+  encuadrar();
+  estado.textContent = `OK: ${contrato.version} · ${Object.keys(contrato.bases).length} bases · ${Object.keys(contrato.items).length} items`;
+} catch (e) {
+  estado.textContent = `FALLA: ${e.message}. ¿Exportaste el bundle (python3 exportar.py)?`;
+  console.error(e);
+}
+
+addEventListener('resize', () => {
+  camara.aspect = innerWidth / innerHeight;
+  camara.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+renderer.setAnimationLoop(() => {
+  controles.update();
+  renderer.render(escena, camara);
+});
+</script>
+</body>
+</html>

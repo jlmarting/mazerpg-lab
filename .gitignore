@@ -1,6 +1,11 @@
-# El banco se regenera; lo que se versiona son las fuentes y los GLB exportados.
+# Fuentes versionadas; los GLB de trabajo se regeneran.
 anim.html
-*.glb
+/*.glb
+/items/**/*.glb
 *.png
 __pycache__/
 .venv/
+node_modules/
+
+# El bundle exportado SÍ se versiona (F2): es lo que consume el juego.
+!/dist/personajes/**/*.glb

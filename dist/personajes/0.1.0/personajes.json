@@ -1,0 +1,539 @@
+{
+  "bases": {
+    "cuerpo_f": {
+      "embedded_equipment": false,
+      "gender": "f",
+      "glb": "modelos/cuerpo_f.glb",
+      "hip_x": 2.31,
+      "joints": {
+        "ankle": 1.05,
+        "chest": 19.3,
+        "chin": 20.8,
+        "crown": 26.7,
+        "elbow": 16.3,
+        "eyes": 23.9,
+        "ground": 0.0,
+        "hip": 13.9,
+        "knee": 7.6,
+        "mouth": 22.3,
+        "neck": 21.9,
+        "nose": 23.2,
+        "shoulder": 21.7,
+        "spine": 14.2,
+        "temple": 24.3,
+        "waist": 16.9,
+        "wrist": 11.9
+      },
+      "parameters": {},
+      "shoulder_x": 2.832,
+      "variants": {}
+    },
+    "cuerpo_m": {
+      "embedded_equipment": false,
+      "gender": "m",
+      "glb": "modelos/cuerpo_m.glb",
+      "hip_x": 1.872,
+      "joints": {
+        "ankle": 1.05,
+        "chest": 19.3,
+        "chin": 20.8,
+        "crown": 26.7,
+        "elbow": 16.3,
+        "eyes": 23.9,
+        "ground": 0.0,
+        "hip": 13.9,
+        "knee": 7.6,
+        "mouth": 22.3,
+        "neck": 21.9,
+        "nose": 23.2,
+        "shoulder": 21.7,
+        "spine": 14.2,
+        "temple": 24.3,
+        "waist": 16.9,
+        "wrist": 11.9
+      },
+      "parameters": {},
+      "shoulder_x": 3.475,
+      "variants": {}
+    },
+    "hf": {
+      "embedded_equipment": true,
+      "gender": "f",
+      "glb": "modelos/hf.glb",
+      "hip_x": 2.31,
+      "joints": {
+        "ankle": 1.05,
+        "chest": 19.3,
+        "chin": 20.8,
+        "crown": 26.7,
+        "elbow": 16.3,
+        "eyes": 23.9,
+        "ground": 0.0,
+        "hip": 13.9,
+        "knee": 7.6,
+        "mouth": 22.3,
+        "neck": 21.9,
+        "nose": 23.2,
+        "shoulder": 21.7,
+        "spine": 14.2,
+        "temple": 24.3,
+        "waist": 16.9,
+        "wrist": 11.9
+      },
+      "parameters": {},
+      "shoulder_x": 2.832,
+      "variants": {}
+    },
+    "hm": {
+      "embedded_equipment": true,
+      "gender": "m",
+      "glb": "modelos/hm.glb",
+      "hip_x": 1.872,
+      "joints": {
+        "ankle": 1.05,
+        "chest": 19.3,
+        "chin": 20.8,
+        "crown": 26.7,
+        "elbow": 16.3,
+        "eyes": 23.9,
+        "ground": 0.0,
+        "hip": 13.9,
+        "knee": 7.6,
+        "mouth": 22.3,
+        "neck": 21.9,
+        "nose": 23.2,
+        "shoulder": 21.7,
+        "spine": 14.2,
+        "temple": 24.3,
+        "waist": 16.9,
+        "wrist": 11.9
+      },
+      "parameters": {},
+      "shoulder_x": 3.475,
+      "variants": {}
+    },
+    "npc_balrog": {
+      "embedded_equipment": true,
+      "gender": null,
+      "glb": "modelos/npc_balrog.glb",
+      "hip_x": 2.1,
+      "joints": {
+        "ankle": 1.05,
+        "chest": 19.3,
+        "chin": 20.8,
+        "crown": 26.7,
+        "elbow": 16.3,
+        "eyes": 23.9,
+        "ground": 0.0,
+        "hip": 13.9,
+        "knee": 7.6,
+        "mouth": 22.3,
+        "neck": 21.9,
+        "nose": 23.2,
+        "shoulder": 21.7,
+        "spine": 14.2,
+        "temple": 24.3,
+        "waist": 16.9,
+        "wrist": 11.9
+      },
+      "parameters": {
+        "scale": 1.5,
+        "weapon": "espada_llama"
+      },
+      "shoulder_x": 5.376,
+      "variants": {
+        "hair": "calvo",
+        "mouth": "carnosa",
+        "nose": "ancha"
+      }
+    },
+    "npc_esqueleto": {
+      "embedded_equipment": true,
+      "gender": null,
+      "glb": "modelos/npc_esqueleto.glb",
+      "hip_x": 1.68,
+      "joints": {
+        "ankle": 1.05,
+        "chest": 19.3,
+        "chin": 20.8,
+        "crown": 26.7,
+        "elbow": 16.3,
+        "eyes": 23.9,
+        "ground": 0.0,
+        "hip": 13.9,
+        "knee": 7.6,
+        "mouth": 22.3,
+        "neck": 21.9,
+        "nose": 23.2,
+        "shoulder": 21.7,
+        "spine": 14.2,
+        "temple": 24.3,
+        "waist": 16.9,
+        "wrist": 11.9
+      },
+      "parameters": {
+        "scale": 0.95,
+        "weapon": "espada"
+      },
+      "shoulder_x": 3.408,
+      "variants": {
+        "hair": "calvo",
+        "mouth": "fina",
+        "nose": "recta"
+      }
+    },
+    "npc_goblin": {
+      "embedded_equipment": true,
+      "gender": null,
+      "glb": "modelos/npc_goblin.glb",
+      "hip_x": 1.56,
+      "joints": {
+        "ankle": 1.05,
+        "chest": 17.3,
+        "chin": 20.8,
+        "crown": 26.7,
+        "elbow": 12.9,
+        "eyes": 23.9,
+        "ground": 0.0,
+        "hip": 12.2,
+        "knee": 6.3,
+        "mouth": 22.3,
+        "neck": 19.3,
+        "nose": 23.2,
+        "shoulder": 19.1,
+        "spine": 12.5,
+        "temple": 24.3,
+        "waist": 15.4,
+        "wrist": 9.3
+      },
+      "parameters": {
+        "scale": 0.624,
+        "torso_rotation": 20.0,
+        "weapon": "daga"
+      },
+      "shoulder_x": 2.736,
+      "variants": {
+        "hair": "calvo",
+        "mouth": "carnosa",
+        "nose": "ganchuda"
+      }
+    },
+    "npc_minotauro": {
+      "embedded_equipment": true,
+      "gender": null,
+      "glb": "modelos/npc_minotauro.glb",
+      "hip_x": 2.16,
+      "joints": {
+        "ankle": 1.05,
+        "chest": 19.3,
+        "chin": 20.8,
+        "crown": 26.7,
+        "elbow": 16.3,
+        "eyes": 23.9,
+        "ground": 0.0,
+        "hip": 13.9,
+        "knee": 7.6,
+        "mouth": 22.3,
+        "neck": 21.9,
+        "nose": 23.2,
+        "shoulder": 21.7,
+        "spine": 14.2,
+        "temple": 24.3,
+        "waist": 16.9,
+        "wrist": 11.9
+      },
+      "parameters": {
+        "scale": 1.28,
+        "weapon": "hacha_grande"
+      },
+      "shoulder_x": 5.232,
+      "variants": {
+        "hair": "calvo",
+        "mouth": "carnosa",
+        "nose": "ancha"
+      }
+    },
+    "npc_orco": {
+      "embedded_equipment": true,
+      "gender": null,
+      "glb": "modelos/npc_orco.glb",
+      "hip_x": 2.13,
+      "joints": {
+        "ankle": 1.05,
+        "chest": 19.3,
+        "chin": 20.8,
+        "crown": 26.7,
+        "elbow": 16.3,
+        "eyes": 23.9,
+        "ground": 0.0,
+        "hip": 13.9,
+        "knee": 7.6,
+        "mouth": 22.3,
+        "neck": 21.9,
+        "nose": 23.2,
+        "shoulder": 21.7,
+        "spine": 14.2,
+        "temple": 24.3,
+        "waist": 16.9,
+        "wrist": 11.9
+      },
+      "parameters": {
+        "scale": 1.12,
+        "weapon": "hacha"
+      },
+      "shoulder_x": 5.232,
+      "variants": {
+        "hair": "coleta",
+        "mouth": "carnosa",
+        "nose": "ancha"
+      }
+    }
+  },
+  "forge": {
+    "compiler": "forma 0.4.6",
+    "git": "842f415"
+  },
+  "format": "glTF-2.0",
+  "items": {
+    "arco_madera": {
+      "glb": {
+        "f": "items/f/arco_madera.glb",
+        "m": "items/m/arco_madera.glb"
+      },
+      "material": "wood",
+      "pieces": 4,
+      "slot": "weapon"
+    },
+    "baston_madera": {
+      "glb": {
+        "f": "items/f/baston_madera.glb",
+        "m": "items/m/baston_madera.glb"
+      },
+      "material": "wood",
+      "pieces": 2,
+      "slot": "weapon"
+    },
+    "botas_cuero": {
+      "glb": {
+        "f": "items/f/botas_cuero.glb",
+        "m": "items/m/botas_cuero.glb"
+      },
+      "material": "leather",
+      "pieces": 8,
+      "slot": "feet"
+    },
+    "brazales_acero": {
+      "glb": {
+        "f": "items/f/brazales_acero.glb",
+        "m": "items/m/brazales_acero.glb"
+      },
+      "material": "steel",
+      "pieces": 6,
+      "slot": "arms"
+    },
+    "capirote_tela": {
+      "glb": {
+        "f": "items/f/capirote_tela.glb",
+        "m": "items/m/capirote_tela.glb"
+      },
+      "material": "cloth",
+      "pieces": 3,
+      "slot": "head"
+    },
+    "capucha_cuero": {
+      "glb": {
+        "f": "items/f/capucha_cuero.glb",
+        "m": "items/m/capucha_cuero.glb"
+      },
+      "material": "leather",
+      "pieces": 2,
+      "slot": "head"
+    },
+    "carcaj_cuero": {
+      "glb": {
+        "f": "items/f/carcaj_cuero.glb",
+        "m": "items/m/carcaj_cuero.glb"
+      },
+      "material": "leather",
+      "pieces": 4,
+      "slot": "back"
+    },
+    "casco_acero": {
+      "glb": {
+        "f": "items/f/casco_acero.glb",
+        "m": "items/m/casco_acero.glb"
+      },
+      "material": "steel",
+      "pieces": 7,
+      "slot": "head"
+    },
+    "cinturon_cuero": {
+      "glb": {
+        "f": "items/f/cinturon_cuero.glb",
+        "m": "items/m/cinturon_cuero.glb"
+      },
+      "material": "leather",
+      "pieces": 1,
+      "slot": "waist"
+    },
+    "escudo_acero": {
+      "glb": {
+        "f": "items/f/escudo_acero.glb",
+        "m": "items/m/escudo_acero.glb"
+      },
+      "material": "steel",
+      "pieces": 3,
+      "slot": "shield"
+    },
+    "espada_acero": {
+      "glb": {
+        "f": "items/f/espada_acero.glb",
+        "m": "items/m/espada_acero.glb"
+      },
+      "material": "steel",
+      "pieces": 4,
+      "slot": "weapon"
+    },
+    "espaldar_acero": {
+      "glb": {
+        "f": "items/f/espaldar_acero.glb",
+        "m": "items/m/espaldar_acero.glb"
+      },
+      "material": "steel",
+      "pieces": 3,
+      "slot": "back"
+    },
+    "falchion_acero": {
+      "glb": {
+        "f": "items/f/falchion_acero.glb",
+        "m": "items/m/falchion_acero.glb"
+      },
+      "material": "steel",
+      "pieces": 4,
+      "slot": "weapon"
+    },
+    "gambeson_tela": {
+      "glb": {
+        "f": "items/f/gambeson_tela.glb",
+        "m": "items/m/gambeson_tela.glb"
+      },
+      "material": "cloth",
+      "pieces": 5,
+      "slot": "torso"
+    },
+    "gorjal_acero": {
+      "glb": {
+        "f": "items/f/gorjal_acero.glb",
+        "m": "items/m/gorjal_acero.glb"
+      },
+      "material": "steel",
+      "pieces": 1,
+      "slot": "neck"
+    },
+    "grebas_acero": {
+      "glb": {
+        "f": "items/f/grebas_acero.glb",
+        "m": "items/m/grebas_acero.glb"
+      },
+      "material": "steel",
+      "pieces": 4,
+      "slot": "shin"
+    },
+    "guanteletes_acero": {
+      "glb": {
+        "f": "items/f/guanteletes_acero.glb",
+        "m": "items/m/guanteletes_acero.glb"
+      },
+      "material": "steel",
+      "pieces": 4,
+      "slot": "hands"
+    },
+    "hombreras_acero": {
+      "glb": {
+        "f": "items/f/hombreras_acero.glb",
+        "m": "items/m/hombreras_acero.glb"
+      },
+      "material": "steel",
+      "pieces": 6,
+      "slot": "shoulders"
+    },
+    "mochila_cuero": {
+      "glb": {
+        "f": "items/f/mochila_cuero.glb",
+        "m": "items/m/mochila_cuero.glb"
+      },
+      "material": "leather",
+      "pieces": 5,
+      "slot": "back"
+    },
+    "peto_acero": {
+      "glb": {
+        "f": "items/f/peto_acero.glb",
+        "m": "items/m/peto_acero.glb"
+      },
+      "material": "steel",
+      "pieces": 2,
+      "slot": "torso"
+    },
+    "quijotes_acero": {
+      "glb": {
+        "f": "items/f/quijotes_acero.glb",
+        "m": "items/m/quijotes_acero.glb"
+      },
+      "material": "steel",
+      "pieces": 4,
+      "slot": "thigh"
+    },
+    "rodilleras_acero": {
+      "glb": {
+        "f": "items/f/rodilleras_acero.glb",
+        "m": "items/m/rodilleras_acero.glb"
+      },
+      "material": "steel",
+      "pieces": 2,
+      "slot": "knee"
+    },
+    "tunica_tela": {
+      "glb": {
+        "f": "items/f/tunica_tela.glb",
+        "m": "items/m/tunica_tela.glb"
+      },
+      "material": "cloth",
+      "pieces": 1,
+      "slot": "torso"
+    },
+    "vaina_cuero": {
+      "glb": {
+        "f": "items/f/vaina_cuero.glb",
+        "m": "items/m/vaina_cuero.glb"
+      },
+      "material": "leather",
+      "pieces": 3,
+      "slot": "hip"
+    }
+  },
+  "joints": {
+    "barbilla": "chin",
+    "boca": "mouth",
+    "cadera": "hip",
+    "cintura": "waist",
+    "codo": "elbow",
+    "coronilla": "crown",
+    "cuello": "neck",
+    "espina": "spine",
+    "hombro": "shoulder",
+    "muneca": "wrist",
+    "nariz": "nose",
+    "ojos": "eyes",
+    "pecho": "chest",
+    "rodilla": "knee",
+    "sien": "temple",
+    "suelo": "ground",
+    "tobillo": "ankle",
+    "torso_rot": "torso_rotation"
+  },
+  "poses": {},
+  "schema": 1,
+  "units": "forja",
+  "version": "0.1.0"
+}

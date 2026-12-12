@@ -1,0 +1,146 @@
+{
+ "arco_madera": {
+  "genero": "m",
+  "glb": "items/m/arco_madera.glb",
+  "piezas": 4,
+  "ranura": "arma"
+ },
+ "baston_madera": {
+  "genero": "m",
+  "glb": "items/m/baston_madera.glb",
+  "piezas": 2,
+  "ranura": "arma"
+ },
+ "botas_cuero": {
+  "genero": "m",
+  "glb": "items/m/botas_cuero.glb",
+  "piezas": 8,
+  "ranura": "pies"
+ },
+ "brazales_acero": {
+  "genero": "m",
+  "glb": "items/m/brazales_acero.glb",
+  "piezas": 6,
+  "ranura": "brazos"
+ },
+ "capirote_tela": {
+  "genero": "m",
+  "glb": "items/m/capirote_tela.glb",
+  "piezas": 3,
+  "ranura": "cabeza"
+ },
+ "capucha_cuero": {
+  "genero": "m",
+  "glb": "items/m/capucha_cuero.glb",
+  "piezas": 2,
+  "ranura": "cabeza"
+ },
+ "carcaj_cuero": {
+  "genero": "m",
+  "glb": "items/m/carcaj_cuero.glb",
+  "piezas": 4,
+  "ranura": "espalda"
+ },
+ "casco_acero": {
+  "genero": "m",
+  "glb": "items/m/casco_acero.glb",
+  "piezas": 7,
+  "ranura": "cabeza"
+ },
+ "cinturon_cuero": {
+  "genero": "m",
+  "glb": "items/m/cinturon_cuero.glb",
+  "piezas": 1,
+  "ranura": "cintura"
+ },
+ "escudo_acero": {
+  "genero": "m",
+  "glb": "items/m/escudo_acero.glb",
+  "piezas": 3,
+  "ranura": "escudo"
+ },
+ "espada_acero": {
+  "genero": "m",
+  "glb": "items/m/espada_acero.glb",
+  "piezas": 4,
+  "ranura": "arma"
+ },
+ "espaldar_acero": {
+  "genero": "m",
+  "glb": "items/m/espaldar_acero.glb",
+  "piezas": 3,
+  "ranura": "espalda"
+ },
+ "falchion_acero": {
+  "genero": "m",
+  "glb": "items/m/falchion_acero.glb",
+  "piezas": 4,
+  "ranura": "arma"
+ },
+ "gambeson_tela": {
+  "genero": "m",
+  "glb": "items/m/gambeson_tela.glb",
+  "piezas": 5,
+  "ranura": "torso"
+ },
+ "gorjal_acero": {
+  "genero": "m",
+  "glb": "items/m/gorjal_acero.glb",
+  "piezas": 1,
+  "ranura": "cuello"
+ },
+ "grebas_acero": {
+  "genero": "m",
+  "glb": "items/m/grebas_acero.glb",
+  "piezas": 4,
+  "ranura": "espinilla"
+ },
+ "guanteletes_acero": {
+  "genero": "m",
+  "glb": "items/m/guanteletes_acero.glb",
+  "piezas": 4,
+  "ranura": "manos"
+ },
+ "hombreras_acero": {
+  "genero": "m",
+  "glb": "items/m/hombreras_acero.glb",
+  "piezas": 6,
+  "ranura": "hombros"
+ },
+ "mochila_cuero": {
+  "genero": "m",
+  "glb": "items/m/mochila_cuero.glb",
+  "piezas": 5,
+  "ranura": "espalda"
+ },
+ "peto_acero": {
+  "genero": "m",
+  "glb": "items/m/peto_acero.glb",
+  "piezas": 2,
+  "ranura": "torso"
+ },
+ "quijotes_acero": {
+  "genero": "m",
+  "glb": "items/m/quijotes_acero.glb",
+  "piezas": 4,
+  "ranura": "muslo"
+ },
+ "rodilleras_acero": {
+  "genero": "m",
+  "glb": "items/m/rodilleras_acero.glb",
+  "piezas": 2,
+  "ranura": "rodilla"
+ },
+ "tunica_tela": {
+  "genero": "m",
+  "glb": "items/m/tunica_tela.glb",
+  "piezas": 1,
+  "ranura": "torso"
+ },
+ "vaina_cuero": {
+  "genero": "m",
+  "glb": "items/m/vaina_cuero.glb",
+  "piezas": 3,
+  "ranura": "cadera"
+ }
+}

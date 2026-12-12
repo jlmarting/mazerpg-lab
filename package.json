@@ -1,0 +1,12 @@
+{
+  "name": "mazerpg-lab-tools",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "validate": "node scripts/validar_glb.mjs"
+  },
+  "devDependencies": {
+    "@gltf-transform/cli": "4.5.1",
+    "gltf-validator": "2.0.0-dev.3.10"
+  }
+}
