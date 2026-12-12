@@ -22,7 +22,7 @@
     },
     "goblin": {
       "base": "npc_goblin",
-      "viewerHeight": 0.767,
+      "viewerHeight": 0.614,
       "attack": "estocada",
       "hair": "calvo"
     },
