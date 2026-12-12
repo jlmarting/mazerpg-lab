@@ -1,0 +1,36 @@
+# Toolchain — dependencias externas del taller
+
+## `forma` (Sculta) 0.4.6
+
+| | |
+|---|---|
+| Binario | `forma` |
+| Proyecto | [`wrong-nebula/sculta`](https://github.com/wrong-nebula/sculta) |
+| Release | `v0.4.6` (2026-12-07) |
+| Licencia | GPL-3.0 |
+| Asset | `forma-linux-x86_64-musl.tar.gz` (1.496.696 bytes) |
+| sha256 del binario | `e6d845b1abe43d9f451cdbc8d310b336783b13895e4e7dd2a5cb284b6d88067b` |
+
+**Instalación** (Linux x86_64):
+
+```bash
+gh release download v0.4.6 --repo wrong-nebula/sculta \
+  --pattern 'forma-linux-x86_64-musl.tar.gz' --dir /tmp/forma
+tar -xzf /tmp/forma/forma-linux-x86_64-musl.tar.gz -C /tmp/forma
+install -m 755 /tmp/forma/forma ~/.local/bin/forma
+forma --version   # forma 0.4.6
+```
+
+**Compilación de una fuente `.forma`:**
+
+```bash
+forma eval --scene --out salida.glb fuente.forma
+```
+
+Verificado el 2026-12-12: `hm.forma` → GLB de 328.212 bytes en ~91 ms.
+
+## Notas
+
+- Los `.glb` **no** se versionan en este repo (`.gitignore`); el bundle de F2 los versiona o los publica como release. Sin `forma`, los `.forma` no producen assets: la versión del compilador debe quedar fijada.
+- El compilador es GPL-3.0. Si el taller se distribuye como binario o servicio, hay que cumplir la licencia; los assets generados se revisan aparte antes de publicarlos.
+- El taller no debe depender de una instalación global: documentar y fijar la versión; el consumidor no necesita `forma`.
