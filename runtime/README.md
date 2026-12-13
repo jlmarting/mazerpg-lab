@@ -25,25 +25,34 @@ altura y resuelve las rutas de los GLB.
 
 ```ts
 import {
-  Rig, Z, grupoDeNodo, pivoteDe, zonaDeMaterial,
-  fusionarModelo, tintar, easeOutCubic, easeInQuad, evaluarClip,
+  Rig, Z, GRUPOS, grupoDeNodo, pivoteDe, zonaDeMaterial,
+  fusionarModelo, inspeccionarPiezas, tintar,
+  EASINGS, easingDe, easeOutCubic, easeInQuad, easeSuave, evaluarClip,
 } from './dist/personajes-runtime.js';
 ```
 
-- `fusionarModelo(raiz, esqueleto, mergeGeometries)` — la función de fusión se
-  inyecta para que el runtime no arrastre el cargador ni los addons de three.
+- `fusionarModelo(raiz | raiz[], esqueleto, mergeGeometries)` — la primera raíz
+  es el cuerpo y fija las medidas (`altoMm`, `hombroMm`, `caderaMm`); el resto
+  (items) se fusiona contra ellas. La función de fusión se inyecta para que el
+  runtime no arrastre el cargador ni los addons de three.
+- `inspeccionarPiezas(raiz | raiz[], esqueleto)` — `{ sinGrupo, porVariante,
+  gruposVacios }`; `fusionarModelo` lo usa para avisar por consola.
 - `new Rig(proto, alturaDelHost, joints)` — `raiz` es el `Object3D` que el host
   coloca en su escena. `update(dt)` es la única entrada de tiempo.
 - `joint(grupo)` y `poseActual()` — introspección barata para pruebas y banco.
+- `setPose(pose)` — pinta una pose de autoría sin avanzar el reloj ni cambiar el
+  estado (la usa el banco).
 - `aplicarEquipo({ casco, peto, escudo, arma, ... })` — el host traduce sus
   ranuras a estos booleanos.
+- `EASINGS` / `easingDe(nombre)` — vocabulario de easing de los clips
+  (`lineal`, `suave`, `entrada`, `salida`).
 
 ## Build
 
 ```bash
 npm install
 npx tsc -p runtime/tsconfig.json
-node --test runtime/test/runtime.test.mjs
+node --test runtime/test/*.test.mjs
 ```
 
 Salida comprometida: `runtime/dist/personajes-runtime.js` +
@@ -58,9 +67,6 @@ ciclo, no al azar. Misma `Proto` + misma secuencia de `dt` → mismas matrices.
 
 ## Deuda de F3b
 
-- `Marioneta` (banco) no se ha reescrito: la paridad visual y de medición con
-  el banco queda para F3b.
-- La capa de clips por canales (`evaluarClip`) no está cableada al `Rig`; las
-  poses de ataque siguen siendo funciones con su propio tiempo.
-- El aviso de piezas sin grupo/pivote es parcial: `fusionarModelo` avisa si la
-  fusión falla, pero los nodos que no mapea se siguen descartando como antes.
+- `Marioneta` (banco) no se ha retirado todavía: el banco pasa al runtime en
+  T2–T3 de la ronda `20261213a-f3b-banco-runtime`.
+- La capa de clips por canales (`evaluarClip`) aún no se cablea al banco; T4.

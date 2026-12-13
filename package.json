@@ -10,7 +10,7 @@
     "demo": "python3 taller.py demo",
     "serve": "python3 taller.py serve",
     "runtime:build": "tsc -p runtime/tsconfig.json",
-    "runtime:test": "node --test runtime/test/runtime.test.mjs"
+    "runtime:test": "node --test runtime/test/*.test.mjs"
   },
   "devDependencies": {
     "@gltf-transform/cli": "4.5.1",

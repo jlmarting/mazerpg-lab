@@ -111,10 +111,10 @@ export function grupoDeNodo(nombre, variantes) {
         return !variantes || nombre.startsWith(`pelo_${variantes.pelo}__`) ? 'pelo' : null;
     }
     if (nombre.startsWith('nariz_')) {
-        return !variantes || nombre === `nariz_${variantes.nariz}` ? 'cuello' : null;
+        return !variantes?.nariz || nombre === `nariz_${variantes.nariz}` ? 'cuello' : null;
     }
     if (nombre.startsWith('boca_')) {
-        return !variantes || nombre === `boca_${variantes.boca}` ? 'cuello' : null;
+        return !variantes?.boca || nombre === `boca_${variantes.boca}` ? 'cuello' : null;
     }
     if (nombre === 'torso' || nombre.startsWith('costilla_') || nombre === 'columna'
         || nombre === 'cola' || nombre === 'borla' || nombre.startsWith('ala_'))
@@ -237,24 +237,91 @@ export function pivoteDe(grupo, proto, joints = Z) {
         default: return [0, 0, 0];
     }
 }
-/** Fusiona el GLB en un puñado de mallas, cada una relativa a su pivote. */
+/** Todos los grupos del rig, en el orden en que se montan. */
+export const GRUPOS = [
+    'pelvis', 'torso', 'cuello', 'casco', 'petoT', 'escL', 'armaR', 'vaina', 'espalda',
+    'cadL', 'cadR', 'rodL', 'rodR', 'tobL', 'tobR', 'homL', 'homR', 'codL', 'codR',
+    'munL', 'munR', 'pelo', 'homT', 'homAL', 'homAR', 'guantL', 'guantR',
+    'bracL', 'bracR', 'faldL', 'faldR', 'grebL', 'grebR', 'botL', 'botR', 'mochila',
+];
+function escenasDe(raiz) {
+    return Array.isArray(raiz) ? raiz : [raiz];
+}
+/**
+ * Un mismo nodo se registra con su nombre y con el nombre saneado (`_N` fuera):
+ * se agrupan por MESH para no fusionar dos veces ni avisar dos veces. La lista
+ * de nombres conserva el orden: primero el original, luego los alias.
+ */
+function nombresPorMalla(escenas) {
+    const porMalla = new Map();
+    const anotar = (nombre, malla) => {
+        const lista = porMalla.get(malla);
+        if (!lista) {
+            porMalla.set(malla, [nombre]);
+            return;
+        }
+        if (!lista.includes(nombre))
+            lista.push(nombre);
+    };
+    for (const escena of escenas) {
+        escena.traverse((o) => {
+            const malla = o;
+            if (!malla.isMesh)
+                return;
+            anotar(o.name, malla);
+            const limpio = o.name.replace(/_\d+$/, '');
+            if (limpio !== o.name)
+                anotar(limpio, malla);
+        });
+    }
+    return porMalla;
+}
+/** Grupo al que va una malla: el primero de sus nombres que mapee. */
+function grupoDeMalla(nombres, variantes) {
+    for (const nombre of nombres) {
+        const grupo = grupoDeNodo(nombre, variantes);
+        if (grupo)
+            return grupo;
+    }
+    return null;
+}
+/**
+ * Qué piezas no se pueden montar y qué grupos quedan vacíos. No fusiona ni
+ * toca la escena (excepto actualizar matrices). Lo usa `fusionarModelo` para
+ * avisar y el host para enseñar el informe.
+ */
+export function inspeccionarPiezas(raiz, esq) {
+    const escenas = escenasDe(raiz);
+    const mallas = nombresPorMalla(escenas);
+    const informe = { sinGrupo: [], porVariante: [], gruposVacios: [] };
+    const conGrupo = new Set();
+    for (const [malla, nombres] of mallas) {
+        const grupo = grupoDeMalla(nombres, esq.variantes);
+        if (grupo) {
+            conGrupo.add(grupo);
+            continue;
+        }
+        const nombre = malla.name || nombres[0];
+        if (/^(pelo|nariz|boca)_/.test(nombre))
+            informe.porVariante.push(nombre);
+        else
+            informe.sinGrupo.push(nombre);
+    }
+    informe.gruposVacios = GRUPOS.filter((g) => !conGrupo.has(g));
+    return informe;
+}
+/**
+ * Fusiona una o varias escenas (la primera es el cuerpo y fija las medidas) en
+ * un puñado de mallas, cada una relativa a su pivote.
+ */
 export function fusionarModelo(raiz, esq, fusionar) {
     var _a;
-    raiz.scale.setScalar(1000); // glTF exporta en metros, la forja trabaja en mm
-    raiz.updateMatrixWorld(true);
-    // Un mismo nodo se registra con su nombre y con el nombre saneado: hay que
-    // fusionarlo una sola vez o la geometría se duplica.
-    const porNombre = new Map();
-    raiz.traverse((o) => {
-        const malla = o;
-        if (!malla.isMesh)
-            return;
-        porNombre.set(o.name, malla);
-        const limpio = o.name.replace(/_\d+$/, '');
-        if (!porNombre.has(limpio))
-            porNombre.set(limpio, malla);
-    });
-    const caja = new THREE.Box3().setFromObject(raiz);
+    const escenas = escenasDe(raiz);
+    for (const escena of escenas) {
+        escena.scale.setScalar(1000); // glTF exporta en metros, la forja trabaja en mm
+        escena.updateMatrixWorld(true);
+    }
+    const caja = new THREE.Box3().setFromObject(escenas[0]);
     const proto = {
         altoMm: caja.max.y,
         hombroMm: esq.hombroX,
@@ -262,15 +329,18 @@ export function fusionarModelo(raiz, esq, fusionar) {
         grupos: {},
         zonas: {},
     };
+    const informe = inspeccionarPiezas(escenas, esq);
+    for (const nombre of informe.sinGrupo) {
+        console.warn(`personajes-runtime: pieza sin grupo: ${nombre}`);
+    }
+    for (const nombre of informe.porVariante) {
+        console.warn(`personajes-runtime: variante descartada: ${nombre}`);
+    }
     const acumulado = new Map();
-    const usadas = new Set();
-    for (const [nombre, malla] of porNombre) {
-        if (usadas.has(malla))
-            continue;
-        const grupo = grupoDeNodo(nombre, esq.variantes);
+    for (const [malla, nombres] of nombresPorMalla(escenas)) {
+        const grupo = grupoDeMalla(nombres, esq.variantes);
         if (!grupo)
             continue;
-        usadas.add(malla);
         const [px, py, pz] = pivoteDe(grupo, proto, esq.joints);
         const geo = malla.geometry.clone();
         geo.applyMatrix4(malla.matrixWorld);
@@ -356,6 +426,21 @@ export function easeOutCubic(x) {
 }
 export function easeInQuad(x) {
     return x * x;
+}
+/** Smoothstep: la curva por defecto de los clips del banco. */
+export function easeSuave(x) {
+    return x * x * (3 - 2 * x);
+}
+/** Easing por nombre, el vocabulario que usan los clips de autoría. */
+export const EASINGS = {
+    lineal: (x) => x,
+    suave: easeSuave,
+    entrada: easeInQuad,
+    salida: easeOutCubic,
+};
+/** Easing por nombre; un nombre desconocido cae a `suave`. */
+export function easingDe(nombre) {
+    return EASINGS[nombre] ?? EASINGS.suave;
 }
 /** Interpola dos poses. Los canales opcionales se mezclan como 0 si faltan. */
 export function mezclarPose(a, b, k) {
@@ -530,6 +615,14 @@ export class Rig {
     /** Copia de la pose actual, para inspección y pruebas. */
     poseActual() {
         return { ...this.pose };
+    }
+    /**
+     * Aplica una pose de autoría tal cual: no avanza el reloj ni cambia el
+     * estado. Es la puerta que usa el banco para pintar poses y clips.
+     */
+    setPose(p) {
+        this.pose = { ...p };
+        this.aplicarPose(this.pose);
     }
     setEstado(estado) {
         // El juego llama aquí en CADA fotograma: reiniciar el ataque sin comprobar

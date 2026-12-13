@@ -99,7 +99,8 @@ def test(_args: argparse.Namespace) -> int:
     run([PY, LAB / "scripts" / "test_contrato.py"])
     run(["npx", "tsc", "-p", LAB / "runtime" / "tsconfig.json"])
     run(["node", "--test", LAB / "clip_test.js", LAB / "valida_test.js"])
-    run(["node", "--test", LAB / "runtime" / "test" / "runtime.test.mjs"])
+    run(["node", "--test", LAB / "runtime" / "test" / "runtime.test.mjs",
+         LAB / "runtime" / "test" / "banco-contrato.test.mjs"])
     return 0
 
 

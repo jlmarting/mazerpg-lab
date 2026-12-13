@@ -34,11 +34,11 @@ export interface EsqueletoClase {
     readonly hombroX: number;
     /** `cadera_x = cadera × 0,60` en la forja. */
     readonly caderaX: number;
-    /** Variantes de rostro que se quedan; el resto se descarta al fusionar. */
+    /** Variantes de rostro que se quedan; las que no se declaran no filtran nada. */
     readonly variantes: {
         pelo: string;
-        nariz: string;
-        boca: string;
+        nariz?: string;
+        boca?: string;
     };
     /** Articulaciones de la base; un goblin no comparte la Z del héroe. */
     readonly joints: Joints;
@@ -78,8 +78,28 @@ export declare function grupoDeNodo(nombre: string, variantes?: EsqueletoClase['
 export declare function zonaDeMaterial(nombre: string): ZonaColor | null;
 /** Origen del pivote en mm: la X la pone el esqueleto, la Y la altura del grupo. */
 export declare function pivoteDe(grupo: GrupoRig, proto: Pick<Proto, 'hombroMm' | 'caderaMm'>, joints?: Joints): [number, number, number];
-/** Fusiona el GLB en un puñado de mallas, cada una relativa a su pivote. */
-export declare function fusionarModelo(raiz: THREE.Object3D, esq: EsqueletoClase, fusionar: FusionarGeometrias): Proto;
+/** Todos los grupos del rig, en el orden en que se montan. */
+export declare const GRUPOS: readonly GrupoRig[];
+/** Informe de piezas que el proto no puede montar; lo enseña el host. */
+export interface InformePiezas {
+    /** Nombres que no mapean a ningún grupo. */
+    sinGrupo: string[];
+    /** Nombres que solo se descartan por no ser la variante pedida. */
+    porVariante: string[];
+    /** Grupos del rig sin geometría en este modelo. */
+    gruposVacios: GrupoRig[];
+}
+/**
+ * Qué piezas no se pueden montar y qué grupos quedan vacíos. No fusiona ni
+ * toca la escena (excepto actualizar matrices). Lo usa `fusionarModelo` para
+ * avisar y el host para enseñar el informe.
+ */
+export declare function inspeccionarPiezas(raiz: THREE.Object3D | readonly THREE.Object3D[], esq: EsqueletoClase): InformePiezas;
+/**
+ * Fusiona una o varias escenas (la primera es el cuerpo y fija las medidas) en
+ * un puñado de mallas, cada una relativa a su pivote.
+ */
+export declare function fusionarModelo(raiz: THREE.Object3D | readonly THREE.Object3D[], esq: EsqueletoClase, fusionar: FusionarGeometrias): Proto;
 /**
  * Copia el proto pintando las zonas del avatar. El host decide si cachea el
  * resultado por paleta: dos personajes con el mismo aspecto comparten proto.
@@ -128,6 +148,18 @@ export interface Pose {
 }
 export declare function easeOutCubic(x: number): number;
 export declare function easeInQuad(x: number): number;
+/** Smoothstep: la curva por defecto de los clips del banco. */
+export declare function easeSuave(x: number): number;
+/** Easing por nombre, el vocabulario que usan los clips de autoría. */
+export declare const EASINGS: {
+    readonly lineal: (x: number) => number;
+    readonly suave: typeof easeSuave;
+    readonly entrada: typeof easeInQuad;
+    readonly salida: typeof easeOutCubic;
+};
+export type NombreEasing = keyof typeof EASINGS;
+/** Easing por nombre; un nombre desconocido cae a `suave`. */
+export declare function easingDe(nombre: string): FuncionEasing;
 /** Interpola dos poses. Los canales opcionales se mezclan como 0 si faltan. */
 export declare function mezclarPose(a: Pose, b: Pose, k: number): Pose;
 export type FuncionEasing = (x: number) => number;
@@ -209,6 +241,11 @@ export declare class Rig {
     joint(grupo: GrupoRig): THREE.Object3D | null;
     /** Copia de la pose actual, para inspección y pruebas. */
     poseActual(): Pose;
+    /**
+     * Aplica una pose de autoría tal cual: no avanza el reloj ni cambia el
+     * estado. Es la puerta que usa el banco para pintar poses y clips.
+     */
+    setPose(p: Pose): void;
     setEstado(estado: EstadoPersonaje): void;
     /** Mira hacia donde se mueve; si está quieto, mantiene la última orientación. */
     orientar(x: number, z: number): void;

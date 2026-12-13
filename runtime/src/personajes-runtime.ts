@@ -48,8 +48,8 @@ export interface EsqueletoClase {
   readonly hombroX: number;
   /** `cadera_x = cadera × 0,60` en la forja. */
   readonly caderaX: number;
-  /** Variantes de rostro que se quedan; el resto se descarta al fusionar. */
-  readonly variantes: { pelo: string; nariz: string; boca: string };
+  /** Variantes de rostro que se quedan; las que no se declaran no filtran nada. */
+  readonly variantes: { pelo: string; nariz?: string; boca?: string };
   /** Articulaciones de la base; un goblin no comparte la Z del héroe. */
   readonly joints: Joints;
 }
@@ -160,10 +160,10 @@ export function grupoDeNodo(
     return !variantes || nombre.startsWith(`pelo_${variantes.pelo}__`) ? 'pelo' : null;
   }
   if (nombre.startsWith('nariz_')) {
-    return !variantes || nombre === `nariz_${variantes.nariz}` ? 'cuello' : null;
+    return !variantes?.nariz || nombre === `nariz_${variantes.nariz}` ? 'cuello' : null;
   }
   if (nombre.startsWith('boca_')) {
-    return !variantes || nombre === `boca_${variantes.boca}` ? 'cuello' : null;
+    return !variantes?.boca || nombre === `boca_${variantes.boca}` ? 'cuello' : null;
   }
 
   if (nombre === 'torso' || nombre.startsWith('costilla_') || nombre === 'columna'
@@ -266,27 +266,106 @@ export function pivoteDe(
   }
 }
 
-/** Fusiona el GLB en un puñado de mallas, cada una relativa a su pivote. */
+/** Todos los grupos del rig, en el orden en que se montan. */
+export const GRUPOS: readonly GrupoRig[] = [
+  'pelvis', 'torso', 'cuello', 'casco', 'petoT', 'escL', 'armaR', 'vaina', 'espalda',
+  'cadL', 'cadR', 'rodL', 'rodR', 'tobL', 'tobR', 'homL', 'homR', 'codL', 'codR',
+  'munL', 'munR', 'pelo', 'homT', 'homAL', 'homAR', 'guantL', 'guantR',
+  'bracL', 'bracR', 'faldL', 'faldR', 'grebL', 'grebR', 'botL', 'botR', 'mochila',
+];
+
+/** Informe de piezas que el proto no puede montar; lo enseña el host. */
+export interface InformePiezas {
+  /** Nombres que no mapean a ningún grupo. */
+  sinGrupo: string[];
+  /** Nombres que solo se descartan por no ser la variante pedida. */
+  porVariante: string[];
+  /** Grupos del rig sin geometría en este modelo. */
+  gruposVacios: GrupoRig[];
+}
+
+function escenasDe(raiz: THREE.Object3D | readonly THREE.Object3D[]): readonly THREE.Object3D[] {
+  return Array.isArray(raiz) ? raiz : [raiz as THREE.Object3D];
+}
+
+/**
+ * Un mismo nodo se registra con su nombre y con el nombre saneado (`_N` fuera):
+ * se agrupan por MESH para no fusionar dos veces ni avisar dos veces. La lista
+ * de nombres conserva el orden: primero el original, luego los alias.
+ */
+function nombresPorMalla(
+  escenas: readonly THREE.Object3D[],
+): Map<THREE.Mesh, string[]> {
+  const porMalla = new Map<THREE.Mesh, string[]>();
+  const anotar = (nombre: string, malla: THREE.Mesh): void => {
+    const lista = porMalla.get(malla);
+    if (!lista) { porMalla.set(malla, [nombre]); return; }
+    if (!lista.includes(nombre)) lista.push(nombre);
+  };
+  for (const escena of escenas) {
+    escena.traverse((o) => {
+      const malla = o as THREE.Mesh;
+      if (!malla.isMesh) return;
+      anotar(o.name, malla);
+      const limpio = o.name.replace(/_\d+$/, '');
+      if (limpio !== o.name) anotar(limpio, malla);
+    });
+  }
+  return porMalla;
+}
+
+/** Grupo al que va una malla: el primero de sus nombres que mapee. */
+function grupoDeMalla(
+  nombres: readonly string[],
+  variantes: EsqueletoClase['variantes'] | undefined,
+): GrupoRig | null {
+  for (const nombre of nombres) {
+    const grupo = grupoDeNodo(nombre, variantes);
+    if (grupo) return grupo;
+  }
+  return null;
+}
+
+/**
+ * Qué piezas no se pueden montar y qué grupos quedan vacíos. No fusiona ni
+ * toca la escena (excepto actualizar matrices). Lo usa `fusionarModelo` para
+ * avisar y el host para enseñar el informe.
+ */
+export function inspeccionarPiezas(
+  raiz: THREE.Object3D | readonly THREE.Object3D[],
+  esq: EsqueletoClase,
+): InformePiezas {
+  const escenas = escenasDe(raiz);
+  const mallas = nombresPorMalla(escenas);
+  const informe: InformePiezas = { sinGrupo: [], porVariante: [], gruposVacios: [] };
+  const conGrupo = new Set<GrupoRig>();
+  for (const [malla, nombres] of mallas) {
+    const grupo = grupoDeMalla(nombres, esq.variantes);
+    if (grupo) { conGrupo.add(grupo); continue; }
+    const nombre = malla.name || nombres[0];
+    if (/^(pelo|nariz|boca)_/.test(nombre)) informe.porVariante.push(nombre);
+    else informe.sinGrupo.push(nombre);
+  }
+  informe.gruposVacios = GRUPOS.filter((g) => !conGrupo.has(g));
+  return informe;
+}
+
+/**
+ * Fusiona una o varias escenas (la primera es el cuerpo y fija las medidas) en
+ * un puñado de mallas, cada una relativa a su pivote.
+ */
 export function fusionarModelo(
-  raiz: THREE.Object3D,
+  raiz: THREE.Object3D | readonly THREE.Object3D[],
   esq: EsqueletoClase,
   fusionar: FusionarGeometrias,
 ): Proto {
-  raiz.scale.setScalar(1000); // glTF exporta en metros, la forja trabaja en mm
-  raiz.updateMatrixWorld(true);
+  const escenas = escenasDe(raiz);
+  for (const escena of escenas) {
+    escena.scale.setScalar(1000); // glTF exporta en metros, la forja trabaja en mm
+    escena.updateMatrixWorld(true);
+  }
 
-  // Un mismo nodo se registra con su nombre y con el nombre saneado: hay que
-  // fusionarlo una sola vez o la geometría se duplica.
-  const porNombre = new Map<string, THREE.Mesh>();
-  raiz.traverse((o) => {
-    const malla = o as THREE.Mesh;
-    if (!malla.isMesh) return;
-    porNombre.set(o.name, malla);
-    const limpio = o.name.replace(/_\d+$/, '');
-    if (!porNombre.has(limpio)) porNombre.set(limpio, malla);
-  });
-
-  const caja = new THREE.Box3().setFromObject(raiz);
+  const caja = new THREE.Box3().setFromObject(escenas[0]);
   const proto: Proto = {
     altoMm: caja.max.y,
     hombroMm: esq.hombroX,
@@ -295,13 +374,18 @@ export function fusionarModelo(
     zonas: {},
   };
 
+  const informe = inspeccionarPiezas(escenas, esq);
+  for (const nombre of informe.sinGrupo) {
+    console.warn(`personajes-runtime: pieza sin grupo: ${nombre}`);
+  }
+  for (const nombre of informe.porVariante) {
+    console.warn(`personajes-runtime: variante descartada: ${nombre}`);
+  }
+
   const acumulado = new Map<GrupoRig, THREE.BufferGeometry[]>();
-  const usadas = new Set<THREE.Mesh>();
-  for (const [nombre, malla] of porNombre) {
-    if (usadas.has(malla)) continue;
-    const grupo = grupoDeNodo(nombre, esq.variantes);
+  for (const [malla, nombres] of nombresPorMalla(escenas)) {
+    const grupo = grupoDeMalla(nombres, esq.variantes);
     if (!grupo) continue;
-    usadas.add(malla);
     const [px, py, pz] = pivoteDe(grupo, proto, esq.joints);
     const geo = malla.geometry.clone();
     geo.applyMatrix4(malla.matrixWorld);
@@ -421,6 +505,26 @@ export function easeOutCubic(x: number): number {
 
 export function easeInQuad(x: number): number {
   return x * x;
+}
+
+/** Smoothstep: la curva por defecto de los clips del banco. */
+export function easeSuave(x: number): number {
+  return x * x * (3 - 2 * x);
+}
+
+/** Easing por nombre, el vocabulario que usan los clips de autoría. */
+export const EASINGS = {
+  lineal: (x: number): number => x,
+  suave: easeSuave,
+  entrada: easeInQuad,
+  salida: easeOutCubic,
+} as const;
+
+export type NombreEasing = keyof typeof EASINGS;
+
+/** Easing por nombre; un nombre desconocido cae a `suave`. */
+export function easingDe(nombre: string): FuncionEasing {
+  return (EASINGS as Record<string, FuncionEasing>)[nombre] ?? EASINGS.suave;
 }
 
 /** Interpola dos poses. Los canales opcionales se mezclan como 0 si faltan. */
@@ -620,6 +724,15 @@ export class Rig {
   /** Copia de la pose actual, para inspección y pruebas. */
   poseActual(): Pose {
     return { ...this.pose };
+  }
+
+  /**
+   * Aplica una pose de autoría tal cual: no avanza el reloj ni cambia el
+   * estado. Es la puerta que usa el banco para pintar poses y clips.
+   */
+  setPose(p: Pose): void {
+    this.pose = { ...p };
+    this.aplicarPose(this.pose);
   }
 
   setEstado(estado: EstadoPersonaje): void {
