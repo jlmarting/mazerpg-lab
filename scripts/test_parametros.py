@@ -68,12 +68,22 @@ def test_leer_y_guardar_ida_y_vuelta(tmp: pathlib.Path) -> None:
         "estilo": {p["nombre"]: p["defecto"] for p in parametros.esquema() if p["grupo"] == "estilo"},
         "cara": {"pelo": "largo", "nariz": "recta", "boca": "neutra", "ojos": "marron"},
     }))
-    datos = parametros.leer(ruta)
+    datos = parametros.leer("hm", ruta)
     datos["cuerpo"]["hombros"] = 4.10
-    parametros.guardar(datos, ruta)
-    de_vuelta = parametros.leer(ruta)
+    parametros.guardar(datos, "hm", ruta)
+    de_vuelta = parametros.leer("hm", ruta)
     assert de_vuelta["cuerpo"]["hombros"] == 4.10
     assert json.loads(ruta.read_text())["cara"]["pelo"] == "largo", "guardar no debe pisar cara"
+
+
+def test_modelos_y_su_referencia(tmp: pathlib.Path) -> None:
+    """Héroe y heroína: mismos 14 parámetros, distinto fichero y distinta referencia."""
+    assert set(parametros.MODELOS) == {"hm", "hf"}
+    hm, hf = parametros.leer("hm"), parametros.leer("hf")
+    assert hm["cuerpo"]["hombros"] != hf["cuerpo"]["hombros"], "los perfiles deben diferir"
+    r_hm, r_hf = parametros.referencia("hm"), parametros.referencia("hf")
+    assert r_hm["volumen"] != r_hf["volumen"], (r_hm, r_hf)
+    assert parametros.MODELOS["hf"]["genero"] == "f"
 
 
 def test_regenerar_mide_y_pinta(tmp: pathlib.Path) -> None:
