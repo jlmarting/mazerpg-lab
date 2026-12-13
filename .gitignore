@@ -10,8 +10,9 @@ node_modules/
 # El bundle exportado SÍ se versiona (F2): es lo que consume el juego.
 !/dist/personajes/**/*.glb
 
-# Spike 20261213b: candidatos, PNG y GLB generados no se versionan.
-/spike/out/
+# Spike 20261213b: candidatos, PNG y GLB generados no se versionan
+# (out = local, out-cloud = modelo en la nube, out*-sonda = con mapa de perillas).
+/spike/out*/
 
 # Estado del banco (poses guardadas), no del taller
 poses.json
