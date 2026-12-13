@@ -73,4 +73,4 @@ python3 -m spike.test_bucle            # 3 ok
 python3 -m spike.bucle --n 3 --turnos 3
 ```
 
-Evidencia: `spike/out/bucle.json`, `spike/out/buc{i}t{turno}-{turno}.json` y `spike/out/buc{i}t{turno}.spec.json`.
+Evidencia: `spike/out/bucle.json` (trayectorias y medidas), `spike/out/buc{i}-{turno}.json` (respuesta cruda de cada turno), `spike/out/buc{i}t{turno}.spec.json` (perillas propuestas) y `spike/out/buc{i}t{turno}-torso.forma` (pieza medida).
