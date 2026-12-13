@@ -52,6 +52,7 @@ def _params_cuerpo(datos: dict, r: dict) -> dict:
         "medidas": r["medidas"],
         "watertight": r["watertight"],
         "vistas": {k: _data_uri(Path(v)) for k, v in r["vistas"].items()},
+        "modelo3d": "/preview/params.glb" if r.get("glb") else None,
     }
 
 
@@ -350,6 +351,12 @@ class Handler(BaseHTTPRequestHandler):
             return self._bytes(b"json malo", "text/plain", 400)
         if not isinstance(nuevo, dict):
             return self._bytes(b"json malo", "text/plain", 400)
+        if re.fullmatch(r"/preview/params(-[a-z]+)?\.(glb|png)", ruta):
+            f = PREVIEW / ruta.split("/")[-1]
+            if not f.is_file():
+                return self._bytes(b"no", "text/plain", 404)
+            tipo = "model/gltf-binary" if f.suffix == ".glb" else "image/png"
+            return self._bytes(f.read_bytes(), tipo)
         if ruta == "/api/params":
             import parametros
 
@@ -366,7 +373,7 @@ class Handler(BaseHTTPRequestHandler):
                 print("  parámetros guardados: hm.forma y hm.glb regenerados")
             else:
                 PREVIEW.mkdir(exist_ok=True)
-                r = parametros.regenerar(datos, PREVIEW / "params", cuerpo_solo=True)
+                r = parametros.regenerar(datos, PREVIEW / "params", cuerpo_solo=True, glb=True)
             cuerpo = {"ok": True, "guardado": guardar, **_params_cuerpo(datos, r)}
             return self._bytes(json.dumps(cuerpo, ensure_ascii=False).encode(), "application/json")
         if ruta == "/parche":
@@ -439,12 +446,18 @@ class Handler(BaseHTTPRequestHandler):
             if not estatico:
                 return self._bytes(b"falta demo/index.html", "text/plain", 500)
             return self._bytes(*estatico)
+        if re.fullmatch(r"/preview/params(-[a-z]+)?\.(glb|png)", ruta):
+            f = PREVIEW / ruta.split("/")[-1]
+            if not f.is_file():
+                return self._bytes(b"no", "text/plain", 404)
+            tipo = "model/gltf-binary" if f.suffix == ".glb" else "image/png"
+            return self._bytes(f.read_bytes(), tipo)
         if ruta == "/api/params":
             import parametros
 
             datos = parametros.leer()
             PREVIEW.mkdir(exist_ok=True)
-            r = parametros.regenerar(datos, PREVIEW / "params", cuerpo_solo=True)
+            r = parametros.regenerar(datos, PREVIEW / "params", cuerpo_solo=True, glb=True)
             return self._bytes(json.dumps(_params_cuerpo(datos, r), ensure_ascii=False).encode(),
                                "application/json; charset=utf-8")
         if ruta == "/api/contract":

@@ -136,12 +136,11 @@
                         max-height:100vh; overflow:auto; padding:18px 20px 26px; }
   #panel-params .cols{ display:grid; grid-template-columns:minmax(340px,1fr) minmax(420px,1.15fr);
                        gap:26px; align-items:start; }
-  #panel-params .col-der .vistas{ grid-template-columns:1fr 1fr; }
-  #panel-params .col-der .vistas figure.grande{ grid-column:1/3; }
-  #panel-params .col-der .vistas img{ max-height:340px; object-fit:contain; }
+  #panel-params .col-der .vistas img{ max-height:220px; object-fit:contain; }
   @media (max-width:900px){ #panel-params .cols{ grid-template-columns:1fr; } }
   body.modo-params .panel:not(#panel-params){ display:none !important; }
-  body.modo-params #hud{ display:none !important; }
+  body.modo-params #hud,
+  body.modo-params #mani-panel{ display:none !important; }   /* el maniquí del Estudio no pinta nada aquí */
   body.modo-params #foot,
   body.modo-params #btn-alambre,
   body.modo-params #btn-nudos{ display:none !important; }
@@ -171,6 +170,14 @@
   #panel-params .prow.inactivo{ opacity:.45; }
   #panel-params .vistas{ display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
   #panel-params .vistas figure{ margin:0; }
+  #panel-params .visor{ position:relative; height:400px; margin:0 0 10px;
+                        border:1px solid rgba(127,127,127,.25); border-radius:6px;
+                        background:#f7f6f2; overflow:hidden; }
+  #panel-params .visor canvas{ display:block; width:100%; height:100%; }
+  #panel-params .visor .pista{ position:absolute; left:8px; bottom:6px; margin:0;
+                               font-size:10.5px; color:#5b6773; background:rgba(255,255,255,.75);
+                               padding:1px 6px; border-radius:3px; }
+  #panel-params .vistas{ grid-template-columns:repeat(3,1fr); }
   #panel-params .vistas img{ width:100%; display:block; border-radius:4px; background:#f7f6f2;
                               border:1px solid rgba(127,127,127,.25); }
   #panel-params .vistas figcaption{ font-size:10.5px; color:var(--dim); text-align:center;
@@ -228,29 +235,37 @@
     </div>
   </div>
   <div class="panel" id="panel-params" style="display:none">
-    <h2>Parámetros de la forja</h2>
-    <p class="quien">Estás editando el <b>cuerpo del héroe</b> (<code>params.json</code>). Las imágenes son <b>ese cuerpo</b>; el Estudio no se toca hasta que guardes. <a href="/banco" style="white-space:nowrap">Ver el personaje montado ↗</a></p>
+    <h2>Ajustes del cuerpo</h2>
+    <p class="quien">Estás editando el <b>cuerpo del héroe</b> (<code>params.json</code>). La vista 3D y las
+      imágenes son ese cuerpo; el Estudio no se toca hasta que guardes.
+      <a href="/banco" style="white-space:nowrap">Ver el personaje montado ↗</a></p>
     <details class="ayuda">
       <summary>¿Qué es esto y cómo se usa? (4 líneas)</summary>
       <div class="cuerpo">
-        · Cada control es una <b>perilla</b> de <code>forja.py</code>: un número del que sale la geometría.
-        Al moverla, la pieza se vuelve a forjar y se mide sola.<br>
-        · Las tres imágenes son el <b>cuerpo sin equipo</b> (frontal, superior y lateral izquierda) con los valores que tienes ahora; el Estudio lo enseña vestido.<br>
-        · La tabla compara tu pieza con el <b>torso de referencia</b> (el que ya está en el Estudio).<br>
-        · <b>Guardar y cocinar</b> escribe <code>params.json</code> y regenera <code>hm.glb</code>. Hasta que no lo pulsas, nada se guarda.
+        · Cada control es un <b>parámetro</b> de <code>forja.py</code>: un número del que sale la geometría.
+        Al moverlo, el cuerpo se reconstruye y se mide solo.<br>
+        · La vista 3D se puede girar (arrastra) y acercar (rueda). Las tres imágenes son las vistas
+        frontal, superior y lateral izquierda del mismo cuerpo.<br>
+        · La tabla compara tu torso con el <b>torso de referencia</b> (el que ya está en el Estudio).<br>
+        · <b>Guardar y actualizar el modelo</b> escribe <code>params.json</code> y reconstruye
+        <code>hm.glb</code>. Hasta que no lo pulsas, nada se guarda.
       </div>
     </details>
 
     <div class="cols">
       <div class="col-izq">
         <div class="bloque">
-          <h3>Perillas · <span style="text-transform:none;letter-spacing:0">al mover una, se forja y se mide sola</span></h3>
+          <h3>Parámetros del cuerpo</h3>
           <div id="params-campos"></div>
         </div>
       </div>
       <div class="col-der">
         <div class="bloque">
           <h3>El cuerpo con estos valores <span style="text-transform:none;letter-spacing:0">(sin equipo: el equipo taparía el torso)</span></h3>
+          <div class="visor">
+            <canvas id="params-3d"></canvas>
+            <p class="pista">arrastra para girar · rueda para acercar</p>
+          </div>
           <div class="vistas" id="params-vistas"></div>
         </div>
         <div class="bloque">
@@ -258,8 +273,8 @@
           <table class="med" id="params-medidas"></table>
         </div>
         <div class="acciones">
-          <button id="params-guardar" title="Escribe params.json y regenera hm.glb">Guardar y cocinar</button>
-          <button id="params-descartar" title="Vuelve a los valores guardados, sin tocar nada">Descartar cambios</button>
+          <button id="params-guardar" title="Escribe params.json y reconstruye hm.glb">Guardar y actualizar el modelo</button>
+          <button id="params-descartar" title="Vuelve a los valores guardados, sin tocar nada">Deshacer cambios</button>
         </div>
         <div id="params-estado"></div>
         <p id="params-estudio" style="display:none"></p>
@@ -3097,14 +3112,20 @@ window.__anim.Clip = (typeof Clip !== 'undefined') ? Clip : null;
     if (d.esquema && !esquema.length) pintarFormulario(d);
     valores = d.valores;
     const nombres = { front: 'FRENTE', top: 'ARRIBA', left: 'LADO IZQ.' };
+    if (d.modelo3d) {
+      // El visor 3D es un módulo aparte: puede no haber arrancado todavía.
+      // Se deja el último URL en window para que lo recoja al iniciar.
+      window.__paramsModelo = d.modelo3d;
+      window.dispatchEvent(new CustomEvent('params:modelo', { detail: { url: d.modelo3d } }));
+    }
     vistasEl.innerHTML = ['front', 'top', 'left'].map((k) =>
-      `<figure class="${k === 'front' ? 'grande' : ''}"><img src="${d.vistas[k]}" alt="vista ${nombres[k]}">
+      `<figure><img src="${d.vistas[k]}" alt="vista ${nombres[k]}">
         <figcaption>${nombres[k]}</figcaption></figure>`).join('');
     pintarMedidas(d);
   }
 
   async function enviar(guardar) {
-    estado(guardar ? 'guardando y cociendo…' : 'forjando y midiendo…');
+    estado(guardar ? 'guardando y reconstruyendo el modelo…' : 'reconstruyendo y midiendo…');
     try {
       const r = await fetch('/api/params', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -3114,12 +3135,12 @@ window.__anim.Clip = (typeof Clip !== 'undefined') ? Clip : null;
       if (!r.ok) { estado('error: ' + (d.errores || []).join('; ')); return; }
       pintar(d);
       if (guardar) {
-        estado('guardado: params.json actualizado y hm.glb cocinado.');
+        estado('guardado: params.json actualizado y hm.glb reconstruido.');
         estudioEl.style.display = 'block';
-        estudioEl.innerHTML = 'El 3D del Estudio ya tiene la pieza nueva: ' +
-          '<a href="/banco">recargar el Estudio</a> para verla en 3D.';
+        estudioEl.innerHTML = 'El Estudio ya tiene el modelo nuevo: ' +
+          '<a href="/banco">abrir el Estudio</a> (con equipo).';
       } else {
-        estado('medido. Nada guardado todavía: pulsa «Guardar y cocinar» si te vale.');
+        estado('medido. Nada guardado todavía: pulsa «Guardar y actualizar el modelo» si te vale.');
       }
     } catch (e) { estado('fallo de red: ' + e.message); }
   }
@@ -3152,6 +3173,91 @@ window.__anim.Clip = (typeof Clip !== 'undefined') ? Clip : null;
     } catch (e) { estado('fallo de red: ' + e.message); }
   }
   cargar();
+})();
+</script>
+<script type="module">
+// Vista 3D del editor de parámetros: carga el GLB del preview y deja girarlo.
+// Va aparte del script del formulario para que este siga siendo testeable sin three.
+(() => {
+  const p = new URLSearchParams(location.search);
+  if (p.get('modo') !== 'parametros') return;
+  const canvas = document.getElementById('params-3d');
+  if (!canvas) return;
+
+  let THREE, OrbitControls, GLTFLoader;
+  let escena, camara, controlador, renderer, modelo = null, cargando = false, pendiente = null;
+
+  async function iniciar() {
+    THREE = await import('three');
+    ({ OrbitControls } = await import('three/addons/controls/OrbitControls.js'));
+    ({ GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js'));
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    escena = new THREE.Scene();
+    escena.background = new THREE.Color(0xf7f6f2);
+    camara = new THREE.PerspectiveCamera(32, 1, 0.01, 2000);
+    controlador = new OrbitControls(camara, canvas);
+    controlador.enableDamping = true;
+    controlador.dampingFactor = 0.08;
+    controlador.target.set(0, 0.9, 0);
+    escena.add(new THREE.HemisphereLight(0xffffff, 0x555566, 2.4));
+    const sol = new THREE.DirectionalLight(0xffffff, 1.7);
+    sol.position.set(2, 5, 4);
+    escena.add(sol);
+    const relleno = new THREE.DirectionalLight(0xffffff, 0.6);
+    relleno.position.set(-3, 2, -4);
+    escena.add(relleno);
+    redimensionar();
+    new ResizeObserver(redimensionar).observe(canvas);
+    renderer.setAnimationLoop(() => { controlador.update(); renderer.render(escena, camara); });
+    if (window.__paramsModelo) cargar(window.__paramsModelo + '?v=' + Date.now());
+    else if (pendiente) cargar(pendiente);
+  }
+
+  function redimensionar() {
+    const w = canvas.clientWidth || 480, h = canvas.clientHeight || 400;
+    renderer.setSize(w, h, false);
+    camara.aspect = w / h;
+    camara.updateProjectionMatrix();
+  }
+
+  async function cargar(url) {
+    if (!renderer) { pendiente = url; return; }
+    if (cargando) { pendiente = url; return; }
+    cargando = true;
+    try {
+      const gltf = await new GLTFLoader().loadAsync(url);
+      if (modelo) {
+        escena.remove(modelo);
+        modelo.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
+      }
+      modelo = gltf.scene;
+      escena.add(modelo);
+      const caja = new THREE.Box3().setFromObject(modelo);
+      const tam = new THREE.Vector3(); caja.getSize(tam);
+      const centro = new THREE.Vector3(); caja.getCenter(centro);
+      const alto = tam.y || 1;
+      controlador.target.copy(centro);
+      // distancia para que quepa el cuerpo entero con margen (FOV 32°)
+      const dist = alto * 2.15;
+      camara.position.set(centro.x + dist * 0.30, centro.y + alto * 0.05, centro.z + dist);
+      camara.near = alto / 200; camara.far = alto * 40;
+      camara.updateProjectionMatrix();
+      controlador.update();
+    } catch (e) {
+      console.error('visor 3D:', e);
+    } finally {
+      cargando = false;
+      if (pendiente && pendiente !== url) { const u = pendiente; pendiente = null; cargar(u); }
+      else pendiente = null;
+    }
+  }
+
+  window.addEventListener('params:modelo', (ev) => {
+    const url = (ev.detail || {}).url;
+    if (url) cargar(url + '?v=' + Date.now());
+  });
+  iniciar().catch((e) => console.error('visor 3D no arranca:', e));
 })();
 </script>
 </body>

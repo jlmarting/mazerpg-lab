@@ -188,7 +188,7 @@ def guardar(datos: dict, ruta: str | pathlib.Path | None = None) -> pathlib.Path
 
 
 def regenerar(datos: dict, destino: str | pathlib.Path, genero: str = "m",
-              cuerpo_solo: bool = False) -> dict:
+              cuerpo_solo: bool = False, glb: bool = False) -> dict:
     """Forja en subproceso, mide con `forma eval --strict` y pinta las 3 vistas.
 
     `cuerpo_solo` sirve para el preview del editor: el equipo rígido tapa el
@@ -238,12 +238,20 @@ def regenerar(datos: dict, destino: str | pathlib.Path, genero: str = "m",
         )
         if out.exists():
             vistas[v] = str(out)
-    return {
+    salida = {
         "forma": str(forma),
         "medidas": medidas,
         "vistas": vistas,
         "watertight": all(m["watertight"] for m in medidas.values()) if medidas else False,
     }
+    if glb:
+        destino_glb = destino.with_suffix(".glb")
+        subprocess.run(
+            compilador.comando("eval", "--scene", "--out", str(destino_glb), str(forma)),
+            capture_output=True, text=True,
+        )
+        salida["glb"] = str(destino_glb) if destino_glb.exists() else None
+    return salida
 
 
 def main(argv: list[str]) -> int:
