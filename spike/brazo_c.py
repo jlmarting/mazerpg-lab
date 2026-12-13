@@ -116,22 +116,23 @@ def main(argv: list[str]) -> int:
         return 0 if len(nombres) == 4 else 1
     n = int(argv[argv.index("--n") + 1]) if "--n" in argv else 3
     desde = int(argv[argv.index("--desde") + 1]) if "--desde" in argv else 1
-    filas = correr(n) if desde == 1 else correr_rango(desde, n)
+    filas = correr_rango(desde, n)
     tabla.imprimir(filas)
     print(f"\nguardado en {tabla.guardar('c', filas)}")
     return 0
 
 
 def correr_rango(desde: int, hasta: int) -> list[dict]:
-    """Repite solo los intentos `desde..hasta` (para no repetir los ya medidos)."""
-    previas = []
+    """Repite solo los intentos `desde..hasta`; conserva los de fuera del rango."""
     ruta = tabla.OUT / "c.json"
-    if ruta.exists():
-        previas = json.loads(ruta.read_text())
+    previas = json.loads(ruta.read_text()) if ruta.exists() else []
     nuevas = []
     for i in range(desde, hasta + 1):
-        nuevas.extend(correr_un_intento(i))
-    return [f for f in previas if f["intento"] < desde] + nuevas
+        nuevas.append(correr_un_intento(i))
+    return sorted(
+        [f for f in previas if not (desde <= f["intento"] <= hasta)] + nuevas,
+        key=lambda f: f["intento"],
+    )
 
 
 if __name__ == "__main__":
