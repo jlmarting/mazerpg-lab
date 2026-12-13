@@ -366,7 +366,7 @@ class Handler(BaseHTTPRequestHandler):
                 print("  parámetros guardados: hm.forma y hm.glb regenerados")
             else:
                 PREVIEW.mkdir(exist_ok=True)
-                r = parametros.regenerar(datos, PREVIEW / "params")
+                r = parametros.regenerar(datos, PREVIEW / "params", cuerpo_solo=True)
             cuerpo = {"ok": True, "guardado": guardar, **_params_cuerpo(datos, r)}
             return self._bytes(json.dumps(cuerpo, ensure_ascii=False).encode(), "application/json")
         if ruta == "/parche":
@@ -444,7 +444,7 @@ class Handler(BaseHTTPRequestHandler):
 
             datos = parametros.leer()
             PREVIEW.mkdir(exist_ok=True)
-            r = parametros.regenerar(datos, PREVIEW / "params")
+            r = parametros.regenerar(datos, PREVIEW / "params", cuerpo_solo=True)
             return self._bytes(json.dumps(_params_cuerpo(datos, r), ensure_ascii=False).encode(),
                                "application/json; charset=utf-8")
         if ruta == "/api/contract":

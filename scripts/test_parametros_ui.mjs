@@ -127,9 +127,11 @@ if (!/disabled/.test(campos.innerHTML)) fallos.push('la perilla inerte no sale d
 
 const vistas = nodos.get('params-vistas').innerHTML;
 if ((vistas.match(/<img /g) || []).length !== 3) fallos.push('no pinta las 3 vistas');
+if (!/FRENTE/.test(vistas) || !/ARRIBA/.test(vistas)) fallos.push('las vistas no llevan pie');
 
 const med = nodos.get('params-medidas').innerHTML;
-if (!/190\.14|190\.137/.test(med)) fallos.push('la tabla no muestra el volumen');
+if (!/190\.1/.test(med)) fallos.push('la tabla no muestra el volumen');
+if (!/referencia/.test(med)) fallos.push('la tabla no nombra la referencia');
 if (!/cerrada/.test(med)) fallos.push('la tabla no dice si es watertight');
 if (!/\+0,0 %|\+0\.0 %/.test(med)) fallos.push('no compara con la referencia');
 

@@ -127,24 +127,59 @@
   #panel-obj .vnorm.mal{ color:#ffb07a; }
 
   /* ---------------- editor de parámetros (modo=parametros) ---------------- */
+  /* La columna normal es de 320 px (botones). El editor necesita aire: 14
+     perillas, tres vistas y una tabla. */
+  body.modo-params #ui{ width:min(620px, 56vw); max-height:calc(100% - 24px); }
   body.modo-params .panel:not(#panel-params){ display:none !important; }
-  #panel-params{ max-height:78vh; overflow:auto; }
-  #panel-params .pnota{ font-size:11.5px; opacity:.7; line-height:1.35; margin:0 0 8px; }
-  #panel-params .prow{ display:grid; grid-template-columns:1fr auto; gap:1px 8px;
-                       padding:5px 0; border-bottom:1px solid rgba(127,127,127,.16); }
+  body.modo-params #hud{ display:none !important; }
+  body.modo-params #foot,
+  body.modo-params #btn-alambre,
+  body.modo-params #btn-nudos{ display:none !important; }
+  #panel-params{ padding:14px 16px 16px; }
+  #panel-params h2{ font-size:13px; }
+  #panel-params .quien{ font-size:12.5px; line-height:1.45; margin:0 0 10px; color:var(--fg); }
+  #panel-params .quien b{ color:#8fb8ff; }
+  #panel-params details.ayuda{ margin:0 0 12px; padding:0; border:0; background:transparent; }
+  #panel-params details.ayuda summary{ cursor:pointer; font-size:12px; color:var(--dim); }
+  #panel-params details.ayuda .cuerpo{ font-size:12px; line-height:1.5; color:var(--dim); padding:6px 0 0 14px; }
+  #panel-params details.ayuda code{ font-size:11.5px; }
+  #panel-params .bloque{ margin:0 0 14px; }
+  #panel-params .bloque h3{ margin:0 0 6px; font-size:11px; letter-spacing:.1em;
+                            text-transform:uppercase; color:var(--dim); font-weight:600; }
+  #panel-params .prow{ display:grid; grid-template-columns:1fr 76px 42px; gap:1px 8px;
+                       padding:6px 0; border-bottom:1px solid rgba(127,127,127,.16); }
   #panel-params .pnom{ font-weight:600; font-size:12.5px; }
-  #panel-params .peje{ font-size:10.5px; opacity:.7; text-align:right; letter-spacing:.02em; }
-  #panel-params input[type=range]{ grid-column:1/2; width:100%; margin:2px 0; }
-  #panel-params output{ grid-column:2/3; font-size:11.5px; font-variant-numeric:tabular-nums;
-                        text-align:right; opacity:.85; }
-  #panel-params .pdesc{ grid-column:1/3; font-size:10.5px; opacity:.62; line-height:1.3; }
+  #panel-params .pgrupo{ font-size:9.5px; letter-spacing:.08em; text-transform:uppercase;
+                         color:var(--dim); border:1px solid var(--line); border-radius:3px;
+                         padding:0 4px; margin-left:6px; vertical-align:1px; }
+  #panel-params .peje{ font-size:10.5px; opacity:.75; text-align:right; letter-spacing:.02em;
+                       grid-column:2/4; }
+  #panel-params input[type=range]{ grid-column:1/3; width:100%; margin:3px 0; }
+  #panel-params output{ grid-column:3/4; font-size:12px; font-variant-numeric:tabular-nums;
+                        text-align:right; }
+  #panel-params .pdesc{ grid-column:1/4; font-size:10.5px; opacity:.62; line-height:1.35; }
   #panel-params .prow.inactivo{ opacity:.45; }
-  #panel-params .vistas{ display:grid; grid-template-columns:repeat(3,1fr); gap:5px; margin:8px 0 6px; }
-  #panel-params .vistas img{ width:100%; border-radius:3px; background:#fff; }
-  #panel-params table.med{ width:100%; font-size:11.5px; border-collapse:collapse; }
-  #panel-params table.med td{ padding:2px 3px; border-bottom:1px solid rgba(127,127,127,.14); }
-  #panel-params table.med td.ok{ color:#63c98a; } #panel-params table.med td.mal{ color:#e0937f; }
-  #panel-params .acciones{ display:flex; gap:6px; margin:8px 0 4px; }
+  #panel-params .vistas{ display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+  #panel-params .vistas figure{ margin:0; }
+  #panel-params .vistas img{ width:100%; display:block; border-radius:4px; background:#fff; }
+  #panel-params .vistas figcaption{ font-size:10.5px; color:var(--dim); text-align:center;
+                                    letter-spacing:.08em; margin-top:3px; }
+  #panel-params table.med{ width:100%; font-size:12px; border-collapse:collapse; }
+  #panel-params table.med th{ text-align:left; font-size:10px; letter-spacing:.08em;
+                              text-transform:uppercase; color:var(--dim); font-weight:600;
+                              padding:0 4px 4px; border-bottom:1px solid rgba(127,127,127,.3); }
+  #panel-params table.med td{ padding:3px 4px; border-bottom:1px solid rgba(127,127,127,.14); }
+  #panel-params table.med td.n{ font-variant-numeric:tabular-nums; text-align:right; }
+  #panel-params table.med td.ok{ color:#63c98a; text-align:right; }
+  #panel-params table.med td.mal{ color:#e0937f; text-align:right; }
+  #panel-params .acciones{ display:flex; gap:8px; margin:10px 0 6px; position:sticky;
+                           bottom:-16px; padding:10px 0 6px; background:rgba(16,20,28,.97);
+                           border-top:1px solid var(--line); }
+  #panel-params .acciones button{ flex:1 1 auto; font-size:13px; padding:7px 10px; }
+  #panel-params #params-guardar{ background:#1d3a2b; border-color:#2f6b4c; }
+  #panel-params #params-estado{ font-size:12px; min-height:1.2em; color:var(--dim); }
+  #panel-params #params-estudio{ font-size:12px; }
+
 </style>
 </head>
 <body>
@@ -182,18 +217,41 @@
     </div>
   </div>
   <div class="panel" id="panel-params" style="display:none">
-    <h2>Parámetros de forja</h2>
-    <p class="pnota">Cada perilla con su eje. Al mover una, la pieza se regenera y se mide.
-      <b>Guardar</b> escribe <code>params.json</code> y cuece <code>hm.forma</code>/<code>hm.glb</code>.</p>
-    <div id="params-campos"></div>
-    <div class="acciones">
-      <button id="params-guardar" title="Escribe params.json y regenera el GLB">Guardar y cocinar</button>
-      <button id="params-descartar" title="Vuelve a los valores guardados">Descartar</button>
+    <h2>Parámetros de la forja</h2>
+    <p class="quien">Estás editando el <b>cuerpo del héroe</b> (<code>params.json</code>). Las imágenes de
+      abajo son <b>esa pieza</b>, no la escena del Estudio.</p>
+    <details class="ayuda">
+      <summary>¿Qué es esto y cómo se usa? (4 líneas)</summary>
+      <div class="cuerpo">
+        · Cada control es una <b>perilla</b> de <code>forja.py</code>: un número del que sale la geometría.
+        Al moverla, la pieza se vuelve a forjar y se mide sola.<br>
+        · Las tres imágenes son el <b>cuerpo sin equipo</b> (frontal, superior y lateral izquierda) con los valores que tienes ahora; el Estudio lo enseña vestido.<br>
+        · La tabla compara tu pieza con el <b>torso de referencia</b> (el que ya está en el Estudio).<br>
+        · <b>Guardar y cocinar</b> escribe <code>params.json</code> y regenera <code>hm.glb</code>. Hasta que no lo pulsas, nada se guarda.
+      </div>
+    </details>
+
+    <div class="bloque">
+      <h3>El cuerpo con estos valores <span style="text-transform:none;letter-spacing:0">(sin equipo: el equipo taparía el torso)</span></h3>
+      <div class="vistas" id="params-vistas"></div>
     </div>
-    <div id="params-estado" class="pnota"></div>
-    <div class="vistas" id="params-vistas"></div>
-    <table class="med" id="params-medidas"></table>
-    <p class="pnota" id="params-estudio" style="display:none"></p>
+
+    <div class="bloque">
+      <h3>Tu torso frente al de referencia</h3>
+      <table class="med" id="params-medidas"></table>
+    </div>
+
+    <div class="bloque">
+      <h3>Perillas · <span style="text-transform:none;letter-spacing:0">al mover una, se forja y se mide sola</span></h3>
+      <div id="params-campos"></div>
+    </div>
+
+    <div class="acciones">
+      <button id="params-guardar" title="Escribe params.json y regenera hm.glb">Guardar y cocinar</button>
+      <button id="params-descartar" title="Vuelve a los valores guardados, sin tocar nada">Descartar cambios</button>
+    </div>
+    <div id="params-estado"></div>
+    <p id="params-estudio" style="display:none"></p>
   </div>
   <div class="panel" id="panel-obj" style="display:none">
     <h2>Objeto suelto</h2>
@@ -2978,13 +3036,13 @@ window.__anim.Clip = (typeof Clip !== 'undefined') ? Clip : null;
       fila.className = 'prow' + (x.activo ? '' : ' inactivo');
       const v = valores[x.grupo][x.nombre];
       fila.innerHTML = `
-        <span class="pnom">${x.nombre}${x.activo ? '' : ' · sin efecto'}</span>
+        <span class="pnom">${x.nombre}<span class="pgrupo">${x.grupo}</span>${x.activo ? '' : ' · sin efecto'}</span>
         <span class="peje">${x.eje}</span>
         <input type="range" id="${clave(x)}" min="${x.rango[0]}" max="${x.rango[1]}"
                step="0.01" value="${v}" aria-label="${x.clave} (${x.eje})"
                ${x.activo ? '' : 'disabled'}>
         <output for="${clave(x)}">${v.toFixed(2)}</output>
-        <span class="pdesc">${x.descripcion}</span>`;
+        <span class="pdesc">rango ${x.rango[0]}–${x.rango[1]} · ${x.descripcion}</span>`;
       campos.appendChild(fila);
       const input = fila.querySelector('input');
       const out = fila.querySelector('output');
@@ -3000,29 +3058,40 @@ window.__anim.Clip = (typeof Clip !== 'undefined') ? Clip : null;
   function pintarMedidas(d) {
     const t = (d.medidas || {}).torso;
     if (!t) { medEl.innerHTML = '<tr><td>sin medida del torso</td></tr>'; return; }
-    const dif = (a, b) => {
+    const celda = (a, b) => {
       const pct = 100 * (a - b) / b;
       const clase = Math.abs(pct) <= 5 ? 'ok' : 'mal';
       return `<td class="${clase}">${pct >= 0 ? '+' : ''}${pct.toFixed(1)} %</td>`;
     };
     medEl.innerHTML = `
-      <tr><td>volumen</td><td>${t.volumen.toFixed(2)}</td>${dif(t.volumen, REF.volumen)}</tr>
-      <tr><td>ancho</td><td>${t.size[0].toFixed(2)}</td>${dif(t.size[0], REF.size[0])}</tr>
-      <tr><td>profundidad</td><td>${t.size[1].toFixed(2)}</td>${dif(t.size[1], REF.size[1])}</tr>
-      <tr><td>alto</td><td>${t.size[2].toFixed(2)}</td>${dif(t.size[2], REF.size[2])}</tr>
-      <tr><td>agua / genus</td><td colspan="2">${t.watertight ? 'cerrada' : '<b>CON AGUJEROS</b>'} · ${t.genus}</td></tr>`;
+      <thead><tr><th>medida</th><th style="text-align:right">tu pieza</th>
+        <th style="text-align:right">referencia</th><th style="text-align:right">desvío</th></tr></thead>
+      <tbody>
+        <tr><td>volumen</td><td class="n">${t.volumen.toFixed(1)}</td>
+            <td class="n">${REF.volumen.toFixed(1)}</td>${celda(t.volumen, REF.volumen)}</tr>
+        <tr><td>ancho</td><td class="n">${t.size[0].toFixed(2)}</td>
+            <td class="n">${REF.size[0].toFixed(2)}</td>${celda(t.size[0], REF.size[0])}</tr>
+        <tr><td>profundidad</td><td class="n">${t.size[1].toFixed(2)}</td>
+            <td class="n">${REF.size[1].toFixed(2)}</td>${celda(t.size[1], REF.size[1])}</tr>
+        <tr><td>alto</td><td class="n">${t.size[2].toFixed(2)}</td>
+            <td class="n">${REF.size[2].toFixed(2)}</td>${celda(t.size[2], REF.size[2])}</tr>
+        <tr><td>malla</td><td colspan="3" class="${t.watertight ? 'ok' : 'mal'}"
+            style="text-align:left">${t.watertight ? 'cerrada (sin agujeros)' : 'CON AGUJEROS'} · genus ${t.genus}</td></tr>
+      </tbody>`;
   }
 
   function pintar(d) {
     if (d.esquema && !esquema.length) pintarFormulario(d);
     valores = d.valores;
+    const nombres = { front: 'FRENTE', top: 'ARRIBA', left: 'LADO IZQ.' };
     vistasEl.innerHTML = ['front', 'top', 'left'].map((k) =>
-      `<img src="${d.vistas[k]}" alt="vista ${k}" title="vista ${k}">`).join('');
+      `<figure><img src="${d.vistas[k]}" alt="vista ${nombres[k]}">
+        <figcaption>${nombres[k]}</figcaption></figure>`).join('');
     pintarMedidas(d);
   }
 
   async function enviar(guardar) {
-    estado(guardar ? 'guardando…' : 'midiendo…');
+    estado(guardar ? 'guardando y cociendo…' : 'forjando y midiendo…');
     try {
       const r = await fetch('/api/params', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -3032,12 +3101,12 @@ window.__anim.Clip = (typeof Clip !== 'undefined') ? Clip : null;
       if (!r.ok) { estado('error: ' + (d.errores || []).join('; ')); return; }
       pintar(d);
       if (guardar) {
-        estado('guardado y cocinado');
+        estado('guardado: params.json actualizado y hm.glb cocinado.');
         estudioEl.style.display = 'block';
         estudioEl.innerHTML = 'El 3D del Estudio ya tiene la pieza nueva: ' +
-          '<a href="/banco">recargar el Estudio</a>.';
+          '<a href="/banco">recargar el Estudio</a> para verla en 3D.';
       } else {
-        estado('medido (sin guardar)');
+        estado('medido. Nada guardado todavía: pulsa «Guardar y cocinar» si te vale.');
       }
     } catch (e) { estado('fallo de red: ' + e.message); }
   }
@@ -3049,6 +3118,18 @@ window.__anim.Clip = (typeof Clip !== 'undefined') ? Clip : null;
 
   async function cargar() {
     estado('cargando…');
+    // ?sync=1: petición síncrona, solo para capturas headless (el navegador
+    // dispara la foto al terminar el load, antes de que resuelva un fetch).
+    if (p.get('sync') === '1') {
+      try {
+        const xhr = new XMLHttpRequest();
+        xhr.open('GET', '/api/params', false);
+        xhr.send(null);
+        const d = JSON.parse(xhr.responseText);
+        pintarFormulario(d); pintar(d); estado('');
+      } catch (e) { estado('fallo: ' + e.message); }
+      return;
+    }
     try {
       const r = await fetch('/api/params');
       if (!r.ok) { estado('el servidor no expone /api/params'); return; }

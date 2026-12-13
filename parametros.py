@@ -185,16 +185,22 @@ def guardar(datos: dict, ruta: str | pathlib.Path | None = None) -> pathlib.Path
     return ruta
 
 
-def regenerar(datos: dict, destino: str | pathlib.Path, genero: str = "m") -> dict:
-    """Forja en subproceso, mide con `forma eval --strict` y pinta las 3 vistas."""
+def regenerar(datos: dict, destino: str | pathlib.Path, genero: str = "m",
+              cuerpo_solo: bool = False) -> dict:
+    """Forja en subproceso, mide con `forma eval --strict` y pinta las 3 vistas.
+
+    `cuerpo_solo` sirve para el preview del editor: el equipo rígido tapa el
+    torso y no deja ver el efecto de `pecho`, `hombros`, etc. Al guardar se
+    cuece con equipo, que es lo que se entrega.
+    """
     destino = pathlib.Path(destino)
     destino.parent.mkdir(parents=True, exist_ok=True)
     spec = destino.with_suffix(".spec.json")
     spec.write_text(json.dumps({"genero": genero, **datos}))
-    r = subprocess.run(
-        [PY, "forja.py", "--genero", genero, "--spec", str(spec), "--salida", str(destino)],
-        cwd=str(LAB), capture_output=True, text=True,
-    )
+    orden = [PY, "forja.py", "--genero", genero, "--spec", str(spec), "--salida", str(destino)]
+    if cuerpo_solo:
+        orden.append("--cuerpo-solo")
+    r = subprocess.run(orden, cwd=str(LAB), capture_output=True, text=True)
     if r.returncode != 0:
         raise RuntimeError(f"la forja falló: {(r.stderr or r.stdout).strip()[-400:]}")
     forma = destino.with_suffix(".forma")
@@ -219,8 +225,12 @@ def regenerar(datos: dict, destino: str | pathlib.Path, genero: str = "m") -> di
     vistas = {}
     for v in VISTAS:
         out = destino.with_name(f"{destino.name}-{v}.png")
+        # `--scene`: sin él, `forma render` pinta SOLO la última pieza modificada
+        # (el banco lo hace así para objetos sueltos). Aquí se quiere el
+        # personaje entero, que es lo que se está editando.
         subprocess.run(
-            compilador.comando("render", "--view", v, "--size", "512", "--out", str(out), str(forma)),
+            compilador.comando("render", "--scene", "--view", v, "--size", "512",
+                               "--out", str(out), str(forma)),
             capture_output=True, text=True,
         )
         if out.exists():
