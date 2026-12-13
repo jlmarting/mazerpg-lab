@@ -84,6 +84,29 @@ Petición (palabras del usuario) → qué se hizo → medida que lo prueba.
 - Loop agéntico (`20261213a`) y editor por parámetros con viewports: propuestas para otra ronda.
 - App unificada: `python3 taller.py serve` → Estudio, Objetos, Runtime y Contrato.
 
+## Medición 2026-12-13: ¿parámetros o Sculta-Pipe?
+
+Dos experimentos seguidos, con artefactos y datos en `spike/` (no tocan bundle ni juego). Informes: `spike/informe.md` y `spike/informe-bucle.md`.
+
+**1. Reproducir el `torso` por tres vías** (3 intentos cada una, `qwen3:4b` local):
+
+| vía | válidos | coste medio | mejor IoU frontal |
+|---|---:|---:|---:|
+| perillas de `forja.py` | **3/3** | 6.411 tok · 101 s | 0,812 |
+| Sculta-Pipe a mano | **0/3** | 8.192 tok (truncado) | — |
+| Sculta-Pipe + gramática GBNF en el enunciado + `sculta-mcp` | **0/3** | 22.159 tok · 502 s | — |
+
+**Decisión: la receta se queda en `forja.py`.** El modelo no domina el vocabulario del lenguaje (inventa `ellipse`, `translate`, `sample`, `circle`, `material`, ninguna en `forma spec`) y, con la gramática y el compilador a mano, falla en semántica (`revolve` circular para un torso elíptico, coordenadas ×1000). Único que compila: las perillas.
+
+**2. ¿Cierra el bucle de medida lo que falló a ciegas?** Mismo brazo de perillas, 3 intentos × 3 turnos, devolviendo al modelo sus cifras medidas: **0/3 cumple el criterio** (IoU ≥ 0,95 y volumen ±5 %). Mejora un arranque malo (error 57,66 → 0,25) y **hunde uno bueno** (el turno 1 era el mejor; la realimentación devuelve al fallo alturas→radios, de forma determinista). Coste: 22.680 tok · 395 s por intento.
+
+**Consecuencias para el taller:**
+
+- `patches/` sigue fuera de la ruta de producto: el editor de `20261213b` es un **formulario de perillas** con preview y cocina del GLB.
+- Un bucle agéntico (`20261213a`) necesita **memoria del mejor candidato, rechazo de regresiones y reintento del turno inválido**; reenviar la última medida no converge.
+- El fallo «alturas `Z` como radios» es sistemático en modelos pequeños: la documentación de cada perilla en el formulario no es cosmética.
+- Medir con `forma`: `eval --json --strict` da volumen, bbox, watertight y genus por pieza; `render` **autoencuadra y no tiene alpha** (la silueta se saca por umbral y la comparación se normaliza por bbox).
+
 ## Pendiente, con la decisión que hace falta
 
 | tema | qué falta | decisión abierta |

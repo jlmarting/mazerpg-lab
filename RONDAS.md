@@ -10,12 +10,6 @@ consumidor para la vista mezclada; el taller no depende de esa ruta.
 
 | cuando | repo | commit | qué | cifra medida |
 |---|---|---|---|---|
-| 09 23:14 | lab | `af443a4` | docs: registro de rondas generado desde git, los dos repos en orden |  |
-| 09 23:14 | lab | `19dc56b` | docs: lo descartado y por que, y los fallos conocidos sin arreglar |  |
-| 09 23:17 | lab | `aae40bf` | docs: traspaso — peticiones, invariantes y pendientes para retomar en frio |  |
-| 09 23:56 | lab | `3d81664` | anim: clips de claves con tiempo y easing — el muelle deja de ser la animacion | 0..duracion y lectura del tiempo; API __anim.clip para medir. Con clip activo la |
-| 10 00:06 | lab | `8565b2d` | anim: validador de movimiento — mide patinaje, suelo, flotacion y centro de masa | Marioneta. Contraste con `__anim.clip.nudo()` en el banco: 135 contrastes |
-| 10 00:16 | lab | `dcab151` | anim: moonwalk en bucle — el deslizamiento intencionado se MIDE, no se perdona | `deslizamiento` en el FORMATO: [[t0,t1],...] o {izq:[[..]], der:[[..]]}. |
 | 12 18:26 | lab | `219a26c` | docs(toolchain): fija forma 0.4.6 (sculta) y el comando de compilación |  |
 | 12 18:32 | lab | `1a0f018` | feat(contrato): contrato genérico en inglés y perfil de demo |  |
 | 12 18:33 | lab | `842f415` | fix(demo): conserva la altura de visor del goblin (0,614), no la del consumidor |  |
@@ -24,5 +18,25 @@ consumidor para la vista mezclada; el taller no depende de esa ruta.
 | 12 19:05 | lab | `41a81d9` | feat(cli): taller.py, README independiente y rondas sin consumidor (F4) |  |
 | 12 19:06 | lab | `c424764` | feat(cli): contract admite --out para builds limpios |  |
 | 12 19:09 | lab | `b0e79da` | docs(traspaso): F5 archivado y F3b pendiente |  |
+| 12 19:09 | lab | `7919fd2` | docs(traspaso): regenera RONDAS con F4/F5 |  |
+| 13 10:10 | lab | `a6256d8` | feat(app): app unificada con pestañas, runtime, bundle e items (F4.1) |  |
+| 13 10:25 | lab | `2987ad6` | feat(app): estudio y objetos como vistas; retira bundle/items/contrato |  |
+| 13 10:42 | lab | `9e6ba45` | feat(objetos): oculta quién, vértices verdes y contrato legible |  |
+| 13 10:43 | lab | `d136028` | fix(app): contrato usa módulo para el await de carga |  |
+| 13 11:00 | lab | `16fad22` | docs: cierre de ronda y GLB cocinado (sin parches en cliente) |  |
+| 13 11:11 | lab | `0ab0b88` | feat(runtime): contrato para el banco (inspect, multi-raíz, setPose, easings) |  |
+| 13 11:13 | lab | `981760b` | refactor(banco): proto por el runtime (mapeo, pivotes, fusión e inspección) |  |
+| 13 11:16 | lab | `a8ceba6` | chore(app): el serve anuncia Estudio, Objetos, Runtime y Contrato |  |
+| 13 11:16 | lab | `bd12148` | refactor(banco): pose y equipo por el Rig; fuera el esqueleto propio |  |
+| 13 11:17 | lab | `c556875` | refactor(clips): un solo muestreador, el del runtime |  |
+| 13 11:18 | lab | `bed46a6` | test(paridad): golden poses × equipo y docs del banco sobre el runtime |  |
+| 13 11:31 | lab | `5324cc9` | fix(banco): los estados animan (imports de poses y control del maniquí) |  |
+| 13 11:46 | lab | `a634394` | feat(sitio): publica el lab en GitHub Pages desde docs/ | - El importmap de demo/ pasa de node_modules/three a unpkg 0.160.0 al |
+| 13 16:21 | lab | `80879b8` | refactor(toolchain): acepta `sculta` y `forma` y documenta el rename | `forma-3d` queda deprecado a favor de `sculta-3d` y la documentación usa |
+| 13 17:31 | lab | `caab521` | test(spike): arnés de medida de pieza con IoU normalizada por bbox |  |
+| 13 18:07 | lab | `a0563f8` | feat(spike): brief común, cliente ollama, MCP y los tres brazos |  |
+| 13 18:36 | lab | `4c4b367` | docs(spike): informe con veredicto y tabla reproducible; corrige correr_rango |  |
+| 13 18:38 | lab | `6416fc7` | test(bucle): error compuesto y bucle de realimentación de medida |  |
+| 13 18:58 | lab | `036e597` | docs(bucle): informe con resultado, regresión reproducida y límites |  |
 
-(14 taller, 0 consumidor) en los últimos 3 días.
+(28 taller, 0 consumidor) en los últimos 3 días.
