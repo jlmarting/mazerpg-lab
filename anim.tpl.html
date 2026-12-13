@@ -31,6 +31,9 @@
   #foot{position:absolute;left:50%;transform:translateX(-50%);bottom:10px;font-size:15px;color:var(--dim);
         background:rgba(16,20,28,.85);border:1px solid var(--line);border-radius:16px;padding:6px 14px;
         max-width:calc(100% - 28px);text-align:center;line-height:1.35}
+  #errores{position:absolute;left:12px;bottom:12px;max-width:56%;max-height:38vh;overflow:auto;
+           background:#4a1414;color:#ffe9e9;border:1px solid #a33;border-radius:8px;
+           padding:8px 10px;font:13px/1.4 ui-monospace,monospace;white-space:pre-wrap;z-index:9}
   .sep{height:1px;background:var(--line);margin:7px 0}
 
   .row.comb { display:flex; align-items:center; gap:6px; margin:3px 0; }
@@ -303,6 +306,7 @@
 </div>
 
 <div id="foot">las articulaciones son procedurales: no hay clips horneados, el estado manda</div>
+<div id="errores" hidden></div>
 
 <script type="importmap">__IMPORTMAP__</script>
 <script type="module">
@@ -312,6 +316,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as PR from 'personajes-runtime';
 import { esqueletoDe, construir, informePiezas, resumenPiezas } from 'banco/proto';
+import { ATAQUES, POSE_QUIETA, mezclar, poseCompleta, BAILES, BACHATA } from 'banco/poses';
 
 const NPC = __NPC__;
 const CUERPOS = __CUERPOS__;
@@ -319,8 +324,17 @@ const CUERPOS = __CUERPOS__;
 /* El banco se carga módulos asíncronos: un fallo dentro de una promesa se
    perdía en silencio y la escena quedaba vacía sin decir por qué. */
 window.__errores = [];
-addEventListener('error', e => window.__errores.push(String(e.message)));
-addEventListener('unhandledrejection', e => window.__errores.push('promesa: ' + String(e.reason)));   // cuerpos sin equipo
+/* El fallo dentro de una promesa se perdía en silencio y la escena quedaba
+   negra sin decir por qué: además de la consola, se enseña en pantalla. */
+function avisoError(txt){
+  window.__errores.push(String(txt));
+  const el = document.getElementById('errores');
+  if (!el) return;
+  el.hidden = false;
+  el.textContent = (el.textContent ? el.textContent + '\n' : '') + String(txt);
+}
+addEventListener('error', e => avisoError(e.message || e.error));
+addEventListener('unhandledrejection', e => avisoError('promesa: ' + String(e.reason)));   // cuerpos sin equipo
 const ITEMS = __ITEMS__;       // items por género: id -> {ranura, glb}
 
 // Entrada virtual: la combinación no tiene un GLB fijo — se monta al vuelo con
@@ -372,7 +386,7 @@ const rejilla = new THREE.GridHelper(24, 48, 0x9aa5bd, 0x5f6a80);
 rejilla.position.y = 0.002; scene.add(rejilla);
 
 // ---------------------------------------------------------------- proto
-const MAT_SKIN = () => new THREE.MeshStandardMaterial({vertexColors:true, roughness:0.76, metalness:0.10});
+const easeOutCubic = PR.easeOutCubic;
 let VARIANTES = { pelo: 'corto' };
 
 /* El proto lo fusiona el runtime; aquí solo se cuenta lo que no pudo montar. */
@@ -387,51 +401,9 @@ function avisarPiezas(escenas, esq){
 }
 
 // ---------------------------------------------------------------- estilos de ataque
-const ATAQUES = {
-  estocada:  { nombre:'estocada',     ritmo:1.15, cuerpo:0.10, brazo:-0.55, ante:-1.55, giro:0.10, dosManos:false, paso:0.55 },
-  tajo:      { nombre:'tajo vertical',ritmo:0.95, cuerpo:0.16, brazo:-2.05, ante:-0.30, giro:0.05, dosManos:false, paso:0.30 },
-  lateral:   { nombre:'hachazo',      ritmo:0.85, cuerpo:0.22, brazo:-1.10, ante:-0.55, giro:0.85, dosManos:false, paso:0.40 },
-  mazazo:    { nombre:'mazazo',       ritmo:0.70, cuerpo:0.30, brazo:-2.45, ante:-0.20, giro:0.40, dosManos:true,  paso:0.25 },
-  barrido:   { nombre:'barrido',      ritmo:0.62, cuerpo:0.26, brazo:-0.30, ante:-0.90, giro:1.15, dosManos:true,  paso:0.45 }
-};
-
-const POSE_BASE = {
-  cadL:0, cadR:0, rodL:0, rodR:0, tobL:0, tobR:0,
-  homLx:0, homLz:-0.30, homRx:0, homRz:0.16, codL:-0.42, codR:-0.90,
-  torsoX:0, torsoY:0, torsoZ:0, bob:0, sway:0
-};
-const POSE_QUIETA = POSE_BASE;
 window.POSE_NEUTRA = POSE_QUIETA;   // el editor de poses lee el mismo objeto
-function mezclar(a, b, k){ const o = {}; for (const c in a) o[c] = (a[c]||0) + ((b[c]||0)-(a[c]||0))*k; if (b.munR === undefined) o.munR = a.munR; o.giroL = (a.giroL||0) + ((b.giroL||0)-(a.giroL||0))*k; o.giroLz = (a.giroLz||0) + ((b.giroLz||0)-(a.giroLz||0))*k; o.hoja = b.hoja; return o; }
 
-// Pose completa a partir de los canales de un clip: lo que el clip no trae
-// vale lo de POSE_BASE (y munR -2,19, que es el reposo implicito de aplicar()).
-// Sin esto, `mezclar` rellenaria con 0 y el cross-fade arrancaria con un salto.
-const POSE_CLIP = { ...POSE_QUIETA, munR: -2.19, giroL: 0, giroLz: 0 };
-function poseCompleta(p) {
-  const o = { ...POSE_CLIP };
-  if (p) for (const k in p) if (p[k] !== undefined) o[k] = p[k];
-  return o;
-}
-const easeOutCubic = x => 1 - Math.pow(1-x, 3);
-const easeInQuad   = x => x*x;
-
-// Espejo de una pose de baile: izquierda<->derecha, y los canales laterales
-// (z, giro, balanceo) cambian de signo. munR no se espeja: la espada sigue en
-// la mano derecha.
-function espejoBaile(p) {
-  return {
-    cadL: p.cadR, cadR: p.cadL, cadLz: -p.cadRz, cadRz: -p.cadLz,
-    rodL: p.rodR, rodR: p.rodL, tobL: p.tobR, tobR: p.tobL,
-    homLx: p.homRx, homRx: p.homLx, homLz: -p.homRz, homRz: -p.homLz,
-    codL: p.codR, codR: p.codL,
-    torsoX: p.torsoX, torsoY: -p.torsoY, torsoZ: -p.torsoZ,
-    bob: p.bob || 0, sway: -p.sway, caida: 0,
-    munR: p.munR, cuelloX: p.cuelloX,
-  };
-}
-
-class Marioneta {
+class Actor {
   constructor(tipo, proto, escala) {
     this.tipo = tipo; this.estado = 'idle'; this.t = 0; this.fase = 0; this.atk = 0; this.tFall = 0;
     // si el manifiesto no trae ataque (p. ej. servir.py antiguo), el banco
@@ -443,89 +415,23 @@ class Marioneta {
     this.equipo = { arma: true, escudo: false };
     this.clavePorte = '';
     this.velPaso = 2.6;
-    this.root = new THREE.Group();
-    // El proto del runtime mide en mm; el visor del banco mide 0,60 × escala.
-    this.root.scale.setScalar(0.60 * escala / proto.altoMm);
-
-    const P = (x,y,z,parent) => { const g = new THREE.Group(); g.position.set(x,y,z); parent.add(g); return g; };
-    const put = (piv, key) => {
-      const g = proto.grupos[key]; if (!g) return null;
-      const m = new THREE.Mesh(g, MAT_SKIN());
-      m.castShadow = true; m.receiveShadow = true;
-      piv.add(m); return m;
-    };
-    const J = NPC[tipo].joints;
-    const R = this.root;
-    // Eje del tronco: la espina (junta lumbar), 0,3 sobre la cadera. Tiene que
-    // ir en PAREJA con la tabla `orig` de construir(): si se mueve una sola,
-    // el tronco salta 2,7 unidades.
-    const zE = J.z.espina != null ? J.z.espina : J.z.cadera + 0.30;
-
-    // cuerpo → pelvis → {piernas, torso → {brazos, cuello}}, igual que el juego
-    this.cuerpo = P(0,0,0,R);
-    this.pelvis = P(0, J.z.cadera, 0, this.cuerpo);
-    put(this.pelvis, 'pelvis');
-
-    this.torso = P(0, zE - J.z.cadera, 0, this.pelvis);
-    this.mTorso = put(this.torso,'torso');
-    this.peto = put(this.torso,'petoT');
-    this.espaldaG = P(0, 0, 0, this.torso);
-    put(this.espaldaG, 'espalda');
-
-    this.homT = put(this.torso,'homT');
-    this.mochilaP = put(this.torso,'mochila');
-    this.cuello = P(0, J.z.cuello - zE, 0, this.torso);
-    put(this.cuello,'cuello');
-    this.casco = put(this.cuello,'casco');
-    this.peloG = put(this.cuello,'pelo');
-    if (this.casco) this.casco.scale.setScalar(0.94);
-
-    this.vainaG = P(0, 0, 0, this.pelvis);
-    put(this.vainaG, 'vaina');
-
-    this.cadL = P(-J.cadera_x, 0, 0, this.pelvis); this.cadR = P(J.cadera_x, 0, 0, this.pelvis);
-    this.rodL = P(0, J.z.rodilla - J.z.cadera, 0, this.cadL);
-    this.rodR = P(0, J.z.rodilla - J.z.cadera, 0, this.cadR);
-    this.tobL = P(0, J.z.tobillo - J.z.rodilla, 0, this.rodL);
-    this.tobR = P(0, J.z.tobillo - J.z.rodilla, 0, this.rodR);
-    put(this.cadL,'cadL'); put(this.cadR,'cadR');
-    put(this.rodL,'rodL'); put(this.rodR,'rodR');
-    put(this.tobL,'tobL'); put(this.tobR,'tobR');
-    this.faldL = put(this.cadL,'faldL'); this.faldR = put(this.cadR,'faldR');
-    this.grebL = put(this.rodL,'grebL'); this.grebR = put(this.rodR,'grebR');
-    this.botL = put(this.tobL,'botL'); this.botR = put(this.tobR,'botR');
-    this.pies = [];
-    for (const g of [this.tobL, this.tobR]) {
-      const malla = g.children.find(o => o.isMesh);
-      if (malla) { malla.geometry.computeBoundingBox(); this.pies.push({grupo: g, malla}); }
-    }
-
-    this.homL = P(-J.hombro_x, J.z.hombro - zE, 0, this.torso);
-    this.homR = P(J.hombro_x, J.z.hombro - zE, 0, this.torso);
-    this.codL = P(0, J.z.codo - J.z.hombro, 0, this.homL);
-    this.codR = P(0, J.z.codo - J.z.hombro, 0, this.homR);
-    this.munL = P(0, J.z.muneca - J.z.codo, 0, this.codL);
-    this.munR = P(0, J.z.muneca - J.z.codo, 0, this.codR);
-    put(this.homL,'homL'); put(this.homR,'homR');
-    put(this.codL,'codL'); put(this.codR,'codR');
-    this.bracL = put(this.codL,'bracL'); this.bracR = put(this.codR,'bracR');
-    this.homAL = put(this.homL,'homAL'); this.homAR = put(this.homR,'homAR');
-    this.manoL = put(this.munL,'munL');
-    this.manoR = put(this.munR,'munR');
-    this.guantL = put(this.munL,'guantL'); this.guantR = put(this.munR,'guantR');
-    this.escudoG = P(0, 0, 0, this.munL);   // grupo propio: gira el escudo, no el brazo
-    this.escudo = put(this.escudoG,'escL');
-    this.armaG = P(0, 0, 0, this.munR);
-    this.armaG.rotation.x = 0.30;           // positiva = hoja hacia atrás: no barre el suelo
-    this.armaP = put(this.armaG,'armaR');
-
+    // Esqueleto, pivotes y aplicación de pose: los pone el runtime compartido.
+    // El banco genera la pose, mueve la cámara y enciende/apaga piezas.
+    this.rig = new PR.Rig(proto, 0.60 * escala, NPC[tipo].joints.z);
+    this.root = this.rig.raiz;
+    this.mallas = {};
+    this.root.traverse(o => {
+      if (o.isMesh && o.name.startsWith('rig:')) this.mallas[o.name.slice(4)] = o;
+    });
+    // Ajuste de autoría: el casco del banco se montaba al 94 %.
+    if (this.mallas.casco) this.mallas.casco.scale.setScalar(0.94);
     this.aplicarEquipo();
   }
 
   setEstado(e) {
     if (e === this.estado) return;
     if (this.estado === 'dance' || this.estado === 'bachata') {   // el baile mueve la raíz
-      this.armaG.visible = true;
+      if (this.mallas.armaR) this.mallas.armaR.visible = true;
       this.root.position.x = 0; this.root.position.z = 0; this.root.rotation.x = 0; this.root.rotation.y = 0;
     }
     this.estado = e; this.t = 0; this.atk = 0; this.tFall = 0;
@@ -535,17 +441,33 @@ class Marioneta {
 
   aplicarEquipo() {
     this.equipo = { arma: EQUIPO.arma, escudo: EQUIPO.escudo };
-    if (this.peto) this.peto.visible = EQUIPO.peto;
-    if (this.casco) this.casco.visible = EQUIPO.casco;
+    const m = this.mallas, vis = (g, on) => { if (m[g]) m[g].visible = on; };
+    vis('petoT', EQUIPO.peto);
+    vis('casco', EQUIPO.casco);
     // El pelo solo se oculta con el casco CERRADO. Un capirote o una capucha van
-  // al mismo grupo de la cabeza y no deben dejar al personaje calvo.
-  if (this.peloG) this.peloG.visible = !(EQUIPO.casco && EQUIPO.cascoCierra !== false);
-    if (this.escudo) this.escudo.visible = EQUIPO.escudo;
-    if (this.armaP) this.armaP.visible = EQUIPO.arma;
+    // al mismo grupo de la cabeza y no deben dejar al personaje calvo.
+    vis('pelo', !(EQUIPO.casco && EQUIPO.cascoCierra !== false));
     for (const k of ['homT','homAL','homAR','guantL','guantR','bracL','bracR','faldL','faldR','grebL','grebR','botL','botR']) {
-      if (this[k]) this[k].visible = EQUIPO.armadura;
+      vis(k, EQUIPO.armadura);
     }
-    if (this.mochilaP) this.mochilaP.visible = EQUIPO.mochila;
+    vis('mochila', EQUIPO.mochila);
+    this.aplicarPorte(true);
+  }
+
+  /** Arma, vaina, escudo y espalda: dependen del estado, del equipo y del clip. */
+  aplicarPorte(forzar) {
+    const clave = this.estado + '|' + EQUIPO.arma + '|' + EQUIPO.escudo + '|'
+                + !!this.clip + '|' + !!EQUIPO.sinVaina;
+    if (!forzar && clave === this.clavePorte) return;
+    this.clavePorte = clave;
+    const peleando = this.estado === 'attacking' || this.estado === 'defending';
+    const m = this.mallas;
+    // sin vaina no hay dónde guardar el arma: se queda en la mano.
+    // Con un clip de acción activo el arma también va en la mano.
+    if (m.armaR) m.armaR.visible = EQUIPO.arma && (peleando || EQUIPO.sinVaina === true || !!this.clip);
+    if (m.vaina) m.vaina.visible = EQUIPO.arma && !peleando && !this.clip;
+    if (m.espalda) m.espalda.visible = EQUIPO.escudo && !peleando;
+    if (m.escL) m.escL.visible = EQUIPO.escudo && peleando;
   }
 
   update(dt, dtReal) {
@@ -614,24 +536,8 @@ class Marioneta {
 
   quitarClip() { this.clip = null; }
 
-  /** Sin IK el pie es rígido: se mide el punto más bajo y se sube el cuerpo lo justo. */
-  apoyarEnSuelo() {
-    if (!this.pies || !this.pies.length) return;
-    this.root.updateMatrixWorld(true);
-    const v = new THREE.Vector3();
-    let bajo = Infinity;
-    for (const { grupo, malla } of this.pies) {
-      const caja = malla.geometry.boundingBox;
-      if (!caja) continue;
-      for (let i = 0; i < 8; i++) {
-        v.set(i & 1 ? caja.max.x : caja.min.x, i & 2 ? caja.max.y : caja.min.y, i & 4 ? caja.max.z : caja.min.z);
-        grupo.localToWorld(v);
-        if (v.y < bajo) bajo = v.y;
-      }
-    }
-    if (isFinite(bajo)) this.cuerpo.position.y -= bajo / this.root.scale.y;
-  }
-
+  /** Sin IK el pie es rígido: el runtime mide el punto más bajo y sube el cuerpo. */
+  apoyarEnSuelo() { this.rig.apoyarEnSuelo(); }
 
   // --- baile ---------------------------------------------------------------
   // Cuatro poses por ciclo de ocho tiempos a 120 ppm (4 s). Cada pose se
@@ -643,68 +549,9 @@ class Marioneta {
   // 16 tiempos a 120 ppm (8 s). El baile necesita mover la RAÍZ (desplazar,
   // inclinar y girar el muñeco entero), y la raíz no es una pose: se toca
   // desde aquí, antes de aplicar, y se devuelve a cero al salir del estado.
-  static BAILES = [
-    // 1 · MOONWALK: peso en una pierna, puntera de la otra marcando el tiempo
-    { cadL: -0.02, cadR: -0.02, rodL: 0.30, rodR: 0.12, tobL: 0.10, tobR: 0.34,
-      homRx: -0.12, homRz: 0.34, codR: -0.55,
-      homLx: -0.16, homLz: -0.36, codL: -0.60,
-      torsoX: 0.06, torsoY: -0.10, torsoZ: -0.06, bob: 0, sway: -0.014, caida: 0,
-      munR: 0.40, cuelloX: 0.12 },
-    // 2 · ANTI-GRAVEDAD: cuerpo recto, brazos abiertos, pies planos
-    { cadL: 0, cadR: 0, rodL: 0.08, rodR: 0.08, tobL: 0, tobR: 0,
-      homRx: -0.30, homRz: 1.35, codR: -0.15,
-      homLx: -0.30, homLz: -1.35, codL: -0.15,
-      torsoX: -0.10, torsoY: 0, torsoZ: 0, bob: 0, sway: 0, caida: 0,
-      munR: 0.10, cuelloX: -0.18 },
-    // 3 · GIRO: brazos recogidos, pierna cruzada
-    { cadL: -0.10, cadR: 0.06, rodL: 0.34, rodR: 0.10, tobL: 0.16, tobR: 0.06,
-      homRx: -0.55, homRz: 0.55, codR: -1.70,
-      homLx: -0.40, homLz: -0.70, codL: -1.40,
-      torsoX: 0.04, torsoY: 0.18, torsoZ: 0, bob: 0, sway: 0, caida: 0,
-      munR: 0.20, cuelloX: 0 },
-    // 4 · PUNTA + mano al sombrero
-    { cadL: -0.04, cadR: -0.04, rodL: 0.10, rodR: 0.10, tobL: 0.62, tobR: 0.62,
-      homRx: -1.35, homRz: 0.30, codR: -2.00,
-      homLx: -0.20, homLz: -1.05, codL: -0.35,
-      torsoX: -0.06, torsoY: 0.14, torsoZ: -0.10, bob: 0, sway: 0.010, caida: 0,
-      munR: 0.55, cuelloX: -0.10 },
-  ];
-
-  // --- bachata: paso básico lateral, 8 tiempos a 120 ppm -------------------
-  // Un paso por tiempo: derecha, cierra, derecha, TAP. La segunda mitad es el
-  // mismo barrido al otro lado (espejoBaile). El "pop" de bachata va en el
-  // tiempo 4 y en el 8: cadera al lado, hombro al contrario, y el pie que no
-  // pesa marca con la puntera.
-  static BACHATA = [
-    // 1 · abre derecha
-    { cadL: -0.04, cadR: -0.02, cadLz: -0.02, cadRz: 0.26, rodL: 0.18, rodR: 0.22,
-      tobL: 0.06, tobR: 0.12,
-      homRx: -1.05, homRz: 0.85, codR: -1.35, homLx: -0.35, homLz: -0.85, codL: -1.05,
-      torsoX: 0.04, torsoY: -0.06, torsoZ: 0.06, bob: 0, sway: -0.010, caida: 0,
-      munR: 0.35, cuelloX: 0.02 },
-    // 2 · cierra izquierda, el peso viaja
-    { cadL: -0.02, cadR: -0.06, cadLz: -0.14, cadRz: 0.10, rodL: 0.30, rodR: 0.10,
-      tobL: 0.18, tobR: 0.05,
-      homRx: -1.15, homRz: 0.75, codR: -1.45, homLx: -0.30, homLz: -0.75, codL: -0.95,
-      torsoX: 0.03, torsoY: 0.08, torsoZ: -0.08, bob: 0, sway: 0.014, caida: 0,
-      munR: 0.25, cuelloX: -0.04 },
-    // 3 · abre otra vez
-    { cadL: -0.04, cadR: -0.02, cadLz: -0.02, cadRz: 0.22, rodL: 0.16, rodR: 0.28,
-      tobL: 0.05, tobR: 0.14,
-      homRx: -1.02, homRz: 0.88, codR: -1.32, homLx: -0.38, homLz: -0.86, codL: -1.08,
-      torsoX: 0.04, torsoY: -0.08, torsoZ: 0.08, bob: 0, sway: -0.008, caida: 0,
-      munR: 0.38, cuelloX: 0.03 },
-    // 4 · TAP izquierda y cadera al aire (el pop)
-    { cadL: -0.06, cadR: -0.02, cadLz: -0.16, cadRz: 0.08, rodL: 0.36, rodR: 0.06,
-      tobL: 0.40, tobR: 0.02,
-      homRx: -0.92, homRz: 0.98, codR: -1.22, homLx: -0.48, homLz: -0.92, codL: -1.15,
-      torsoX: 0.02, torsoY: 0.16, torsoZ: -0.16, bob: 0, sway: 0.024, caida: 0,
-      munR: 0.15, cuelloX: -0.08 },
-  ];
-
   poseBachata() {
-    this.armaG.visible = false;              // bailar con espada se lee como esgrima
-    const P = Marioneta.BACHATA;
+    if (this.mallas.armaR) this.mallas.armaR.visible = false;   // bailar con espada se lee como esgrima
+    const P = BACHATA;
     const c = (this.t * 2) % 8;                       // 8 tiempos = 4 s
     const i = Math.floor(c) % 8, f = c % 1;
     const k = Math.min(1, Math.max(0, (f - 0.30) / 0.70));
@@ -731,9 +578,9 @@ class Marioneta {
   }
 
   poseBaile() {
-    this.armaG.visible = false;
+    if (this.mallas.armaR) this.mallas.armaR.visible = false;
     const c = (this.t * 2) % 16;                    // tiempos
-    const P = Marioneta.BAILES || this.constructor.BAILES;
+    const P = BAILES;
     const n = P.length;
     const sec = Math.floor(c / 4) % n;
     const u = (c % 4) / 4;
@@ -1116,38 +963,8 @@ class Marioneta {
   }
 
   aplicar(p) {
-    this.cadL.rotation.set(p.cadL, 0, p.cadLz || 0);
-    this.cadR.rotation.set(p.cadR, 0, p.cadRz || 0);
-    // rodilla: hacia atrás = rotación positiva en este modelo
-    this.rodL.rotation.x = p.rodL; this.rodR.rotation.x = p.rodR;
-    this.tobL.rotation.x = p.tobL;  this.tobR.rotation.x = p.tobR;
-    // hoja = muñeca + hombro + codo: si la pose fija el ángulo de la hoja, se despeja
-    // porte: al pelear, espada en mano y escudo en el brazo; el resto,
-    // espada envainada y escudo a la espalda
-    const peleando = this.estado === 'attacking' || this.estado === 'defending';
-    const clave = this.estado + '|' + this.equipo.arma + '|' + this.equipo.escudo + '|' + !!this.clip;
-    if (clave !== this.clavePorte) {
-      this.clavePorte = clave;
-      // sin vaina no hay dónde guardar el arma: se queda en la mano.
-      // Con un clip de acción activo el arma también va en la mano: el golpe
-      // se juzga con la hoja, no con la espada envainada.
-      this.armaG.visible = this.equipo.arma && (peleando || EQUIPO.sinVaina === true || !!this.clip);
-      if (this.vainaG) this.vainaG.visible = this.equipo.arma && !peleando && !this.clip;
-      if (this.espaldaG) this.espaldaG.visible = this.equipo.escudo && !peleando;
-      if (this.escudo) this.escudo.visible = this.equipo.escudo && peleando;
-    }
-    this.armaG.rotation.x = (p.hoja !== undefined)
-      ? p.hoja - (p.homRx + p.codR)
-      : 0.30 + (p.munR === undefined ? -2.19 : p.munR);
-    this.homL.rotation.set(p.homLx, 0, p.homLz);
-    this.homR.rotation.set(p.homRx, 0, p.homRz);
-    if (this.escudoG) this.escudoG.rotation.set(0, p.giroL || 0, p.giroLz || 0);
-    this.codL.rotation.x = p.codL; this.codR.rotation.x = p.codR;
-    this.torso.rotation.set(p.torsoX, p.torsoY, p.torsoZ);
-    this.cuello.rotation.x = p.cuelloX ?? -p.torsoX * 0.55;   // la cabeza no cabecea con el pecho
-    this.pelvis.rotation.y = -p.torsoY;
-    this.cuerpo.position.y = p.bob;
-    this.cuerpo.position.x = p.sway;
+    this.rig.setPose(p);
+    this.aplicarPorte();
   }
 }
 
@@ -1163,7 +980,7 @@ function colocar() {
   const sep = SEL.quien === 'todos' ? 1.00 : 0;
   lista.forEach((t, i) => {
     if (!protos[t]) return;
-    const m = new Marioneta(t, protos[t], NPC[t].escala);
+    const m = new Actor(t, protos[t], NPC[t].escala);
     m.root.position.x = (i - (lista.length-1)/2) * sep;
     m.root.position.z = 0;
     m.velPaso = SEL.paso;
@@ -1286,7 +1103,7 @@ controls.addEventListener('change', sincronizarZoom);
 
 // ------------------------------------------------- objetos sueltos (SIN rig)
 // Los items son 24 GLB por género y NO traen tabla de articulaciones: no hay
-// Marioneta que montar. Se cargan sueltos, se apoyan en el suelo, se encuadran
+// actor que montar. Se cargan sueltos, se apoyan en el suelo, se encuadran
 // por su CAJA y se miden en unidades de forja (las mismas del joints.json: el
 // cuerpo humano mide 27,6). Ese número es lo que delata un defecto — una espada
 // de 0,4 de grosor o un yelmo más ancho que alto se ven en la medida, no en la
@@ -2422,6 +2239,7 @@ for (const t of ORDEN) {
     } catch (err) {
       window.__dbg = window.__dbg || {};
       window.__dbg[t] = String(err && err.stack || err);
+      avisoError(t + ': ' + (err && err.stack || err));
     }
     if (++listos === ORDEN.length) { arrancar(); window.__ready = true; }
   }, e => { window.__dbg = window.__dbg || {}; window.__dbg[t] = 'load: ' + e; }))
@@ -3022,7 +2840,7 @@ window.__anim = { scene, camera, controls, gente, protos, SEL, EQUIPO, ubicarCam
                                                m[k].visible = v; return { clave: k, visible: m[k].visible }; },
                   pintar: () => { if (gente[0]) gente[0].aplicar(gente[0].pose); if (OBJ.root) OBJ.root.updateMatrixWorld(true); renderer.render(scene, camera); return true; },
 
-                  // ---- objetos sueltos: sin joints, sin Marioneta ----------
+                  // ---- objetos sueltos: sin joints, sin actor ----------
                   get objeto(){ return OBJ.root; },
                   get modoObjeto(){ return OBJ.activo; },
                   objetos: g => objetosDe(g),

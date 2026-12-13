@@ -29,8 +29,11 @@ export function informePiezas(runtime, escenas, esqueleto) {
 
 /** Texto corto del informe para el HUD (los grupos vacíos van en el informe). */
 export function resumenPiezas(informe) {
+  const lista = (nombres) => nombres.length <= 3
+    ? nombres.join(', ')
+    : `${nombres.slice(0, 3).join(', ')} +${nombres.length - 3}`;
   const partes = [];
-  if (informe.sinGrupo.length) partes.push(`sin grupo: ${informe.sinGrupo.join(', ')}`);
-  if (informe.porVariante.length) partes.push(`otra variante: ${informe.porVariante.join(', ')}`);
+  if (informe.sinGrupo.length) partes.push(`sin grupo: ${lista(informe.sinGrupo)}`);
+  if (informe.porVariante.length) partes.push(`otra variante: ${lista(informe.porVariante)}`);
   return partes.length ? partes.join(' · ') : 'todas las piezas montadas';
 }

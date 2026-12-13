@@ -261,7 +261,11 @@ export declare class Rig {
      * 4 % de la altura. Se mide el punto más bajo de los dos pies y se sube el
      * cuerpo lo justo para que el que apoya quede a ras de suelo.
      */
-    private apoyarEnSuelo;
+    /**
+     * Deja los pies en el suelo tras una pose de autoría. La llama el banco tras
+     * `setPose`; el juego la usa dentro de `update`.
+     */
+    apoyarEnSuelo(): void;
     /**
      * Cuánto se hunde el cuerpo al tumbarse. Se mide UNA vez y se guarda:
      * midiéndolo en cada fotograma la corrección se realimentaba.

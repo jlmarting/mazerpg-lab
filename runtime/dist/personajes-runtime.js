@@ -725,6 +725,10 @@ export class Rig {
      * 4 % de la altura. Se mide el punto más bajo de los dos pies y se sube el
      * cuerpo lo justo para que el que apoya quede a ras de suelo.
      */
+    /**
+     * Deja los pies en el suelo tras una pose de autoría. La llama el banco tras
+     * `setPose`; el juego la usa dentro de `update`.
+     */
     apoyarEnSuelo() {
         if (!this.pies.length)
             return;
