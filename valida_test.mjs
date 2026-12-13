@@ -7,9 +7,12 @@
  * directa caiga donde dice la tabla de articulaciones y que un clip MALO
  * conocido salga malo por la razon correcta.
  */
-'use strict';
-const Clip = require('./clip.js');
-const Valida = require('./valida.js');
+import { createRequire } from 'node:module';
+import Clip from './clip.js';
+import Valida from './valida.js';
+import * as PR from './runtime/dist/personajes-runtime.js';
+const require = createRequire(import.meta.url);
+globalThis.PR = PR;   // el muestreador es el del runtime compartido
 
 const fallos = [];
 const medidas = {};

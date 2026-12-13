@@ -31,38 +31,28 @@
   var EASINGS = ['linear', 'suave', 'entrada', 'salida'];
   var TOL_BUCLE = 1e-9;
 
-  /** Curva de easing normalizada: u en [0,1] -> [0,1]. */
-  function easing(u, modo) {
-    switch (modo) {
-      case 'linear':  return u;
-      case 'entrada': return u * u;                       // arranca lento
-      case 'salida':  return 1 - (1 - u) * (1 - u);       // arranca rapido
-      case 'suave':                                    // smoothstep
-      default:        return u * u * (3 - 2 * u);
+  /** El runtime compartido: lo pone el módulo del banco (o el test en node). */
+  function runtime() {
+    var PR = (typeof globalThis !== 'undefined') ? globalThis.PR : null;
+    if (!PR || typeof PR.muestrearClaves !== 'function') {
+      throw new Error('clip.js: falta el runtime (globalThis.PR)');
     }
+    return PR;
   }
 
-  /** Valor de un canal en t. Los extremos se devuelven TAL CUAL (exactos). */
+  /**
+   * Valor de un canal en t. No hay muestreo propio: el formato de clave
+   * `[t, valor, easing]` se traduce al del runtime y lo evalúa él. Los extremos
+   * y las claves exactas los devuelve TAL CUAL.
+   */
   function muestrearCanal(claves, t) {
-    var n = claves.length;
-    if (!n) return undefined;
-    // busqueda binaria: ultima clave con t_clave <= t
-    var lo = 0, hi = n - 1, i = -1;
-    while (lo <= hi) {
-      var m = (lo + hi) >> 1;
-      if (claves[m][0] <= t) { i = m; lo = m + 1; } else { hi = m - 1; }
+    if (!claves.length) return undefined;
+    var puntos = new Array(claves.length);
+    for (var i = 0; i < claves.length; i++) {
+      var c = claves[i];
+      puntos[i] = { t: c[0], v: c[1], e: c[2] || 'suave' };
     }
-    if (i < 0) return claves[0][1];              // antes de la primera
-    if (i >= n - 1) return claves[n - 1][1];     // despues de la ultima
-    var a = claves[i], b = claves[i + 1];
-    var u = (t - a[0]) / (b[0] - a[0]);
-    // clave exacta (o t fuera del tramo por redondeo): valor exacto, sin easing
-    if (!(u > 0)) return a[1];
-    if (u >= 1) return b[1];
-    var e = easing(u, a[2] || 'suave');
-    if (e === 0) return a[1];
-    if (e === 1) return b[1];
-    return a[1] + (b[1] - a[1]) * e;
+    return runtime().muestrearClaves(puntos, t);
   }
 
   /** Pose de canales en el instante t (segundos). */
@@ -365,7 +355,8 @@
   return {
     version: 1,
     easings: EASINGS.slice(),
-    easing: easing,
+    /** La curva la pone el runtime; aquí se conserva el nombre público. */
+    easing: (u, modo) => runtime().easingDe(modo)(u),
     muestrear: muestrear,
     validar: validar,
     ejemploGolpe: ejemploGolpe,

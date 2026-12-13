@@ -6,8 +6,9 @@
  * El criterio que decide si el golpe sirve: EN CADA CLAVE el muestreo devuelve
  * el valor de la clave. Si una clave no se alcanza, el golpe no llega a la pose.
  */
-'use strict';
-const Clip = require('./clip.js');
+import Clip from './clip.js';
+import * as PR from './runtime/dist/personajes-runtime.js';
+globalThis.PR = PR;   // el muestreador es el del runtime compartido
 
 const fallos = [];
 const medidas = {};
@@ -99,6 +100,14 @@ const m = Clip.muestrear({ nombre: 'x', duracion: 1, bucle: false,
                            canales: { x: [[0, 1, 'linear'], [1, 2]] } }, 0.25);
 medidas.canalSinClaves = { claves: Object.keys(m), ausente: m.y === undefined };
 comprobar('canal sin claves no aparece en la salida', m.y === undefined && Object.keys(m).length === 1);
+
+// ------------------------------------------------- 8. semántica de los easings
+const curva = (modo) => Clip.muestrear({ nombre: 'e', duracion: 1, bucle: false,
+  canales: { x: [[0, 0, modo], [1, 1, modo]] } }, 0.5).x;
+comprobar('easing salida es cuadrática', Math.abs(curva('salida') - 0.75) < 1e-12, curva('salida'));
+comprobar('easing suave es smoothstep', Math.abs(curva('suave') - 0.5) < 1e-12, curva('suave'));
+comprobar('easing entrada es cuadrática', Math.abs(curva('entrada') - 0.25) < 1e-12, curva('entrada'));
+comprobar('easing linear es recta', Math.abs(curva('linear') - 0.5) < 1e-12, curva('linear'));
 
 const informe = { ok: fallos.length === 0, fallos, medidas };
 console.log(JSON.stringify(informe, null, 2));

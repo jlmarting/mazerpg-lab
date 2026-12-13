@@ -114,6 +114,7 @@ test('easing por nombre', () => {
   assert.equal(EASINGS.lineal(0.25), 0.25);
   assert.equal(easingDe('suave')(0.5), 0.5);
   assert.equal(easingDe('entrada')(0.5), 0.25);
-  assert.equal(easingDe('salida')(0.5), 0.875);
+  assert.equal(easingDe('salida')(0.5), 0.75, 'cuadrática, la de los clips del banco');
+  assert.equal(easingDe('linear')(0.25), 0.25, 'alias de lineal');
   assert.equal(easingDe('inventado'), EASINGS.suave, 'un nombre raro cae a suave');
 });

@@ -517,14 +517,16 @@ export const EASINGS = {
   lineal: (x: number): number => x,
   suave: easeSuave,
   entrada: easeInQuad,
-  salida: easeOutCubic,
+  // Cuadrática, no cúbica: es la curva que ya usaban los clips del banco.
+  salida: (x: number): number => 1 - (1 - x) * (1 - x),
 } as const;
 
 export type NombreEasing = keyof typeof EASINGS;
 
-/** Easing por nombre; un nombre desconocido cae a `suave`. */
+/** Easing por nombre; `linear` es alias de `lineal` y lo desconocido cae a `suave`. */
 export function easingDe(nombre: string): FuncionEasing {
-  return (EASINGS as Record<string, FuncionEasing>)[nombre] ?? EASINGS.suave;
+  const tabla = EASINGS as Record<string, FuncionEasing>;
+  return tabla[nombre] ?? (nombre === 'linear' ? tabla.lineal : EASINGS.suave);
 }
 
 /** Interpola dos poses. Los canales opcionales se mezclan como 0 si faltan. */
@@ -555,6 +557,8 @@ export interface ClaveClip {
   /** Tiempo normalizado o absoluto, siempre monótono. */
   t: number;
   v: number;
+  /** Nombre del easing del tramo que arranca en esta clave (por defecto `suave`). */
+  e?: string;
 }
 
 /**
@@ -577,6 +581,32 @@ export function evaluarClip(
     const tramo = b.t - a.t;
     const k = tramo > 0 ? (t - a.t) / tramo : 1;
     return a.v + (b.v - a.v) * easing(k);
+  }
+  return ultima.v;
+}
+
+/**
+ * Muestrea un canal con easing POR CLAVE (el formato de los clips del banco:
+ * `salida` del tramo que arranca en la clave). Es el muestreador único del
+ * taller; `clip.js` adapta su formato a esta función.
+ */
+export function muestrearClaves(claves: readonly ClaveClip[], t: number): number {
+  if (claves.length === 0) return 0;
+  if (t <= claves[0].t) return claves[0].v;
+  const ultima = claves[claves.length - 1];
+  if (t >= ultima.t) return ultima.v;
+  for (let i = 1; i < claves.length; i++) {
+    const b = claves[i];
+    if (t > b.t) continue;
+    const a = claves[i - 1];
+    const tramo = b.t - a.t;
+    const u = tramo > 0 ? (t - a.t) / tramo : 1;
+    if (!(u > 0)) return a.v;
+    if (u >= 1) return b.v;
+    const e = easingDe(a.e ?? 'suave')(u);
+    if (e === 0) return a.v;
+    if (e === 1) return b.v;
+    return a.v + (b.v - a.v) * e;
   }
   return ultima.v;
 }

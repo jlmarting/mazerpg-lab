@@ -317,6 +317,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as PR from 'personajes-runtime';
 import { esqueletoDe, construir, informePiezas, resumenPiezas } from 'banco/proto';
 import { ATAQUES, POSE_QUIETA, mezclar, poseCompleta, BAILES, BACHATA } from 'banco/poses';
+// El clip.js clásico muestrea con el runtime: se lo dejamos en el global.
+globalThis.PR = PR;
 
 const NPC = __NPC__;
 const CUERPOS = __CUERPOS__;

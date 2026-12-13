@@ -155,10 +155,10 @@ export declare const EASINGS: {
     readonly lineal: (x: number) => number;
     readonly suave: typeof easeSuave;
     readonly entrada: typeof easeInQuad;
-    readonly salida: typeof easeOutCubic;
+    readonly salida: (x: number) => number;
 };
 export type NombreEasing = keyof typeof EASINGS;
-/** Easing por nombre; un nombre desconocido cae a `suave`. */
+/** Easing por nombre; `linear` es alias de `lineal` y lo desconocido cae a `suave`. */
 export declare function easingDe(nombre: string): FuncionEasing;
 /** Interpola dos poses. Los canales opcionales se mezclan como 0 si faltan. */
 export declare function mezclarPose(a: Pose, b: Pose, k: number): Pose;
@@ -168,12 +168,20 @@ export interface ClaveClip {
     /** Tiempo normalizado o absoluto, siempre monótono. */
     t: number;
     v: number;
+    /** Nombre del easing del tramo que arranca en esta clave (por defecto `suave`). */
+    e?: string;
 }
 /**
  * Evalúa un canal de clip por claves. Es la base para que el banco emita clips
  * con easing; F3a no cablea clips al `Rig` (deuda de F3b).
  */
 export declare function evaluarClip(claves: readonly ClaveClip[], t: number, easing?: FuncionEasing): number;
+/**
+ * Muestrea un canal con easing POR CLAVE (el formato de los clips del banco:
+ * `salida` del tramo que arranca en la clave). Es el muestreador único del
+ * taller; `clip.js` adapta su formato a esta función.
+ */
+export declare function muestrearClaves(claves: readonly ClaveClip[], t: number): number;
 /** Piezas visibles del equipo; el host traduce sus ranuras a estos booleanos. */
 export interface EquipoVisible {
     casco: boolean;
