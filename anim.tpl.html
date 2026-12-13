@@ -125,6 +125,26 @@
     margin-top:5px; display:none; }
   #panel-obj .vaviso.on{ display:block; }
   #panel-obj .vnorm.mal{ color:#ffb07a; }
+
+  /* ---------------- editor de parámetros (modo=parametros) ---------------- */
+  body.modo-params .panel:not(#panel-params){ display:none !important; }
+  #panel-params{ max-height:78vh; overflow:auto; }
+  #panel-params .pnota{ font-size:11.5px; opacity:.7; line-height:1.35; margin:0 0 8px; }
+  #panel-params .prow{ display:grid; grid-template-columns:1fr auto; gap:1px 8px;
+                       padding:5px 0; border-bottom:1px solid rgba(127,127,127,.16); }
+  #panel-params .pnom{ font-weight:600; font-size:12.5px; }
+  #panel-params .peje{ font-size:10.5px; opacity:.7; text-align:right; letter-spacing:.02em; }
+  #panel-params input[type=range]{ grid-column:1/2; width:100%; margin:2px 0; }
+  #panel-params output{ grid-column:2/3; font-size:11.5px; font-variant-numeric:tabular-nums;
+                        text-align:right; opacity:.85; }
+  #panel-params .pdesc{ grid-column:1/3; font-size:10.5px; opacity:.62; line-height:1.3; }
+  #panel-params .prow.inactivo{ opacity:.45; }
+  #panel-params .vistas{ display:grid; grid-template-columns:repeat(3,1fr); gap:5px; margin:8px 0 6px; }
+  #panel-params .vistas img{ width:100%; border-radius:3px; background:#fff; }
+  #panel-params table.med{ width:100%; font-size:11.5px; border-collapse:collapse; }
+  #panel-params table.med td{ padding:2px 3px; border-bottom:1px solid rgba(127,127,127,.14); }
+  #panel-params table.med td.ok{ color:#63c98a; } #panel-params table.med td.mal{ color:#e0937f; }
+  #panel-params .acciones{ display:flex; gap:6px; margin:8px 0 4px; }
 </style>
 </head>
 <body>
@@ -160,6 +180,20 @@
       <button data-m="personajes" class="on">personajes</button>
       <button data-m="objetos">objetos</button>
     </div>
+  </div>
+  <div class="panel" id="panel-params" style="display:none">
+    <h2>Parámetros de forja</h2>
+    <p class="pnota">Cada perilla con su eje. Al mover una, la pieza se regenera y se mide.
+      <b>Guardar</b> escribe <code>params.json</code> y cuece <code>hm.forma</code>/<code>hm.glb</code>.</p>
+    <div id="params-campos"></div>
+    <div class="acciones">
+      <button id="params-guardar" title="Escribe params.json y regenera el GLB">Guardar y cocinar</button>
+      <button id="params-descartar" title="Vuelve a los valores guardados">Descartar</button>
+    </div>
+    <div id="params-estado" class="pnota"></div>
+    <div class="vistas" id="params-vistas"></div>
+    <table class="med" id="params-medidas"></table>
+    <p class="pnota" id="params-estudio" style="display:none"></p>
   </div>
   <div class="panel" id="panel-obj" style="display:none">
     <h2>Objeto suelto</h2>
@@ -2911,6 +2945,120 @@ window.__anim.Clip = (typeof Clip !== 'undefined') ? Clip : null;
 <script>
 // el boton de alambre aparece cuando el banco ya tiene el objeto dibujado
 (() => { const t = setInterval(() => { try { if (window.__anim && window.__anim.botonAlambre) { window.__anim.botonAlambre(); clearInterval(t); } } catch (e) { clearInterval(t); } }, 300); })();
+</script>
+<script>
+// Editor de parámetros (/banco?modo=parametros). Habla con /api/params:
+// GET trae esquema + valores + medidas + 3 vistas; POST previsualiza y, con
+// guardar:true, escribe params.json y cuece hm.glb.
+(() => {
+  const p = new URLSearchParams(location.search);
+  if (p.get('modo') !== 'parametros') return;
+  document.body.classList.add('modo-params');
+  const panel = document.getElementById('panel-params');
+  panel.style.display = 'block';
+
+  const campos = document.getElementById('params-campos');
+  const estadoEl = document.getElementById('params-estado');
+  const vistasEl = document.getElementById('params-vistas');
+  const medEl = document.getElementById('params-medidas');
+  const estudioEl = document.getElementById('params-estudio');
+  const REF = { volumen: 190.137, size: [7.24, 4.92, 8.95] };
+
+  let esquema = [];
+  let valores = null;
+  let timer = null;
+  const estado = (t) => { estadoEl.textContent = t; };
+  const clave = (x) => 'p-' + x.grupo + '-' + x.nombre;
+
+  function pintarFormulario(d) {
+    esquema = d.esquema; valores = d.valores;
+    campos.innerHTML = '';
+    for (const x of esquema) {
+      const fila = document.createElement('div');
+      fila.className = 'prow' + (x.activo ? '' : ' inactivo');
+      const v = valores[x.grupo][x.nombre];
+      fila.innerHTML = `
+        <span class="pnom">${x.nombre}${x.activo ? '' : ' · sin efecto'}</span>
+        <span class="peje">${x.eje}</span>
+        <input type="range" id="${clave(x)}" min="${x.rango[0]}" max="${x.rango[1]}"
+               step="0.01" value="${v}" aria-label="${x.clave} (${x.eje})"
+               ${x.activo ? '' : 'disabled'}>
+        <output for="${clave(x)}">${v.toFixed(2)}</output>
+        <span class="pdesc">${x.descripcion}</span>`;
+      campos.appendChild(fila);
+      const input = fila.querySelector('input');
+      const out = fila.querySelector('output');
+      input.addEventListener('input', () => {
+        out.textContent = Number(input.value).toFixed(2);
+        valores[x.grupo][x.nombre] = Number(input.value);
+        clearTimeout(timer);
+        timer = setTimeout(() => enviar(false), 380);
+      });
+    }
+  }
+
+  function pintarMedidas(d) {
+    const t = (d.medidas || {}).torso;
+    if (!t) { medEl.innerHTML = '<tr><td>sin medida del torso</td></tr>'; return; }
+    const dif = (a, b) => {
+      const pct = 100 * (a - b) / b;
+      const clase = Math.abs(pct) <= 5 ? 'ok' : 'mal';
+      return `<td class="${clase}">${pct >= 0 ? '+' : ''}${pct.toFixed(1)} %</td>`;
+    };
+    medEl.innerHTML = `
+      <tr><td>volumen</td><td>${t.volumen.toFixed(2)}</td>${dif(t.volumen, REF.volumen)}</tr>
+      <tr><td>ancho</td><td>${t.size[0].toFixed(2)}</td>${dif(t.size[0], REF.size[0])}</tr>
+      <tr><td>profundidad</td><td>${t.size[1].toFixed(2)}</td>${dif(t.size[1], REF.size[1])}</tr>
+      <tr><td>alto</td><td>${t.size[2].toFixed(2)}</td>${dif(t.size[2], REF.size[2])}</tr>
+      <tr><td>agua / genus</td><td colspan="2">${t.watertight ? 'cerrada' : '<b>CON AGUJEROS</b>'} · ${t.genus}</td></tr>`;
+  }
+
+  function pintar(d) {
+    if (d.esquema && !esquema.length) pintarFormulario(d);
+    valores = d.valores;
+    vistasEl.innerHTML = ['front', 'top', 'left'].map((k) =>
+      `<img src="${d.vistas[k]}" alt="vista ${k}" title="vista ${k}">`).join('');
+    pintarMedidas(d);
+  }
+
+  async function enviar(guardar) {
+    estado(guardar ? 'guardando…' : 'midiendo…');
+    try {
+      const r = await fetch('/api/params', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ cuerpo: valores.cuerpo, estilo: valores.estilo, guardar }),
+      });
+      const d = await r.json();
+      if (!r.ok) { estado('error: ' + (d.errores || []).join('; ')); return; }
+      pintar(d);
+      if (guardar) {
+        estado('guardado y cocinado');
+        estudioEl.style.display = 'block';
+        estudioEl.innerHTML = 'El 3D del Estudio ya tiene la pieza nueva: ' +
+          '<a href="/banco">recargar el Estudio</a>.';
+      } else {
+        estado('medido (sin guardar)');
+      }
+    } catch (e) { estado('fallo de red: ' + e.message); }
+  }
+
+  document.getElementById('params-guardar').addEventListener('click', () => enviar(true));
+  document.getElementById('params-descartar').addEventListener('click', () => {
+    esquema = []; estudioEl.style.display = 'none'; cargar();
+  });
+
+  async function cargar() {
+    estado('cargando…');
+    try {
+      const r = await fetch('/api/params');
+      if (!r.ok) { estado('el servidor no expone /api/params'); return; }
+      const d = await r.json();
+      esquema = [];
+      pintarFormulario(d); pintar(d); estado('');
+    } catch (e) { estado('fallo de red: ' + e.message); }
+  }
+  cargar();
+})();
 </script>
 </body>
 </html>

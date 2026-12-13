@@ -10,10 +10,13 @@ El banco conserva su recarga por SSE cuando cambia un `.glb`, `.joints.json`
 o la plantilla.
 """
 import argparse
+import base64
 import json
 import math
 import mimetypes
 import re
+import subprocess
+import sys
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -31,6 +34,46 @@ TOPE_CUERPO = 512 * 1024          # bytes de cuerpo: 5000 desplazamientos caben 
 TOPE_DESPLAZAMIENTOS = 5000
 TOPE_PASO = 5.0                   # unidades del GLB (m): más que la pieza entera
 PIEZA_OK = re.compile(r"^[a-z0-9_]{1,40}$")
+# Preview del editor de parámetros: artefactos de trabajo, fuera de git.
+PREVIEW = LAB / ".preview"
+
+
+def _data_uri(png: Path) -> str:
+    return "data:image/png;base64," + base64.b64encode(png.read_bytes()).decode()
+
+
+def _params_cuerpo(datos: dict, r: dict) -> dict:
+    """Respuesta común del editor: esquema, valores, medidas y las 3 vistas."""
+    import parametros
+
+    return {
+        "esquema": parametros.esquema(),
+        "valores": {"cuerpo": datos["cuerpo"], "estilo": datos["estilo"]},
+        "medidas": r["medidas"],
+        "watertight": r["watertight"],
+        "vistas": {k: _data_uri(Path(v)) for k, v in r["vistas"].items()},
+    }
+
+
+def _cocinar(datos: dict) -> dict:
+    """Regenera `hm.forma` con los valores guardados y compila `hm.glb`.
+
+    Se parte del `params.json` completo para no perder lo que no se edita aquí
+    (`cara`: pelo, nariz, boca, ojos): el editor toca 14 perillas, no el resto.
+    """
+    import parametros
+    from spike.pieza import compilador
+
+    completo = json.loads((LAB / "params.json").read_text())
+    completo["cuerpo"] = datos["cuerpo"]
+    completo["estilo"] = datos["estilo"]
+    r = parametros.regenerar(completo, LAB / "hm")
+    (LAB / "hm.spec.json").unlink(missing_ok=True)
+    subprocess.run(
+        compilador.comando("eval", "--scene", "--out", str(LAB / "hm.glb"), str(LAB / "hm.forma")),
+        capture_output=True, text=True, check=False,
+    )
+    return r
 
 # App unificada (F4.1): una sola entrada sirve banco/objetos, runtime, bundle y
 # contrato. El estudio es la vista principal; `/banco?modo=objetos` abre el
@@ -296,7 +339,7 @@ class Handler(BaseHTTPRequestHandler):
         solo en poses.json / patches/ del laboratorio, y de ahí se exporta a
         mano. Nada entra sin permiso ni sin validar."""
         ruta = self.path.split("?")[0]
-        if ruta not in ("/poses", "/parche"):
+        if ruta not in ("/poses", "/parche", "/api/params"):
             return self._bytes(b"no", "text/plain", 404)
         n = int(self.headers.get("Content-Length") or 0)
         if n > TOPE_CUERPO:
@@ -307,6 +350,25 @@ class Handler(BaseHTTPRequestHandler):
             return self._bytes(b"json malo", "text/plain", 400)
         if not isinstance(nuevo, dict):
             return self._bytes(b"json malo", "text/plain", 400)
+        if ruta == "/api/params":
+            import parametros
+
+            errores = parametros.validar(nuevo)
+            if errores:
+                return self._bytes(json.dumps({"errores": errores}, ensure_ascii=False).encode(),
+                                   "application/json", 400)
+            datos = {k: {kk: float(vv) for kk, vv in nuevo[k].items()}
+                     for k in ("cuerpo", "estilo")}
+            guardar = bool(nuevo.get("guardar"))
+            if guardar:
+                parametros.guardar(datos)
+                r = _cocinar(datos)
+                print("  parámetros guardados: hm.forma y hm.glb regenerados")
+            else:
+                PREVIEW.mkdir(exist_ok=True)
+                r = parametros.regenerar(datos, PREVIEW / "params")
+            cuerpo = {"ok": True, "guardado": guardar, **_params_cuerpo(datos, r)}
+            return self._bytes(json.dumps(cuerpo, ensure_ascii=False).encode(), "application/json")
         if ruta == "/parche":
             genero = str(nuevo.get("genero") or "")
             pieza = str(nuevo.get("pieza") or "")
@@ -377,6 +439,14 @@ class Handler(BaseHTTPRequestHandler):
             if not estatico:
                 return self._bytes(b"falta demo/index.html", "text/plain", 500)
             return self._bytes(*estatico)
+        if ruta == "/api/params":
+            import parametros
+
+            datos = parametros.leer()
+            PREVIEW.mkdir(exist_ok=True)
+            r = parametros.regenerar(datos, PREVIEW / "params")
+            return self._bytes(json.dumps(_params_cuerpo(datos, r), ensure_ascii=False).encode(),
+                               "application/json; charset=utf-8")
         if ruta == "/api/contract":
             f = bundle_actual() / "personajes.json"
             if not f.is_file():

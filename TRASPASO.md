@@ -107,6 +107,15 @@ Dos experimentos seguidos, con artefactos y datos en `spike/` (no tocan bundle n
 - El fallo «alturas `Z` como radios» es sistemático en modelos pequeños: la documentación de cada perilla en el formulario no es cosmética.
 - Medir con `forma`: `eval --json --strict` da volumen, bbox, watertight y genus por pieza; `render` **autoencuadra y no tiene alpha** (la silueta se saca por umbral y la comparación se normaliza por bbox).
 
+## Editor por parámetros (2026-12-13)
+
+- `python3 taller.py serve` → pestaña **Parámetros** (`/banco?modo=parametros`): 14 perillas con su eje, preview por regeneración, tres orto vistas y medidas contra la referencia. `Guardar` escribe `params.json` y cuece `hm.forma`/`hm.glb`.
+- `parametros.py` es la fuente del esquema: `eje`, `rango` (envolvente de `BASE`/`PERFILES`/`ESTILO`/`params.json`, ±20 % o ±50 % si solo hay una muestra), `descripcion` con la línea de `forja.py` que la justifica.
+- **Tres perillas inertes**: `talle`, `muslo` y `brazo` se aceptan pero no se leen. El editor las deshabilita en vez de fingirlas.
+- **`params.json` estaba desalineado** (`hombros: 4.3`) con el `hm.forma` commiteado (3.62, perfil `m`). Corregido: ahora `params.json` reproduce el torso de referencia (190,137) y el formulario enseña la misma pieza que el Estudio.
+- Guardar **cuece** partiendo del `params.json` completo (conserva `cara`: pelo, nariz, boca, ojos); el editor solo toca las 14 perillas.
+- La vista 3D no se re-instancia en vivo: el preview entrega las tres orto vistas y las medidas, y el Estudio recoge la pieza al recargar. Queda como mejora, no como deuda dicha a medias.
+
 ## Pendiente, con la decisión que hace falta
 
 | tema | qué falta | decisión abierta |

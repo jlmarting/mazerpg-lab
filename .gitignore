@@ -20,3 +20,7 @@ poses.json
 # El sitio publicado (docs/) es un artefacto generado por scripts/publicar.py:
 # se versiona entero, incluido el banco autocontenido que en la raíz se ignora.
 !/docs/anim.html
+
+# Preview del editor de parámetros
+/.preview/
+/*.spec.json

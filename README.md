@@ -66,10 +66,32 @@ Pestañas: **Estudio** (`/banco`), **Objetos** (`/banco?modo=objetos`: pieza sue
 | `exportar.py` | bundle, validación, `gltf-transform`, checksums |
 | `dist/personajes/0.1.0/` | bundle versionado (GLB + contrato + `SHA256SUMS`) |
 | `demo/` | carga simple del bundle y demo con el runtime |
-| `app/` | app unificada: shell de pestañas (Estudio, Objetos, Runtime, Contrato) |
+| `parametros.py` | esquema de las 14 perillas (eje, rango, descripción con su línea de `forja.py`) y preview medido |
+| `app/` | app unificada: shell de pestañas (Estudio, Objetos, **Parámetros**, Runtime, Contrato) |
 | `scripts/publicar.py` + `docs/` | sitio estático para GitHub Pages (generado, no editar) |
 | `GRUPOS.md` | mapeo GLB → rig (fuente canónica en `runtime/`) |
 | `TOOLCHAIN.md` | `forma`, Node, licencias y versiones |
+
+## Editor de parámetros
+
+`python3 taller.py serve` → pestaña **Parámetros** (`/banco?modo=parametros`).
+
+Mueve las 14 perillas de la forja y, a cada cambio, **regenera la pieza y la mide**
+(`forja.py` tarda 64 ms; el compilador ~90 ms). Enseña las tres orto vistas del
+compilador (`front`, `top`, `left`) y compara volumen y caja contra la referencia
+del torso. **Guardar** escribe `params.json` y cuece `hm.forma` + `hm.glb`; el 3D
+del Estudio lo recoge al recargar.
+
+Cada perilla lleva escrito **qué eje mueve** (`hombros`: radio X; `pecho`: radio Y,
+profundidad). Eso no es adorno: medido con un modelo en la nube, sin ese mapa el
+bucle de medida repite la misma respuesta; con él, acierta la pieza exacta en una
+corrección (`spike/informe-nube.md`). Las tres perillas inertes (`talle`, `muslo`,
+`brazo`) salen deshabilitadas y marcadas: la forja las acepta y no las usa.
+
+Rutas: `GET /api/params` (esquema + valores + medidas + vistas) y `POST /api/params`
+(preview; con `guardar: true`, escribe y cuece). Tests: `scripts/test_parametros.py`,
+`scripts/test_parametros_http.py` y `scripts/test_parametros_ui.mjs`, todos dentro de
+`python3 taller.py test`.
 
 ## Contrato, bundle y consumidor
 

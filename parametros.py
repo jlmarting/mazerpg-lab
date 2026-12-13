@@ -86,37 +86,50 @@ ESQUEMA: tuple[dict, ...] = (
          fuente="params.json (no aparece en forja.py)", activo=False),
 )
 
-# Envolvente de los perfiles conocidos (BASE, m, f) con ±20 % de margen.
-_RANGOS = {
-    ("cuerpo", "hombros"): (2.95, 4.15),
-    ("cuerpo", "cadera"): (3.12, 3.85),
-    ("cuerpo", "cintura"): (2.10, 3.05),
-    ("cuerpo", "pecho"): (2.02, 2.46),
-    ("cuerpo", "cuello"): (1.12, 1.40),
-    ("cuerpo", "mandibula"): (0.90, 1.06),
-    ("cuerpo", "cabeza"): (0.97, 1.00),
-    ("cuerpo", "talle"): (1.00, 1.00),
-    ("estilo", "rotula"): (1.03, 1.03),
-    ("estilo", "tapa"): (1.00, 1.00),
-    ("estilo", "cabeza"): (1.00, 1.00),
-    ("estilo", "cuello"): (0.78, 0.78),
-    ("estilo", "muslo"): (0.82, 0.82),
-    ("estilo", "brazo"): (1.00, 1.00),
-}
-MARGEN = 0.20
+def _valores_conocidos() -> dict[tuple[str, str], list[float]]:
+    """Todas las cifras que el taller ya usa, por perilla.
+
+    Fuentes: `forja.BASE`, cada perfil de `forja.PERFILES`, `forja.ESTILO` y el
+    `params.json` en vigor. El rango del editor se calcula sobre esto: si solo
+    hay una muestra, ±50 %; si hay envolvente, ±20 %.
+    """
+    import forja
+
+    vals: dict[tuple[str, str], list[float]] = {}
+    for nombre in ("hombros", "cadera", "cintura", "pecho", "cuello", "mandibula", "cabeza", "talle"):
+        if nombre in forja.BASE:
+            vals.setdefault(("cuerpo", nombre), []).append(float(forja.BASE[nombre]))
+        for perfil in forja.PERFILES.values():
+            if nombre in perfil:
+                vals.setdefault(("cuerpo", nombre), []).append(float(perfil[nombre]))
+    for nombre in ("rotula", "tapa", "cabeza", "cuello", "muslo", "brazo"):
+        if nombre in forja.ESTILO:
+            vals.setdefault(("estilo", nombre), []).append(float(forja.ESTILO[nombre]))
+    if PARAMS.exists():
+        actual = json.loads(PARAMS.read_text())
+        for grupo in ("cuerpo", "estilo"):
+            for nombre, v in (actual.get(grupo) or {}).items():
+                if isinstance(v, (int, float)) and not isinstance(v, bool):
+                    vals.setdefault((grupo, nombre), []).append(float(v))
+    return vals
+
+
+def _rango(clave: tuple[str, str]) -> list[float]:
+    vals = _valores_conocidos().get(clave) or [1.0]
+    lo, hi = min(vals), max(vals)
+    margen = 0.20 if hi > lo else 0.50
+    return [round(lo * (1 - margen), 3), round(hi * (1 + margen), 3)]
 
 
 def esquema() -> list[dict]:
     """Las 14 perillas con eje, defecto, rango (±20 % de los perfiles) y estado."""
     salida = []
     for p in ESQUEMA:
-        lo, hi = _RANGOS[(p["grupo"], p["nombre"])]
         salida.append(
             {
                 **copy.deepcopy(p),
                 "clave": f"{p['grupo']}.{p['nombre']}",
-                "defecto": p["defecto"],
-                "rango": [round(lo * (1 - MARGEN), 3), round(hi * (1 + MARGEN), 3)],
+                "rango": _rango((p["grupo"], p["nombre"])),
             }
         )
     return salida
