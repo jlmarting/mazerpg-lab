@@ -26,6 +26,8 @@ from PIL import Image
 SPIKE = pathlib.Path(__file__).resolve().parent
 LAB = SPIKE.parent
 REF = SPIKE / "ref" / "torso.forma"
+REF_VOL = 190.137
+REF_SIZE = [7.24, 4.92, 8.95]
 
 # Suma |ΔR|+|ΔG|+|ΔB| (máx. 765) frente al fondo de la fila.
 UMBRAL = 18
@@ -112,7 +114,13 @@ def _fondo(px, y: int, w: int) -> tuple[int, int, int]:
 
 
 def mascara(png: str | pathlib.Path) -> Image.Image:
-    """Silueta en L (255 = pieza) por umbral contra el fondo de cada fila."""
+    """Silueta en L (255 = pieza) por umbral contra el fondo de cada fila.
+
+    El render imprime la etiqueta de la vista (`FRONT`, `TOP`) en la esquina;
+    es un componente pequeño y suelto, así que se conservan solo los
+    componentes grandes (≥ 10 % del mayor). Sin esto, la etiqueta entraba en
+    la caja de la silueta y falseaba la IoU.
+    """
     im = Image.open(png).convert("RGB")
     px = im.load()
     w, h = im.size
@@ -124,7 +132,42 @@ def mascara(png: str | pathlib.Path) -> Image.Image:
             r, g, b = px[x, y]
             if abs(r - r0) + abs(g - g0) + abs(b - b0) > UMBRAL:
                 mp[x, y] = 255
+    _podar_componentes(m)
     return m
+
+
+def _podar_componentes(m: Image.Image) -> None:
+    """Borra los componentes conexos menores al 10 % del mayor (etiquetas)."""
+    w, h = m.size
+    px = m.load()
+    visto = bytearray(w * h)
+    componentes: list[list[tuple[int, int]]] = []
+    for y0 in range(h):
+        for x0 in range(w):
+            i0 = y0 * w + x0
+            if visto[i0] or px[x0, y0] == 0:
+                continue
+            pila = [(x0, y0)]
+            visto[i0] = 1
+            comp: list[tuple[int, int]] = []
+            while pila:
+                x, y = pila.pop()
+                comp.append((x, y))
+                for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                    nx, ny = x + dx, y + dy
+                    if 0 <= nx < w and 0 <= ny < h:
+                        i = ny * w + nx
+                        if not visto[i] and px[nx, ny]:
+                            visto[i] = 1
+                            pila.append((nx, ny))
+            componentes.append(comp)
+    if len(componentes) < 2:
+        return
+    mayor = max(len(c) for c in componentes)
+    for comp in componentes:
+        if len(comp) < 0.10 * mayor:
+            for x, y in comp:
+                px[x, y] = 0
 
 
 def iou(png_a: str | pathlib.Path, png_b: str | pathlib.Path) -> float:
@@ -162,6 +205,54 @@ def extraer(nombre: str, fuente: str | pathlib.Path | None = None) -> str:
     if not m:
         raise KeyError(f"{fuente.name}: no hay línea {nombre} = …")
     return f"{nombre} = {m.group(1).strip()}\n"
+
+
+def _png_ref(view: str) -> pathlib.Path:
+    out = SPIKE / "out" / f"ref-{view}.png"
+    if not out.exists():
+        render(REF, out, view=view)
+    return out
+
+
+def evaluar(ruta: str | pathlib.Path, etiqueta: str | None = None) -> dict:
+    """Medida de un candidato, siempre sobre su línea `torso = …`.
+
+    La unidad de medida es la línea de la pieza, no el fichero entero: así un
+    candidato puede traer más piezas y aun así se compara el torso. Si no hay
+    línea `torso`, o no compila, la fila sale inválida y con el motivo.
+    """
+    ruta = pathlib.Path(ruta)
+    etiqueta = etiqueta or ruta.stem
+    try:
+        texto = extraer("torso", ruta)
+    except KeyError as exc:
+        return {"fuente": str(ruta), "valido": False, "error": str(exc)}
+    out = SPIKE / "out"
+    out.mkdir(parents=True, exist_ok=True)
+    forma = out / f"{etiqueta}-torso.forma"
+    forma.write_text(texto)
+    m = medir(forma)
+    if not m["ok_strict"]:
+        return {"fuente": str(ruta), "valido": False, "error": m.get("error", "no compila")}
+    fila = {
+        "fuente": str(ruta),
+        "valido": True,
+        "volumen": m["volumen"],
+        "size": m["size"],
+        "watertight": m["watertight"],
+        "genus": m["genus"],
+        "verts": m["verts"],
+        "grupo": 'group("g/torso")' in texto or "group('g/torso')" in texto,
+    }
+    for view in VISTAS:
+        png = render(forma, out / f"{etiqueta}-{view}.png", view=view)
+        fila[f"iou_{view}"] = round(iou(_png_ref(view), png), 4)
+    fila["ratio_vol"] = round(fila["volumen"] / REF_VOL, 4)
+    fila["delta_size_pct"] = round(
+        100 * max(abs(a - b) / b for a, b in zip(fila["size"], REF_SIZE)), 2
+    )
+    return fila
+
 
 
 def main(argv: list[str]) -> int:
