@@ -59,6 +59,23 @@ PERFIL = ("hombros", "cadera", "cintura", "pecho", "cuello", "mandibula", "cabez
 EJE_PERFIL = {"hombros": "radio X", "cadera": "radio X", "cintura": "radio X",
               "pecho": "radio Y", "cuello": "radio X", "mandibula": "multiplicador",
               "cabeza": "multiplicador"}
+# Campos que solo tiene una especie (o dos). Se editan igual que el resto:
+# `tipo` decide el control; el resto son rangos alrededor del valor actual.
+PARTICULARIDADES = {
+    "mandibula_g": dict(etiqueta="mandíbula (gancho)", descripcion="Cuánto sobresale la mandíbula del bicho."),
+    "colmillos": dict(etiqueta="colmillos", descripcion="Tamaño de los colmillos que asoman."),
+    "mano": dict(etiqueta="mano", descripcion="Tamaño de la mano respecto a la humana."),
+    "boca_ancho": dict(etiqueta="ancho de boca", descripcion="Cuánto se abre la boca."),
+    "ojo_ancho": dict(etiqueta="ojo · ancho", descripcion="Ancho del globo ocular."),
+    "ojo_alto": dict(etiqueta="ojo · alto", descripcion="Alto del globo ocular."),
+    "ojo_sep": dict(etiqueta="ojo · separación", descripcion="Distancia entre ojos."),
+    "ojo_iris": dict(etiqueta="iris", descripcion="Tamaño del iris."),
+    "ceja": dict(etiqueta="ceja", descripcion="Grosor de la ceja."),
+    "ceja_g": dict(etiqueta="ceja (gancho)", descripcion="Grosor de la ceja del bicho."),
+    "cuello_ancho": dict(etiqueta="ancho de cuello", descripcion="Cuánto ensancha el cuello del bicho."),
+    "sin_labios": dict(etiqueta="sin labios", tipo="bool", descripcion="Boca sin labios: solo la línea."),
+    "ojo_emis": dict(etiqueta="brillo del ojo", tipo="color", descripcion="Emisivo de la cuenca: sin él, el balrog es una silueta negra."),
+}
 OPCIONES = {
     "pelo": ("corto", "largo", "coleta", "mohawk", "calvo"),
     "nariz": ("recta", "ganchuda", "respingona", "ancha"),
@@ -437,6 +454,17 @@ def campos(modelo: str = "hm") -> list[dict]:
                        "nota": "×", "tipo": "rango",
                        "min": rangos[k][0], "max": rangos[k][1], "step": spec["paso"],
                        "activo": True, "descripcion": spec["descripcion"]})
+    for k, spec in PARTICULARIDADES.items():
+        if k not in cfg:
+            continue
+        tipo = spec.get("tipo", "rango")
+        campo = {"clave": k, "etiqueta": spec["etiqueta"], "grupo": "particularidades",
+                 "nota": {"bool": "sí/no", "color": "color"}.get(tipo, "×"),
+                 "tipo": tipo, "activo": True, "descripcion": spec["descripcion"]}
+        if tipo == "rango":
+            v = float(cfg[k])
+            campo.update(min=round(max(0.1, v * 0.4), 3), max=round(v * 1.6, 3), step=0.01)
+        salida.append(campo)
     for k in ("piel", "ojos"):
         if k in cfg:
             salida.append({"clave": k, "etiqueta": k, "grupo": "aspecto", "nota": "color",
@@ -468,9 +496,12 @@ def valores(modelo: str = "hm") -> dict:
     for k in ESCALARES:
         if k in cfg:
             salida[k] = float(cfg[k])
-    for k in ("piel", "ojos"):
+    for k in ("piel", "ojos", "ojo_emis"):
         if k in cfg:
             salida[k] = _hex(tuple(cfg[k]))
+    for k, spec in PARTICULARIDADES.items():
+        if k in cfg and spec.get("tipo", "rango") in ("bool", "rango"):
+            salida[k] = bool(cfg[k]) if spec.get("tipo") == "bool" else float(cfg[k])
     for k in OPCIONES:
         if k in cfg:
             salida[k] = cfg[k]
@@ -513,6 +544,9 @@ def validar_valores(modelo: str, vals: dict) -> list[str]:
         elif c["tipo"] == "select":
             if v not in c["opciones"]:
                 errores.append(f"{clave}={v!r} no es una opción válida {c['opciones']}")
+        elif c["tipo"] == "bool":
+            if not isinstance(v, bool):
+                errores.append(f"{clave} debe ser sí/no: {v!r}")
     extra = set(vals) - {c["clave"] for c in campos(modelo)}
     if extra:
         errores.append(f"campos desconocidos: {sorted(extra)}")
@@ -526,8 +560,11 @@ def _overrides_de_valores(vals: dict) -> dict:
             over["perfil"][clave.split(".", 1)[1]] = float(v)
         elif clave.startswith("z."):
             over["z"][clave.split(".", 1)[1]] = float(v)
-        elif clave in ("piel", "ojos"):
+        elif clave in ("piel", "ojos", "ojo_emis"):
             over[clave] = _rgb(v)
+        elif clave in PARTICULARIDADES:
+            over[clave] = bool(v) if PARTICULARIDADES[clave].get("tipo") == "bool" else (
+                v if PARTICULARIDADES[clave].get("tipo") == "color" else float(v))
         elif clave in OPCIONES:
             over[clave] = v
         elif clave in ESCALARES:

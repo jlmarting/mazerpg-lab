@@ -129,7 +129,10 @@
   /* ---------------- editor de parámetros (modo=parametros) ---------------- */
   /* Estilo Estudio: la escena 3D al fondo (la del banco, misma cámara y luces),
      parámetros en la columna izquierda y vistas apiladas en un panel a la derecha. */
-  body.modo-params #ui{ width:430px; }
+  /* Altura definida (no max-height): con 39 campos el panel tiene que poder
+     desplazarse, si no las «Particularidades» quedan fuera de pantalla. */
+  body.modo-params #ui{ width:430px; height:calc(100% - 24px); max-height:none;
+                        overflow-y:auto; scrollbar-width:thin; scrollbar-color:#4a566e #10141c; }
   body.modo-params .panel:not(#panel-params):not(#panel-vistas){ display:none !important; }
   body.modo-params #hud,
   body.modo-params #mani-panel,
@@ -153,8 +156,16 @@
   #panel-params details.ayuda code{ font-size:11.5px; }
   #panel-params .bloque h3{ margin:0 0 6px; font-size:11px; letter-spacing:.1em;
                             text-transform:uppercase; color:var(--dim); font-weight:600; }
-  #panel-params h4.pgrupo-titulo{ margin:12px 0 2px; font-size:10.5px; letter-spacing:.12em;
-                                  text-transform:uppercase; color:#8fb8ff; font-weight:700; }
+  #panel-params details.bloque-grupo{ margin:10px 0 0; border:1px solid rgba(127,127,127,.18);
+                                      border-radius:6px; padding:0 8px; }
+  #panel-params details.bloque-grupo > summary{ cursor:pointer; font-size:10.5px;
+      letter-spacing:.12em; text-transform:uppercase; color:#8fb8ff; font-weight:700;
+      padding:7px 0; list-style:none; }
+  #panel-params details.bloque-grupo > summary::-webkit-details-marker{ display:none; }
+  #panel-params details.bloque-grupo > summary::before{ content:"▸ "; color:#5b7fb8; }
+  #panel-params details.bloque-grupo[open] > summary::before{ content:"▾ "; }
+  #panel-params input[type=checkbox]{ grid-column:1/2; width:16px; height:16px; margin:4px 0;
+                                     accent-color:#4d8ce0; }
   #panel-params input[type=color]{ grid-column:1/3; width:100%; height:26px; padding:0;
                                    border:1px solid var(--line); border-radius:5px; background:#171d28; }
   #panel-params select{ grid-column:1/3; background:#171d28; color:var(--fg);
@@ -3119,25 +3130,34 @@ window.__anim.Clip = (typeof Clip !== 'undefined') ? Clip : null;
   const clave = (x) => 'p-' + x.grupo + '-' + x.nombre;
 
   const GRUPOS = { cuerpo: "Cuerpo", estilo: "Estilo", perfil: "Proporciones",
-                   alturas: "Alturas", "tamaño": "Tamaño", aspecto: "Aspecto" };
+                   alturas: "Alturas", "tamaño": "Tamaño", aspecto: "Aspecto",
+                   particularidades: "Particularidades de la especie" };
 
   function pintarFormulario(d) {
     campos = d.campos; valores = d.valores;
     camposEl.innerHTML = '';
     let grupoActual = null;
+    let bloque = null;
     for (const c of campos) {
       if (c.grupo !== grupoActual) {
         grupoActual = c.grupo;
-        const h = document.createElement('h4');
-        h.className = 'pgrupo-titulo';
-        h.innerHTML = GRUPOS[c.grupo] || c.grupo;
-        camposEl.appendChild(h);
+        // Cada bloque es plegable: con 39 campos, cerrar «Proporciones» y
+        // «Alturas» deja a la vista las particularidades sin pelear con el scroll.
+        bloque = document.createElement('details');
+        bloque.open = true;
+        bloque.className = 'bloque-grupo';
+        const resumen = document.createElement('summary');
+        resumen.innerHTML = GRUPOS[c.grupo] || c.grupo;
+        bloque.appendChild(resumen);
+        camposEl.appendChild(bloque);
       }
       const fila = document.createElement('div');
       fila.className = 'prow' + (c.activo === false ? ' inactivo' : '');
       const id = 'p-' + c.clave.replace(/\./g, '-');
       let control;
-      if (c.tipo === 'color') {
+      if (c.tipo === 'bool') {
+        control = `<input type="checkbox" id="${id}" ${valores[c.clave] ? 'checked' : ''}>`;
+      } else if (c.tipo === 'color') {
         control = `<input type="color" id="${id}" value="${valores[c.clave]}">`;
       } else if (c.tipo === 'select') {
         const ops = (c.opciones || []).map((o) =>
@@ -3153,12 +3173,12 @@ window.__anim.Clip = (typeof Clip !== 'undefined') ? Clip : null;
         ${control}
         <output for="${id}">${typeof valores[c.clave] === 'number' ? valores[c.clave].toFixed(2) : ''}</output>
         <span class="pdesc">${c.descripcion || ''}</span>`;
-      camposEl.appendChild(fila);
+      bloque.appendChild(fila);
       const input = fila.querySelector('input') || fila.querySelector('select');
       const out = fila.querySelector('output');
-      input.addEventListener('input', () => {
+      input.addEventListener(c.tipo === 'bool' ? 'change' : 'input', () => {
         valores[c.clave] = c.tipo === 'rango' ? Number(input.value)
-                          : (c.tipo === 'select' ? input.value : input.value);
+                          : (c.tipo === 'bool' ? input.checked : input.value);
         if (out) out.textContent = typeof valores[c.clave] === 'number' ? valores[c.clave].toFixed(2) : '';
         clearTimeout(timer);
         timer = setTimeout(() => enviar(false), 380);

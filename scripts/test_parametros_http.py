@@ -79,7 +79,7 @@ def test_get_especie(s: Servidor) -> None:
     claves = {c["clave"] for c in d["campos"]}
     assert "perfil.hombros" in claves and "z.cadera" in claves, sorted(claves)[:8]
     tipos = {c["tipo"] for c in d["campos"]}
-    assert tipos == {"rango", "color", "select"}, tipos
+    assert tipos == {"rango", "color", "select", "bool"}, tipos
     arma = next(c for c in d["campos"] if c["clave"] == "arma")
     assert "daga" in arma["opciones"]
     _, hm = s.get("/api/params?modelo=hm")
@@ -141,6 +141,16 @@ def test_guardar_heroe_y_reponer(s: Servidor) -> None:
             (LAB / n).write_bytes(datos)
 
 
+def test_particularidades_en_la_api(s: Servidor) -> None:
+    code, d = s.get("/api/params?modelo=goblin")
+    assert code == 200
+    por_clave = {c["clave"]: c for c in d["campos"]}
+    assert por_clave["sin_labios"]["tipo"] == "bool", por_clave.get("sin_labios")
+    vals = dict(d["valores"], sin_labios="quizá")
+    code, r = s.post("/api/params", {"modelo": "goblin", "valores": vals})
+    assert code == 400 and any("sin_labios" in e for e in r["errores"]), r
+
+
 def test_guardar_especie_y_borrar(s: Servidor) -> None:
     ruta = LAB / "npc" / "goblin.json"
     respaldo = ruta.read_text() if ruta.exists() else None
@@ -152,10 +162,14 @@ def test_guardar_especie_y_borrar(s: Servidor) -> None:
         _, d = s.get("/api/params?modelo=goblin")
         vals = dict(d["valores"])
         vals["perfil.hombros"] = round(vals["perfil.hombros"] * 1.05, 3)
+        vals["colmillos"] = round(vals.get("colmillos", 1.35) * 1.2, 3)
+        vals["sin_labios"] = False
         code, r = s.post("/api/params", {"modelo": "goblin", "valores": vals, "guardar": True})
         assert code == 200, (code, r)
         guardado = json.loads(ruta.read_text())
         assert abs(guardado["perfil"]["hombros"] - vals["perfil.hombros"]) < 1e-9, guardado
+        assert abs(guardado["colmillos"] - vals["colmillos"]) < 1e-9, guardado
+        assert guardado["sin_labios"] is False, guardado
         _, d2 = s.get("/api/params?modelo=goblin")
         assert abs(d2["valores"]["perfil.hombros"] - vals["perfil.hombros"]) < 1e-9
     finally:

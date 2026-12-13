@@ -128,11 +128,12 @@ await new Promise((r) => setTimeout(r, 30));
 
 const campos = nodos.get('params-campos');
 const filas = campos.hijos.length;
-if (filas < 4) fallos.push(`campos pintados: ${filas} (esperaba al menos 4 del payload)`);
+if (filas < 3) fallos.push(`bloques pintados: ${filas} (esperaba al menos 3 grupos)`);
 if (!/value="2.85"/.test(campos.innerHTML)) fallos.push('no pinta el valor de un rango');
 if (!/type="color"/.test(campos.innerHTML)) fallos.push('no pinta el campo de color');
 if (!/<select/.test(campos.innerHTML)) fallos.push('no pinta el desplegable');
 if (!/Proporciones/.test(campos.innerHTML) || !/Alturas/.test(campos.innerHTML)) fallos.push('no agrupa por bloques');
+if (!campos.hijos.some((h) => h.tag === 'details')) fallos.push('los bloques no son plegables');
 
 const vistas = nodos.get('params-vistas').innerHTML;
 if ((vistas.match(/<img /g) || []).length !== 3) fallos.push('no pinta las 3 vistas');

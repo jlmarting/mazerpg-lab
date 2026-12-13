@@ -86,6 +86,20 @@ def test_modelos_y_su_referencia(tmp: pathlib.Path) -> None:
     assert parametros.MODELOS["hf"]["genero"] == "f"
 
 
+def test_particularidades_de_especie(tmp: pathlib.Path) -> None:
+    """El goblin tiene campos que no tienen los demás, con su tipo correcto."""
+    c = parametros.campos("goblin")
+    por_clave = {x["clave"]: x for x in c}
+    assert "colmillos" in por_clave and por_clave["colmillos"]["tipo"] == "rango"
+    assert por_clave["sin_labios"]["tipo"] == "bool"
+    assert por_clave["colmillos"]["grupo"] == "particularidades"
+    assert "colmillos" not in {x["clave"] for x in parametros.campos("esqueleto")}, "el esqueleto no tiene colmillos"
+    vals = parametros.valores("goblin")
+    malo = dict(vals, sin_labios="sí")
+    assert any("sin_labios" in e for e in parametros.validar_valores("goblin", malo))
+    assert parametros.valores("balrog")["ojo_emis"].startswith("#")
+
+
 def test_regenerar_mide_y_pinta(tmp: pathlib.Path) -> None:
     r = parametros.regenerar(parametros.leer(), tmp / "pv")
     assert "torso" in r["medidas"], list(r["medidas"])[:5]

@@ -85,7 +85,7 @@ del Estudio lo recoge al recargar.
 Cada parámetro lleva escrito **qué eje mueve** (`hombros`: radio X; `pecho`: radio Y,
 profundidad). Eso no es adorno: medido con un modelo en la nube, sin ese mapa el
 bucle de medida repite la misma respuesta; con él, acierta la pieza exacta en una
-corrección (`spike/informe-nube.md`). Los tres parámetros inertes (`talle`, `muslo`,
+corrección (`spike/informe-nube.md`). Cada especie enseña además sus **particularidades** (colmillos, ceja, mano, ancho de boca/ojo/cuello, sin labios, emisivo del balrog) y su aspecto (piel/ojos en color; pelo, nariz, boca, orejas y arma como variantes). Los bloques son plegables. Los tres parámetros inertes (`talle`, `muslo`,
 `brazo`) salen deshabilitados y marcados: la forja los acepta y no los usa.
 
 Cada modelo tiene su fichero (`params.json` héroe, `params_hf.json` heroína, `npc/<tipo>.json` las especies) y su propia referencia: la tabla compara contra el torso por defecto de ese modelo, no contra otro. Rutas: `GET /api/params?modelo=hm|hf` (modelos, esquema, valores, referencia, medidas y vistas) y `POST /api/params` (con `modelo`)
