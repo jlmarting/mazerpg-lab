@@ -15,7 +15,7 @@ Se apunta aquí a mano, al cerrar la ronda, solo cuando algo se ha tirado.
 | **Zoom de rueda con factor fijo** por evento (0,93) | Un ratón manda 6-8 eventos por muesca: una vuelta recorría medio rango y se clavaba en el tope. Sustituido por paso proporcional al `deltaY`, tope 2 % por evento. |
 | Tres GLB de items reexportados que **cambiaban bytes sin motivo** (`arco_madera`, `brazales_acero`, `guanteletes_acero`) | No aportaban nada verificable. Revertidos antes de commitear. |
 | **Editar los vértices del cuerpo**, no solo de los objetos | 35 mallas con rig: mover un vértice del tronco abre la costura con la pelvis. Aplazado hasta que haya una razón concreta. |
-| Llevar el **parche de vértices al juego** | Dos caminos y ninguno gratis: que el cargador aplique el JSON (más código en el juego) o cocer el desplazamiento en el GLB al exportar (rompe la regeneración). Decisión pendiente. |
+| Llevar el **parche de vértices al juego** | **Decidido 2026-12-13:** el cliente recibe **solo el GLB cocinado**; el parche queda como herramienta de autoría/diagnóstico. La edición de producto será por **parámetros de forja**. |
 
 ## Fallos conocidos y sin arreglar
 

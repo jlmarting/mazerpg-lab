@@ -32,7 +32,7 @@ python3 taller.py test      # contrato + JS + runtime
 python3 taller.py serve     # http://localhost:8801
 ```
 
-Pestañas: **Estudio** (`/banco`), **Objetos** (`/banco?modo=objetos`: pieza suelta, inspección/edición de vértices y parche), **Runtime** (`/demo/runtime.html`) y **Contrato** (`/contrato`: JSON legible, no el crudo del navegador). `python3 taller.py demo` abre la misma app en Runtime (`:8802/?tab=runtime`).
+Pestañas: **Estudio** (`/banco`), **Objetos** (`/banco?modo=objetos`: pieza suelta e inspección/edición de vértices como herramienta de autoría; la dirección de producto es editar **parámetros de forja**), **Runtime** (`/demo/runtime.html`) y **Contrato** (`/contrato`: JSON legible, no el crudo del navegador). `python3 taller.py demo` abre la misma app en Runtime (`:8802/?tab=runtime`).
 
 ## `taller.py`
 
@@ -85,6 +85,7 @@ personajes-v0.1.0/
 - `gltf-transform prune + dedup` es determinista; `weld`/`quantize` esperan validación visual.
 - Dos exports del mismo commit producen los mismos `SHA256SUMS`.
 - El consumidor verifica los checksums y copia los assets con su propio script.
+- El bundle es **cocinado**: el cliente recibe el GLB final. Los parches de vértices son autoría/diagnóstico; la dirección de producto es editar **parámetros de forja** y regenerar, no exportar modelo + parche.
 
 ## Runtime
 

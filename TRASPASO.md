@@ -76,13 +76,20 @@ Petición (palabras del usuario) → qué se hizo → medida que lo prueba.
 - **F5:** rama del consumidor archivada en `origin` con tag `personajes-3d-2026-12-12`; `main` en 2D.
 - **Pendiente F3b:** el banco (`Marioneta`/`anim.tpl.html`) aún no usa el runtime; no hay paridad visual medida con el banco.
 
+## Cierre 2026-12-13
+
+- Ronda `20261212a-personajes-3d` cerrada; **F3b aparcado** como deuda (`20261213c`).
+- **Decisión de producto:** el cliente recibe **solo el GLB cocinado**; los parches de vértices son autoría/diagnóstico; la edición de producto será por **parámetros de forja** (`20261213b`).
+- Loop agéntico (`20261213a`) y editor por parámetros con viewports: propuestas para otra ronda.
+- App unificada: `python3 taller.py serve` → Estudio, Objetos, Runtime y Contrato.
+
 ## Pendiente, con la decisión que hace falta
 
 | tema | qué falta | decisión abierta |
 |---|---|---|
 | Armadura rígida | Con el peto puesto, al inclinarse se ve la túnica entre peto y quijotes | ¿Pieza de cintura en el peto (articular la armadura) o dar el peto por bueno? |
-| Parche al juego | Hoy solo se ve en el banco | ¿El cargador aplica el JSON, o se cuece en el GLB al exportar? El segundo rompe la regeneración |
-| Vértices en cuerpos | Solo objetos (352-649 vértices, sin rig) | Mover un vértice del tronco puede abrir la costura con la pelvis |
+| Parche al juego | El cliente recibe **solo el GLB cocinado** | Decidido 2026-12-13: se cuece en el GLB; el parche de vértices queda como diagnóstico, no como entrega. La edición de producto será por **parámetros de forja** |
+| Vértices en cuerpos | Solo objetos (352-649 vértices, sin rig) | Herramienta de diagnóstico, no ruta de producto; mover un vértice del tronco puede abrir la costura con la pelvis |
 | `torsoY` y `hoja` sin asa | Se animan pero no se pueden tocar | ¿Asa nueva en el maniquí? |
 | Zoom a primer plano | El objetivo está en la cadera: el mínimo deja al personaje al 75 % | ¿Subir `controls.target` al pecho? Cambia la órbita |
 | Esqueleto, minotauro, balrog | Regenerados con el eje 14,2, sin medir | — |
