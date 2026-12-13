@@ -76,7 +76,7 @@ Pestañas: **Estudio** (`/banco`), **Objetos** (`/banco?modo=objetos`: pieza sue
 
 `python3 taller.py serve` → pestaña **Parámetros** (`/banco?modo=parametros`).
 
-Mueve las 14 perillas de la forja y, a cada cambio, **regenera la pieza y la mide**
+Mueve las 14 perillas de la forja y, a cada cambio, **regenera la pieza y la mide**. El preview enseña el **cuerpo sin equipo** (con el equipo puesto el torso queda tapado); guardar cuece el personaje vestido
 (`forja.py` tarda 64 ms; el compilador ~90 ms). Enseña las tres orto vistas del
 compilador (`front`, `top`, `left`) y compara volumen y caja contra la referencia
 del torso. **Guardar** escribe `params.json` y cuece `hm.forma` + `hm.glb`; el 3D
