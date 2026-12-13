@@ -1,0 +1,38 @@
+{
+ "genero": "f",
+ "cuerpo": {
+  "hombros": 2.95,
+  "cadera": 3.85,
+  "cintura": 2.1,
+  "pecho": 2.02,
+  "cuello": 1.12,
+  "mandibula": 0.9,
+  "cabeza": 0.97,
+  "talle": 1.0,
+  "ojo_ancho": 1.74,
+  "ojo_alto": 1.9,
+  "ojo_sep": 1.06,
+  "ojo_iris": 2.1,
+  "ceja": 0.42,
+  "ceja_largo": 0.84,
+  "labio": 1.15,
+  "grosor": 0.88,
+  "busto": 1.0,
+  "pelo_volumen": 1.18,
+  "ojo_fondo": 0.11
+ },
+ "estilo": {
+  "rotula": 1.03,
+  "tapa": 1.0,
+  "cabeza": 1.0,
+  "cuello": 0.78,
+  "muslo": 0.82,
+  "brazo": 1.0
+ },
+ "cara": {
+  "pelo": "corto",
+  "nariz": "recta",
+  "boca": "neutra",
+  "ojos": "marron"
+ }
+}

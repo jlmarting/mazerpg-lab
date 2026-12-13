@@ -42,11 +42,15 @@ def _data_uri(png: Path) -> str:
     return "data:image/png;base64," + base64.b64encode(png.read_bytes()).decode()
 
 
-def _params_cuerpo(datos: dict, r: dict) -> dict:
-    """Respuesta común del editor: esquema, valores, medidas y las 3 vistas."""
+def _params_cuerpo(datos: dict, r: dict, modelo: str = "hm") -> dict:
+    """Respuesta común del editor: modelo, esquema, valores, medidas y las 3 vistas."""
     import parametros
 
     return {
+        "modelo": modelo,
+        "modelos": [{"id": k, **v} for k, v in parametros.MODELOS.items()],
+        "pendientes": [{"id": k, "etiqueta": v} for k, v in parametros.PENDIENTES],
+        "referencia": parametros.referencia(modelo),
         "esquema": parametros.esquema(),
         "valores": {"cuerpo": datos["cuerpo"], "estilo": datos["estilo"]},
         "medidas": r["medidas"],
@@ -56,7 +60,7 @@ def _params_cuerpo(datos: dict, r: dict) -> dict:
     }
 
 
-def _cocinar(datos: dict) -> dict:
+def _cocinar(datos: dict, modelo: str = "hm") -> dict:
     """Regenera `hm.forma` con los valores guardados y compila `hm.glb`.
 
     Se parte del `params.json` completo para no perder lo que no se edita aquí
@@ -65,15 +69,14 @@ def _cocinar(datos: dict) -> dict:
     import parametros
     from spike.pieza import compilador
 
-    completo = json.loads((LAB / "params.json").read_text())
-    completo["cuerpo"] = datos["cuerpo"]
-    completo["estilo"] = datos["estilo"]
-    r = parametros.regenerar(completo, LAB / "hm")
-    (LAB / "hm.spec.json").unlink(missing_ok=True)
-    subprocess.run(
-        compilador.comando("eval", "--scene", "--out", str(LAB / "hm.glb"), str(LAB / "hm.forma")),
-        capture_output=True, text=True, check=False,
-    )
+    cfg = parametros.MODELOS[modelo]
+    completo = parametros.completo(modelo)
+    completo["cuerpo"] = {**completo.get("cuerpo", {}), **datos["cuerpo"]}
+    completo["estilo"] = {**completo.get("estilo", {}), **datos["estilo"]}
+    completo["genero"] = cfg["genero"]
+    base = LAB / cfg["base"]
+    r = parametros.regenerar(completo, base, genero=cfg["genero"], glb=True)
+    (LAB / f"{cfg['base']}.spec.json").unlink(missing_ok=True)
     return r
 
 # App unificada (F4.1): una sola entrada sirve banco/objetos, runtime, bundle y
@@ -366,15 +369,18 @@ class Handler(BaseHTTPRequestHandler):
                                    "application/json", 400)
             datos = {k: {kk: float(vv) for kk, vv in nuevo[k].items()}
                      for k in ("cuerpo", "estilo")}
+            modelo = str(nuevo.get("modelo") or "hm")
+            if modelo not in parametros.MODELOS:
+                return self._bytes(b'{"errores":["modelo desconocido"]}', "application/json", 400)
             guardar = bool(nuevo.get("guardar"))
             if guardar:
-                parametros.guardar(datos)
-                r = _cocinar(datos)
+                parametros.guardar(datos, modelo)
+                r = _cocinar(datos, modelo)
                 print("  parámetros guardados: hm.forma y hm.glb regenerados")
             else:
                 PREVIEW.mkdir(exist_ok=True)
                 r = parametros.regenerar(datos, PREVIEW / "params", cuerpo_solo=True, glb=True)
-            cuerpo = {"ok": True, "guardado": guardar, **_params_cuerpo(datos, r)}
+            cuerpo = {"ok": True, "guardado": guardar, **_params_cuerpo(datos, r, modelo)}
             return self._bytes(json.dumps(cuerpo, ensure_ascii=False).encode(), "application/json")
         if ruta == "/parche":
             genero = str(nuevo.get("genero") or "")
@@ -454,11 +460,18 @@ class Handler(BaseHTTPRequestHandler):
             return self._bytes(f.read_bytes(), tipo)
         if ruta == "/api/params":
             import parametros
+            from urllib.parse import parse_qs, urlparse
 
-            datos = parametros.leer()
+            q = parse_qs(urlparse(self.path).query)
+            modelo = (q.get("modelo") or ["hm"])[0]
+            if modelo not in parametros.MODELOS:
+                modelo = "hm"
+            datos = parametros.leer(modelo)
             PREVIEW.mkdir(exist_ok=True)
-            r = parametros.regenerar(datos, PREVIEW / "params", cuerpo_solo=True, glb=True)
-            return self._bytes(json.dumps(_params_cuerpo(datos, r), ensure_ascii=False).encode(),
+            r = parametros.regenerar(parametros.completo(modelo), PREVIEW / "params",
+                                     genero=parametros.MODELOS[modelo]["genero"],
+                                     cuerpo_solo=True, glb=True)
+            return self._bytes(json.dumps(_params_cuerpo(datos, r, modelo), ensure_ascii=False).encode(),
                                "application/json; charset=utf-8")
         if ruta == "/api/contract":
             f = bundle_actual() / "personajes.json"

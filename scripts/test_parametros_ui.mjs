@@ -80,6 +80,11 @@ const codigo = m[0].replace(/^<script>|<\/script>$/g, '');
 // Payload con la forma exacta de GET /api/params (recortado a 2 perillas
 // activas + 1 inerte: el pintado es el mismo con 14).
 const payload = {
+  modelo: 'hm',
+  modelos: [{ id: 'hm', etiqueta: 'Héroe', articulo: 'el', archivo: 'params.json' },
+          { id: 'hf', etiqueta: 'Heroína', articulo: 'la', archivo: 'params_hf.json' }],
+  pendientes: [{ id: 'goblin', etiqueta: 'Goblin' }],
+  referencia: { volumen: 190.137, size: [7.24, 4.92, 8.95] },
   esquema: [
     { nombre: 'hombros', grupo: 'cuerpo', eje: 'radio X', clave: 'cuerpo.hombros',
       rango: [2.36, 4.98], descripcion: 'Ancho de hombros', activo: true },
@@ -106,6 +111,7 @@ const fetchFalso = async (url, opts = {}) => {
 const { doc, nodos } = montarDom([
   'panel-params', 'params-campos', 'params-estado', 'params-vistas',
   'params-medidas', 'params-estudio', 'params-guardar', 'params-descartar',
+  'params-modelo', 'params-quien',
 ]);
 
 const ejecutar = new Function('window', 'document', 'location', 'fetch', 'setTimeout', codigo);
@@ -141,7 +147,10 @@ const click = guardar.listeners.click || [];
 if (!click.length) fallos.push('el botón Guardar no tiene listener');
 click.forEach((fn) => fn());
 await new Promise((r) => setTimeout(r, 30));
+if (!/Heroína/.test(nodos.get('params-modelo').innerHTML)) fallos.push('el selector no lista los modelos');
+if (!/pendiente/.test(nodos.get('params-modelo').innerHTML)) fallos.push('el selector no marca los NPCs pendientes');
 if (!enviados.length) fallos.push('Guardar no llamó a la API');
+else if (enviados[0].modelo !== 'hm') fallos.push('el POST no envía el modelo');
 else if (enviados[0].guardar !== true) fallos.push('Guardar no pide guardar:true');
 else if (enviados[0].cuerpo.hombros !== 3.62) fallos.push('Guardar no envía las perillas');
 

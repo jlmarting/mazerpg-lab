@@ -69,6 +69,24 @@ def test_get_esquema_y_preview(s: Servidor) -> None:
     assert d["valores"]["cuerpo"]["hombros"] > 0
 
 
+def test_get_otro_modelo(s: Servidor) -> None:
+    code, d = s.get("/api/params?modelo=hf")
+    assert code == 200, code
+    assert d["modelo"] == "hf", d.get("modelo")
+    assert len(d["modelos"]) >= 2, d.get("modelos")
+    assert d["referencia"]["volumen"] > 0
+    assert d["valores"]["cuerpo"]["hombros"] != 0
+    # la heroína tiene otra referencia que el héroe
+    _, hm = s.get("/api/params?modelo=hm")
+    assert d["referencia"]["volumen"] != hm["referencia"]["volumen"], (
+        d["referencia"], hm["referencia"])
+
+
+def test_modelo_desconocido_es_400(s: Servidor) -> None:
+    code, d = s.get("/api/params?modelo=balrog")
+    assert code == 200 and d["modelo"] == "hm", "un modelo no editable cae al héroe"
+
+
 def test_borrador_fuera_de_rango(s: Servidor) -> None:
     _, d = s.get("/api/params")
     vals = d["valores"]

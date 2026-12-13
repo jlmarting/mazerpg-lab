@@ -140,6 +140,13 @@
   #panel-params h2{ font-size:13px; }
   #panel-params .quien{ font-size:12.5px; line-height:1.45; margin:0 0 10px; color:var(--fg); }
   #panel-params .quien b{ color:#8fb8ff; }
+  #panel-params .modelo{ display:flex; align-items:center; gap:8px; margin:0 0 10px; }
+  #panel-params .modelo label{ font-size:11px; letter-spacing:.1em; text-transform:uppercase;
+                               color:var(--dim); font-weight:600; }
+  #panel-params .modelo select{ flex:1 1 auto; background:#171d28; color:var(--fg);
+                                border:1px solid var(--line); border-radius:6px;
+                                padding:5px 7px; font:inherit; font-size:12.5px; }
+  #panel-params .modelo select:focus{ outline:2px solid #2d4467; }
   #panel-params details.ayuda{ margin:0 0 12px; padding:0; border:0; background:transparent; }
   #panel-params details.ayuda summary{ cursor:pointer; font-size:12px; color:var(--dim); }
   #panel-params details.ayuda .cuerpo{ font-size:12px; line-height:1.5; color:var(--dim); padding:6px 0 0 14px; }
@@ -230,8 +237,11 @@
   </div>
   <div class="panel" id="panel-params" style="display:none">
     <h2>Ajustes del cuerpo</h2>
-    <p class="quien">Editando el <b>cuerpo del héroe</b> (<code>params.json</code>). Al mover un parámetro,
-      el modelo se reconstruye y se mide. <a href="/banco" style="white-space:nowrap">Ver montado ↗</a></p>
+    <p class="quien" id="params-quien">Cargando…</p>
+    <div class="modelo">
+      <label for="params-modelo">Modelo</label>
+      <select id="params-modelo" aria-label="modelo a editar"></select>
+    </div>
     <details class="ayuda">
       <summary>¿Qué es esto y cómo se usa?</summary>
       <div class="cuerpo">
@@ -3092,7 +3102,8 @@ window.__anim.Clip = (typeof Clip !== 'undefined') ? Clip : null;
   const vistasEl = document.getElementById('params-vistas');
   const medEl = document.getElementById('params-medidas');
   const estudioEl = document.getElementById('params-estudio');
-  const REF = { volumen: 190.137, size: [7.24, 4.92, 8.95] };
+  let REF = { volumen: 190.137, size: [7.24, 4.92, 8.95] };
+  let modelo = new URLSearchParams(location.search).get('modelo') || 'hm';
 
   let esquema = [];
   let valores = null;
@@ -3162,8 +3173,31 @@ window.__anim.Clip = (typeof Clip !== 'undefined') ? Clip : null;
     setTimeout(() => pedirModelo3D(url), 100);
   }
 
+  function pintarSelector(d) {
+    const sel = document.getElementById('params-modelo');
+    if (!sel || !d.modelos) return;
+    const opciones = d.modelos.map((m) =>
+      `<option value="${m.id}"${m.id === d.modelo ? ' selected' : ''}>${m.etiqueta}</option>`);
+    const pendientes = (d.pendientes || []).map((m) =>
+      `<option value="${m.id}" disabled>${m.etiqueta} · pendiente (parámetros de especie)</option>`);
+    sel.innerHTML = opciones.join('') +
+      (pendientes.length ? `<optgroup label="NPCs">${pendientes.join('')}</optgroup>` : '');
+  }
+
+  function pintarQuien(d) {
+    const quien = document.getElementById('params-quien');
+    if (!quien) return;
+    const m = (d.modelos || []).find((x) => x.id === d.modelo) || { etiqueta: 'modelo', archivo: 'params.json', articulo: 'el' };
+    quien.innerHTML = `Editando el <b>cuerpo de ${m.articulo} ${m.etiqueta.toLowerCase()}</b> ` +
+      `(<code>${m.archivo}</code>). Al mover un parámetro, el modelo se reconstruye y se mide. ` +
+      '<a href="/banco" style="white-space:nowrap">Ver montado ↗</a>';
+  }
+
   function pintar(d) {
+    if (d.referencia) REF = d.referencia;
+    pintarQuien(d);
     if (d.esquema && !esquema.length) pintarFormulario(d);
+    pintarSelector(d);
     valores = d.valores;
     const nombres = { front: 'FRENTE', top: 'ARRIBA', left: 'LADO IZQ.' };
     if (d.modelo3d) {
@@ -3181,7 +3215,7 @@ window.__anim.Clip = (typeof Clip !== 'undefined') ? Clip : null;
     try {
       const r = await fetch('/api/params', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ cuerpo: valores.cuerpo, estilo: valores.estilo, guardar }),
+        body: JSON.stringify({ modelo, cuerpo: valores.cuerpo, estilo: valores.estilo, guardar }),
       });
       const d = await r.json();
       if (!r.ok) { estado('error: ' + (d.errores || []).join('; ')); return; }
@@ -3198,6 +3232,12 @@ window.__anim.Clip = (typeof Clip !== 'undefined') ? Clip : null;
   }
 
   document.getElementById('params-guardar').addEventListener('click', () => enviar(true));
+  document.getElementById('params-modelo').addEventListener('change', (ev) => {
+    modelo = ev.target.value;
+    esquema = [];
+    estudioEl.style.display = 'none';
+    cargar();
+  });
   document.getElementById('params-descartar').addEventListener('click', () => {
     esquema = []; estudioEl.style.display = 'none'; cargar();
   });
@@ -3217,7 +3257,7 @@ window.__anim.Clip = (typeof Clip !== 'undefined') ? Clip : null;
       return;
     }
     try {
-      const r = await fetch('/api/params');
+      const r = await fetch('/api/params?modelo=' + encodeURIComponent(modelo));
       if (!r.ok) { estado('el servidor no expone /api/params'); return; }
       const d = await r.json();
       esquema = [];

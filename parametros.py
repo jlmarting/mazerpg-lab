@@ -36,6 +36,17 @@ if str(LAB) not in sys.path:
 import compilador  # noqa: E402
 
 VISTAS = ("front", "top", "left")
+
+# Modelos editables con este esquema (los 14 parámetros). Los NPCs usan otra
+# tabla (alturas propias, piel, armas), así que van en `PENDIENTES`.
+MODELOS = {
+    "hm": {"etiqueta": "Héroe", "articulo": "el", "genero": "m", "base": "hm", "archivo": "params.json"},
+    "hf": {"etiqueta": "Heroína", "articulo": "la", "genero": "f", "base": "hf", "archivo": "params_hf.json"},
+}
+PENDIENTES = (
+    ("goblin", "Goblin"), ("esqueleto", "Esqueleto"), ("orco", "Orco"),
+    ("minotauro", "Minotauro"), ("balrog", "Balrog"),
+)
 # El editor enseña la frontal grande; las otras dos acompañan.
 TAM_VISTAS = {"front": 640, "top": 384, "left": 384}
 
@@ -137,9 +148,36 @@ def esquema() -> list[dict]:
     return salida
 
 
-def leer(ruta: str | pathlib.Path | None = None) -> dict:
-    """Las 14 perillas de `params.json`, con `cuerpo` y `estilo` normalizados."""
-    datos = json.loads(pathlib.Path(ruta or PARAMS).read_text())
+def _forja():
+    import forja
+    return forja
+
+
+def completo(modelo: str = "hm") -> dict:
+    """Spec completo del modelo (cuerpo con TODAS sus claves, estilo y cara).
+
+    El editor toca 14 números; el resto (ojo_*, grosor, joroba, cara) se conserva.
+    Si el modelo no tiene fichero todavía, se parte del perfil por defecto de la
+    forja para ese género (comprobado: reproduce `hf.forma` byte a byte).
+    """
+    cfg = MODELOS[modelo]
+    ruta = LAB / cfg["archivo"]
+    if ruta.exists():
+        return json.loads(ruta.read_text())
+    f = _forja()
+    cuerpo = dict(f.BASE)
+    cuerpo.update(f.PERFILES[cfg["genero"]])
+    return {
+        "genero": cfg["genero"],
+        "cuerpo": {k: float(v) for k, v in cuerpo.items() if not k.startswith("_")},
+        "estilo": {k: float(v) for k, v in f.ESTILO.items()},
+        "cara": {"pelo": "corto", "nariz": "recta", "boca": "neutra", "ojos": "marron"},
+    }
+
+
+def leer(modelo: str = "hm", ruta: str | pathlib.Path | None = None) -> dict:
+    """Los 14 parámetros editables del modelo, con `cuerpo` y `estilo` normalizados."""
+    datos = json.loads(pathlib.Path(ruta).read_text()) if ruta else completo(modelo)
     return {
         "cuerpo": {p["nombre"]: float(datos.get("cuerpo", {}).get(p["nombre"], p["defecto"]))
                    for p in ESQUEMA if p["grupo"] == "cuerpo"},
@@ -170,13 +208,14 @@ def validar(datos: dict) -> list[str]:
     return errores
 
 
-def guardar(datos: dict, ruta: str | pathlib.Path | None = None) -> pathlib.Path:
-    """Escribe `params.json` de forma atómica, conservando las claves de cara."""
+def guardar(datos: dict, modelo: str = "hm", ruta: str | pathlib.Path | None = None) -> pathlib.Path:
+    """Escribe el fichero del modelo de forma atómica, conservando el resto de claves."""
     errores = validar(datos)
     if errores:
         raise ValueError("; ".join(errores))
-    ruta = pathlib.Path(ruta or PARAMS)
-    actual = json.loads(ruta.read_text()) if ruta.exists() else {}
+    ruta = pathlib.Path(ruta) if ruta else LAB / MODELOS[modelo]["archivo"]
+    actual = completo(modelo) if not ruta.exists() else json.loads(ruta.read_text())
+    actual["genero"] = MODELOS[modelo]["genero"]
     actual["genero"] = actual.get("genero", "m")
     actual["cuerpo"] = {**actual.get("cuerpo", {}), **datos["cuerpo"]}
     actual["estilo"] = {**actual.get("estilo", {}), **datos["estilo"]}
@@ -252,6 +291,24 @@ def regenerar(datos: dict, destino: str | pathlib.Path, genero: str = "m",
         )
         salida["glb"] = str(destino_glb) if destino_glb.exists() else None
     return salida
+
+
+_REFS: dict[str, dict] = {}
+
+
+def referencia(modelo: str = "hm") -> dict:
+    """Medidas del torso por defecto de ese modelo (su punto de partida).
+
+    Se calculan una vez por proceso: comparar la heroína contra el torso del
+    héroe no significaría nada, cada modelo se mide contra sí mismo.
+    """
+    if modelo not in _REFS:
+        out = LAB / ".preview" / f"ref-{modelo}"
+        out.parent.mkdir(exist_ok=True)
+        r = regenerar(completo(modelo), out, genero=MODELOS[modelo]["genero"], cuerpo_solo=True)
+        t = r["medidas"]["torso"]
+        _REFS[modelo] = {"volumen": round(t["volumen"], 3), "size": t["size"]}
+    return _REFS[modelo]
 
 
 def main(argv: list[str]) -> int:

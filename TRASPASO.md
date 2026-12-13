@@ -110,7 +110,8 @@ Dos experimentos seguidos, con artefactos y datos en `spike/` (no tocan bundle n
 
 ## Editor por parámetros (2026-12-13)
 
-- `python3 taller.py serve` → pestaña **Parámetros** (`/banco?modo=parametros`): 14 perillas con su eje, preview por regeneración, tres orto vistas y medidas contra la referencia. `Guardar` escribe `params.json` y cuece `hm.forma`/`hm.glb`.
+- `python3 taller.py serve` → pestaña **Parámetros** (`/banco?modo=parametros`): 14 parámetros con su eje, preview por regeneración, tres orto vistas y medidas contra la referencia. `Guardar` escribe `params.json` y cuece `hm.forma`/`hm.glb`.
+- **Modelos:** `hm` (héroe, `params.json`) y `hf` (heroína, `params_hf.json`) comparten los 14 parámetros; los cinco NPCs tienen tabla propia (alturas, piel, armas) y salen en el selector como pendientes. Cada modelo se mide contra **su** torso por defecto. Comprobado: `params_hf.json` reproduce `hf.forma` byte a byte.
 - `parametros.py` es la fuente del esquema: `eje`, `rango` (envolvente de `BASE`/`PERFILES`/`ESTILO`/`params.json`, ±20 % o ±50 % si solo hay una muestra), `descripcion` con la línea de `forja.py` que la justifica.
 - **Tres parámetros inertes**: `talle`, `muslo` y `brazo` se aceptan pero no se leen. El editor los deshabilita en vez de fingirlos.
 - **`params.json` estaba desalineado** (`hombros: 4.3`) con el `hm.forma` commiteado (3.62, perfil `m`). Corregido: ahora `params.json` reproduce el torso de referencia (190,137) y el formulario enseña la misma pieza que el Estudio.
