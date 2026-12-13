@@ -36,6 +36,8 @@ if str(LAB) not in sys.path:
 import compilador  # noqa: E402
 
 VISTAS = ("front", "top", "left")
+# El editor enseña la frontal grande; las otras dos acompañan.
+TAM_VISTAS = {"front": 640, "top": 384, "left": 384}
 
 # nombre → (grupo, eje, defecto, descripción, fuente, activo)
 # Las descripciones se derivan del uso real en `forja.py`; la fuente es la línea.
@@ -229,7 +231,8 @@ def regenerar(datos: dict, destino: str | pathlib.Path, genero: str = "m",
         # (el banco lo hace así para objetos sueltos). Aquí se quiere el
         # personaje entero, que es lo que se está editando.
         subprocess.run(
-            compilador.comando("render", "--scene", "--view", v, "--size", "512",
+            compilador.comando("render", "--scene", "--view", v,
+                               "--size", str(TAM_VISTAS.get(v, 512)),
                                "--out", str(out), str(forma)),
             capture_output=True, text=True,
         )
