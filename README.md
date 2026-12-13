@@ -26,13 +26,13 @@ python3 taller.py export    # dist/personajes/0.1.0/ + SHA256SUMS
 python3 taller.py test      # contrato + JS + runtime
 ```
 
-Servidores:
+**App** (una sola entrada):
 
 ```bash
-python3 taller.py serve     # banco de autoría: http://localhost:8801
-python3 taller.py demo      # bundle: http://localhost:8802/demo/
-                            #         http://localhost:8802/demo/runtime.html
+python3 taller.py serve     # http://localhost:8801
 ```
+
+Pestañas: **Estudio** (`/banco`), **Runtime** (`/demo/runtime.html`), **Bundle** (`/demo/`), **Items** (`/items/`) y **Contrato** (`/api/contract`). `python3 taller.py demo` abre la misma app en la pestaña Runtime (`:8802/?tab=runtime`).
 
 ## `taller.py`
 
@@ -44,8 +44,8 @@ python3 taller.py demo      # bundle: http://localhost:8802/demo/
 | `validate` | valida con `gltf-validator` los GLB de un bundle |
 | `measure` | mide proporciones y encaje con `medir.py` |
 | `test` | contrato + tests JS + tests del runtime |
-| `serve` | banco en vivo con recarga SSE |
-| `demo` | sirve las demos del bundle y del runtime |
+| `serve` | app unificada (Estudio, Runtime, Bundle, Items, Contrato) |
+| `demo` | atajo: la misma app en la pestaña Runtime |
 
 ## Qué hay
 
@@ -63,6 +63,7 @@ python3 taller.py demo      # bundle: http://localhost:8802/demo/
 | `exportar.py` | bundle, validación, `gltf-transform`, checksums |
 | `dist/personajes/0.1.0/` | bundle versionado (GLB + contrato + `SHA256SUMS`) |
 | `demo/` | carga simple del bundle y demo con el runtime |
+| `app/` | app unificada: shell de pestañas y visor de items |
 | `GRUPOS.md` | mapeo GLB → rig (fuente canónica en `runtime/`) |
 | `TOOLCHAIN.md` | `forma`, Node, licencias y versiones |
 

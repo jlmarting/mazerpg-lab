@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Items 3D — cuerpo + piezas</title>
+<style>
+  html,body{margin:0;height:100%;background:#1b212b;color:#dfe6f2;font:13px/1.4 system-ui,sans-serif;overflow:hidden}
+  #lienzo{position:fixed;inset:0}
+  #panel{position:fixed;left:12px;top:12px;width:330px;max-height:calc(100% - 24px);overflow:auto;
+         background:#0f141ccc;border:1px solid #2c3849;border-radius:10px;padding:10px;backdrop-filter:blur(6px)}
+  h1{font-size:13px;margin:0 0 8px;letter-spacing:.06em;text-transform:uppercase;color:#8fa6c4}
+  .fila{display:flex;gap:6px;align-items:center;margin:3px 0}
+  .fila label{flex:0 0 78px;color:#93a4bd;font-size:11px}
+  select{flex:1;background:#1a2230;color:#e6edf8;border:1px solid #2f3b4d;border-radius:6px;padding:3px 4px;font-size:12px}
+  .nota{margin-top:8px;color:#7d8ba3;font-size:11px;line-height:1.35}
+  button{margin-top:8px;width:100%;background:#233246;color:#dbe6f7;border:1px solid #35465f;border-radius:7px;padding:6px;font-size:12px;cursor:pointer}
+  button:hover{background:#2b3d55}
+</style>
+</head>
+<body>
+<canvas id="lienzo"></canvas>
+<div id="panel">
+  <h1>Cuerpo + items</h1>
+  <div class="fila"><label>cuerpo</label>
+    <select id="cuerpo"><option value="m">héroe</option><option value="f">heroína</option></select></div>
+  <div id="ranuras"></div>
+  <button id="reset">juego de acero</button>
+  <div class="nota">Cada item es un GLB suelto con su ranura. No son de ninguna clase:
+  se pone un capirote a un guerrero o un casco de acero a una maga.</div>
+</div>
+<script type="importmap">{"imports":{
+  "three":"/node_modules/three/build/three.module.js",
+  "three/addons/":"/node_modules/three/examples/jsm/"
+}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+// El catálogo lo genera la forja: id -> {ranura, glb}. Sin listas a mano.
+const manifiesto = await (await fetch('/modelos/items/items.json')).json();
+const RANURAS = ['cabeza', 'cuello', 'torso', 'espalda', 'hombros', 'brazos', 'manos',
+                 'cintura', 'cadera', 'muslo', 'rodilla', 'espinilla', 'pies', 'arma', 'escudo'];
+
+const lienzo = document.getElementById('lienzo');
+const escena = new THREE.Scene();
+escena.background = new THREE.Color(0x1b212b);
+const camara = new THREE.PerspectiveCamera(32, innerWidth / innerHeight, 0.02, 60);
+const renderer = new THREE.WebGLRenderer({ canvas: lienzo, antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.0;
+
+const controles = new OrbitControls(camara, renderer.domElement);
+controles.target.set(0, 0.55, 0);
+camara.position.set(0.05, 0.75, 1.9);
+
+escena.add(new THREE.HemisphereLight(0xaec4e3, 0x2a3140, 0.85));
+const dir = new THREE.DirectionalLight(0xfff0d6, 2.0);
+dir.position.set(2.0, 3.2, 2.4);
+escena.add(dir);
+escena.add(new THREE.AmbientLight(0x93a6c4, 0.35));
+const suelo = new THREE.Mesh(new THREE.CircleGeometry(2.2, 48),
+  new THREE.MeshStandardMaterial({ color: 0x2b3446, roughness: 0.95 }));
+suelo.rotation.x = -Math.PI / 2;
+escena.add(suelo);
+
+const cargador = new GLTFLoader(); const SIN_CACHE = '?v=' + Date.now();
+const grupo = new THREE.Group();
+escena.add(grupo);
+
+const puesto = {};           // ranura -> id
+const cache = new Map();     // 'm/casco_acero' -> scene
+
+async function glb(ruta) {
+  if (cache.has(ruta)) return cache.get(ruta);
+  const g = await cargador.loadAsync(ruta + SIN_CACHE);
+  const s = g.scene;
+  // el exportador ya convierte mm -> m: no hay que reescalar
+  s.traverse(o => { if (o.isMesh) { o.material.metalness = Math.min(o.material.metalness ?? 0, 0.35);
+                                    o.material.roughness = Math.max(o.material.roughness ?? 0.7, 0.35); } });
+  cache.set(ruta, s);
+  return s;
+}
+
+async function montar() {
+  grupo.clear();
+  const cuerpo = document.getElementById('cuerpo').value;
+  grupo.add(await glb(`/modelos/cuerpo_${cuerpo}.glb`));
+  for (const [ranura, id] of Object.entries(puesto)) {
+    if (!id) continue;
+    grupo.add(await glb(`/modelos/items/${cuerpo}/${id}.glb`));
+  }
+  grupo.updateMatrixWorld(true);
+  const caja = new THREE.Box3().setFromObject(grupo);
+  // encuadre automático: el modelo puede venir en mm o en m según el exportador
+  const alto = Math.max(caja.max.y - caja.min.y, 1e-6);
+  const centro = caja.getCenter(new THREE.Vector3());
+  const d = alto * 1.15 / Math.tan((camara.fov * Math.PI / 180) / 2);
+  controles.target.copy(centro);
+  camara.position.set(centro.x + d * 0.03, centro.y + d * 0.06, centro.z + d);
+  controles.update();
+  window.__items = { cuerpo, puesto: { ...puesto }, hijos: grupo.children.length,
+                     caja: [caja.min.toArray().map(v => +v.toFixed(2)), caja.max.toArray().map(v => +v.toFixed(2))] };
+}
+
+// UI: un desplegable por ranura, con lo que existe para esa ranura
+const cont = document.getElementById('ranuras');
+for (const ranura of RANURAS) {
+  const opciones = Object.entries(manifiesto).filter(([, v]) => v.ranura === ranura).map(([k]) => k);
+  if (!opciones.length) continue;
+  const fila = document.createElement('div');
+  fila.className = 'fila';
+  fila.innerHTML = `<label>${ranura}</label>`;
+  const sel = document.createElement('select');
+  sel.innerHTML = '<option value="">—</option>' + opciones.map(o => `<option value="${o}">${o}</option>`).join('');
+  sel.onchange = () => { puesto[ranura] = sel.value || null; montar(); };
+  fila.appendChild(sel);
+  cont.appendChild(fila);
+  sel.dataset.ranura = ranura;
+}
+
+function pintarSeleccion() {
+  for (const sel of cont.querySelectorAll('select')) {
+    sel.value = puesto[sel.dataset.ranura] || '';
+  }
+}
+
+document.getElementById('reset').onclick = () => {
+  for (const k of Object.keys(puesto)) delete puesto[k];
+  for (const [id, v] of Object.entries(manifiesto)) puesto[v.ranura] = id;
+  pintarSeleccion(); montar();
+};
+
+document.getElementById('cuerpo').onchange = montar;
+
+addEventListener('resize', () => {
+  camara.aspect = innerWidth / innerHeight;
+  camara.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+// por defecto: el juego de acero completo
+for (const [id, v] of Object.entries(manifiesto)) puesto[v.ranura] = id;
+pintarSeleccion();
+await montar();
+
+// utilidades para el arnés
+window.__ver = async (cuerpo, conjunto) => {
+  document.getElementById('cuerpo').value = cuerpo;
+  for (const k of Object.keys(puesto)) delete puesto[k];
+  Object.assign(puesto, conjunto);
+  pintarSeleccion();
+  await montar();
+};
+window.__cam = (p, t) => { camara.position.set(...p); controles.target.set(...t); controles.update(); };
+
+/**
+ * Cuánto se VE de un item: se renderiza el cuerpo solo y el cuerpo con el item,
+ * y se cuentan los píxeles que cambian. Cero = la pieza está enterrada o tapada;
+ * mucho = se ve. Es la única medida honesta de "el equipo se nota".
+ * Devuelve también los píxeles del cuerpo, para poder dar el porcentaje.
+ */
+window.__pix = async (cuerpo, ranura, id) => {
+  const gl = renderer.getContext();
+  const w = renderer.domElement.width, h = renderer.domElement.height;
+  const leer = () => {
+    renderer.render(escena, camara);
+    const buf = new Uint8Array(w * h * 4);
+    gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, buf);
+    return buf;
+  };
+  // se mide SIEMPRE contra el cuerpo desnudo: si no, el "antes" arrastra los
+  // items de la prueba anterior y los números salen idénticos por casta.
+  const conItem = { [ranura]: id };
+  await window.__ver(cuerpo, conItem);
+  const a = leer();
+  await window.__ver(cuerpo, {});
+  const b = leer();
+  let distintos = 0, cuerpo_px = 0;
+  for (let i = 0; i < a.length; i += 4) {
+    const ca = a[i] + a[i+1] + a[i+2], cb = b[i] + b[i+1] + b[i+2];
+    if (Math.abs(ca - cb) > 8) distintos++;
+    if (cb > 24) cuerpo_px++;
+  }
+  await window.__ver(cuerpo, conItem);
+  return { item: id, ranura, distintos, cuerpo_px,
+           pct: +(100 * distintos / Math.max(1, cuerpo_px)).toFixed(2) };
+};
+
+renderer.setAnimationLoop(() => { controles.update(); renderer.render(escena, camara); });
+window.__escena = escena; window.__grupo = grupo; window.__listo = true;
+</script>
+</body>
+</html>

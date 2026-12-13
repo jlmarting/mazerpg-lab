@@ -1,15 +1,13 @@
 #!/usr/bin/env python3
-"""servir.py — banco de pruebas en vivo, sin dependencias.
+"""servir.py — app del taller en vivo, sin dependencias.
 
     python3 servir.py            # http://localhost:8801
     python3 servir.py --puerto 9000
 
-Sirve la MISMA plantilla que empaqueta `banco.py` (anim.tpl.html), pero con los
-GLB por URL en vez de en base64. En cuanto cambia un `.glb`, un `.joints.json`
-o la plantilla, avisa al navegador por SSE y la pestaña se recarga sola: no hay
-que volver a abrir con ?v=NNN ni regenerar 3,8 MB.
-
-Así se trabaja: se forja, se exporta el GLB y la página de al lado ya lo enseña.
+Una sola entrada: `/` (app), `/banco` (autoría), `/demo/` (bundle),
+`/demo/runtime.html` (runtime), `/items/` (visor) y `/api/contract`.
+El banco conserva su recarga por SSE cuando cambia un `.glb`, `.joints.json`
+o la plantilla.
 """
 import argparse
 import json
@@ -33,6 +31,30 @@ TOPE_CUERPO = 512 * 1024          # bytes de cuerpo: 5000 desplazamientos caben 
 TOPE_DESPLAZAMIENTOS = 5000
 TOPE_PASO = 5.0                   # unidades del GLB (m): más que la pieza entera
 PIEZA_OK = re.compile(r"^[a-z0-9_]{1,40}$")
+
+# App unificada (F4.1): una sola entrada sirve banco, runtime, bundle, items y
+# contrato. Las rutas /modelos/ apuntan al bundle versionado, no a los GLB de
+# trabajo del taller.
+APP = LAB / "app"
+BUNDLE_DIR = LAB / "dist" / "personajes"
+RUNTIME_DIR = LAB / "runtime" / "dist"
+NODE_MODULES = LAB / "node_modules"
+
+
+def bundle_actual() -> Path:
+    versiones = sorted(p for p in BUNDLE_DIR.glob("*") if (p / "personajes.json").is_file())
+    if not versiones:
+        raise SystemExit("falta el bundle; ejecuta `python3 taller.py export`")
+    return versiones[-1]
+
+
+def _estatico(base: Path, rel: str) -> tuple[bytes, str] | None:
+    """Lee un fichero bajo `base` sin permitir escapar del directorio."""
+    destino = (base / rel).resolve()
+    if base.resolve() not in destino.parents or not destino.is_file():
+        return None
+    tipo = mimetypes.guess_type(destino.name)[0] or "application/octet-stream"
+    return destino.read_bytes(), tipo
 
 
 def mtime(p: Path) -> int:
@@ -319,7 +341,50 @@ class Handler(BaseHTTPRequestHandler):
         ruta = self.path.split("?")[0]
 
         if ruta in ("/", "/index.html"):
+            estatico = _estatico(APP, "index.html")
+            if not estatico:
+                return self._bytes(b"falta app/index.html", "text/plain", 500)
+            return self._bytes(*estatico)
+        if ruta in ("/banco", "/banco/"):
             return self._bytes(pagina(), "text/html; charset=utf-8")
+        if ruta in ("/items", "/items/", "/items/index.html"):
+            estatico = _estatico(APP, "items.html")
+            if not estatico:
+                return self._bytes(b"falta app/items.html", "text/plain", 500)
+            return self._bytes(*estatico)
+        if ruta in ("/demo", "/demo/"):
+            estatico = _estatico(LAB / "demo", "index.html")
+            if not estatico:
+                return self._bytes(b"falta demo/index.html", "text/plain", 500)
+            return self._bytes(*estatico)
+        if ruta == "/api/contract":
+            f = bundle_actual() / "personajes.json"
+            if not f.is_file():
+                return self._bytes(b"no", "text/plain", 404)
+            return self._bytes(f.read_bytes(), "application/json; charset=utf-8")
+        if ruta.startswith("/demo/"):
+            estatico = _estatico(LAB / "demo", ruta[6:])
+            return self._bytes(*estatico) if estatico else self._bytes(b"no", "text/plain", 404)
+        if ruta.startswith("/dist/"):
+            estatico = _estatico(LAB / "dist", ruta[6:])
+            return self._bytes(*estatico) if estatico else self._bytes(b"no", "text/plain", 404)
+        if ruta.startswith("/runtime/dist/"):
+            estatico = _estatico(RUNTIME_DIR, ruta[14:])
+            return self._bytes(*estatico) if estatico else self._bytes(b"no", "text/plain", 404)
+        if ruta.startswith("/node_modules/"):
+            estatico = _estatico(NODE_MODULES, ruta[14:])
+            return self._bytes(*estatico) if estatico else self._bytes(b"no", "text/plain", 404)
+        if ruta.startswith("/app/"):
+            estatico = _estatico(APP, ruta[5:])
+            return self._bytes(*estatico) if estatico else self._bytes(b"no", "text/plain", 404)
+        if ruta.startswith("/modelos/"):
+            rel = ruta[len("/modelos/"):]
+            bundle = bundle_actual()
+            if rel.startswith("items/"):
+                estatico = _estatico(bundle, rel)
+            else:
+                estatico = _estatico(bundle / "modelos", rel)
+            return self._bytes(*estatico) if estatico else self._bytes(b"no", "text/plain", 404)
         if ruta in ("/mani.js", "/clip.js", "/valida.js"):
             f = LAB / ruta.lstrip("/")
             if not f.is_file():
@@ -372,7 +437,7 @@ def main() -> None:
     args = ap.parse_args()
     threading.Thread(target=vigilar, daemon=True).start()
     servidor = ThreadingHTTPServer(("127.0.0.1", args.puerto), Handler)
-    print(f"banco en vivo: http://localhost:{args.puerto}  (Ctrl-C para parar)")
+    print(f"taller en vivo: http://localhost:{args.puerto}  (Ctrl-C para parar)")
     servidor.serve_forever()
 
 

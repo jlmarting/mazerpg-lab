@@ -112,14 +112,15 @@ def validate(args: argparse.Namespace) -> int:
 
 
 def serve(args: argparse.Namespace) -> int:
+    print(f"taller: http://localhost:{args.port}/  (Estudio · Runtime · Bundle · Items · Contrato)", flush=True)
     run([PY, LAB / "servir.py", "--puerto", str(args.port)])
     return 0
 
 
 def demo(args: argparse.Namespace) -> int:
-    print(f"demo: http://localhost:{args.port}/demo/  y  /demo/runtime.html", flush=True)
-    run([PY, "-m", "http.server", str(args.port), "--directory", LAB])
-    return 0
+    """Atajo: la misma app, abierta en la pestaña Runtime."""
+    print(f"app: http://localhost:{args.port}/?tab=runtime", flush=True)
+    return serve(args)
 
 
 def main() -> int:
@@ -152,11 +153,11 @@ def main() -> int:
     p = sub.add_parser("test", help="contrato + tests JS + runtime")
     p.set_defaults(func=test)
 
-    p = sub.add_parser("serve", help="banco en vivo")
+    p = sub.add_parser("serve", help="app unificada (banco, runtime, bundle, items, contrato)")
     p.add_argument("--port", type=int, default=8801)
     p.set_defaults(func=serve)
 
-    p = sub.add_parser("demo", help="sirve demo/ y demo/runtime.html")
+    p = sub.add_parser("demo", help="atajo: app abierta en la pestaña Runtime")
     p.add_argument("--port", type=int, default=8802)
     p.set_defaults(func=demo)
 

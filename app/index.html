@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Taller de personajes 3D</title>
+<style>
+  :root{
+    --fondo:#0d1117; --panel:#111826; --borde:#263244; --texto:#dce6f5;
+    --tenue:#8ea1bd; --acento:#7fb3ff; --activo:#1b2b44;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--fondo);color:var(--texto);
+            font:14px/1.4 system-ui,-apple-system,Segoe UI,sans-serif;overflow:hidden}
+  header{height:54px;display:flex;align-items:center;gap:18px;padding:0 16px;
+         background:var(--panel);border-bottom:1px solid var(--borde)}
+  .marca{display:flex;flex-direction:column;min-width:210px}
+  .marca b{font-size:14px;letter-spacing:.02em}
+  .marca span{font-size:11px;color:var(--tenue)}
+  nav{display:flex;gap:4px;flex:1;overflow:auto}
+  nav button{background:transparent;color:var(--tenue);border:1px solid transparent;
+             border-radius:7px;padding:7px 11px;font:inherit;cursor:pointer;white-space:nowrap}
+  nav button:hover{color:var(--texto);background:#162034}
+  nav button[aria-selected="true"]{color:var(--texto);background:var(--activo);
+             border-color:#2d4467}
+  .estado{font-size:11px;color:var(--tenue);white-space:nowrap}
+  .estado b{color:#9be6a8;font-weight:600}
+  main{height:calc(100% - 54px)}
+  iframe{display:block;width:100%;height:100%;border:0;background:var(--fondo)}
+  a.abrir{color:var(--acento);font-size:11px;text-decoration:none;white-space:nowrap}
+  a.abrir:hover{text-decoration:underline}
+  @media (max-width:760px){
+    header{height:auto;flex-wrap:wrap;padding:8px 10px;gap:8px}
+    main{height:calc(100% - 96px)}
+    .estado{display:none}
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="marca">
+    <b>Taller de personajes 3D</b>
+    <span>aplicación independiente · bundle 0.1.0</span>
+  </div>
+  <nav id="tabs" aria-label="Vistas del taller">
+    <button data-tab="estudio">Estudio</button>
+    <button data-tab="runtime">Runtime</button>
+    <button data-tab="bundle">Bundle</button>
+    <button data-tab="items">Items</button>
+    <button data-tab="contrato">Contrato</button>
+  </nav>
+  <div class="estado">F3a runtime · <b>F3b pendiente</b></div>
+  <a class="abrir" id="abrir" href="/banco" target="_blank" rel="noopener">abrir en pestaña ↗</a>
+</header>
+<main>
+  <iframe id="vista" title="Vista del taller" src="/banco"></iframe>
+</main>
+<script>
+  const VISTAS = {
+    estudio: '/banco',
+    runtime: '/demo/runtime.html',
+    bundle: '/demo/',
+    items: '/items/',
+    contrato: '/api/contract',
+  };
+  const vista = document.getElementById('vista');
+  const abrir = document.getElementById('abrir');
+  const botones = [...document.querySelectorAll('#tabs button')];
+
+  function seleccionar(tab, actualizarUrl = true) {
+    if (!VISTAS[tab]) tab = 'estudio';
+    for (const b of botones) b.setAttribute('aria-selected', String(b.dataset.tab === tab));
+    const src = VISTAS[tab];
+    if (vista.getAttribute('src') !== src) vista.src = src;
+    abrir.href = src;
+    if (actualizarUrl) {
+      const u = new URL(location.href);
+      u.searchParams.set('tab', tab);
+      history.replaceState(null, '', u);
+    }
+  }
+
+  for (const b of botones) b.addEventListener('click', () => seleccionar(b.dataset.tab));
+  seleccionar(new URLSearchParams(location.search).get('tab') || 'estudio', false);
+</script>
+</body>
+</html>

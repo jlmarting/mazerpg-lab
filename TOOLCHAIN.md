@@ -51,8 +51,8 @@ python3 taller.py forge       # .forma -> .glb con FORMA_BIN o `forma`
 python3 taller.py contract
 python3 taller.py export
 python3 taller.py test
-python3 taller.py serve
-python3 taller.py demo
+python3 taller.py serve       # app unificada :8801
+python3 taller.py demo        # atajo: app en :8802/?tab=runtime
 ```
 
 `FORMA_BIN` permite fijar el binario; si no existe, `taller.py` lo dice y apunta a este documento. `medir.py` usa `FORMA_BIN`/`forma` y solo cae a `npx -y forma-3d` si no está instalado.
