@@ -299,21 +299,19 @@
   <div class="sep"></div>
   <div class="k"><span>fps</span><b id="h-fps">–</b></div>
   <div class="k"><span>variante</span><b id="h-variante">–</b></div>
+  <div class="k"><span>piezas</span><b id="h-piezas">–</b></div>
 </div>
 
 <div id="foot">las articulaciones son procedurales: no hay clips horneados, el estado manda</div>
 
-<script type="importmap">
-{"imports":{
-  "three":"https://unpkg.com/three@0.160.0/build/three.module.js",
-  "three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"
-}}
-</script>
+<script type="importmap">__IMPORTMAP__</script>
 <script type="module">
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import * as PR from 'personajes-runtime';
+import { esqueletoDe, construir, informePiezas, resumenPiezas } from 'banco/proto';
 
 const NPC = __NPC__;
 const CUERPOS = __CUERPOS__;
@@ -377,151 +375,15 @@ rejilla.position.y = 0.002; scene.add(rejilla);
 const MAT_SKIN = () => new THREE.MeshStandardMaterial({vertexColors:true, roughness:0.76, metalness:0.10});
 let VARIANTES = { pelo: 'corto' };
 
-// a qué articulación va cada pieza
-function destino(n){
-  if (n === 'peto') return 'petoT';
-  // la pieza que une las dos caderas: forja la genera y aqui se tiraba
-  // a la basura en silencio, por eso el cuerpo aparecia partido en dos
-  if (n === 'pelvis') return 'pelvis';
-  // piezas de armadura con grupo propio (cuelgan del hueso que cubren)
-  // el lado va como token suelto: bota_l_suela, hombrera_r_lame1, codal_l
-  const lado = n.split('_').includes('l') ? 'L' : 'R';
-  if (n === 'gorjal') return 'casco';
-  if (n === 'faldar') return 'petoT';   // faldón de arnés: cuelga del peto
-  if (n.startsWith('hombrera_')) return 'homT';
-  if (n.startsWith('rerebrazal_')) return lado === 'L' ? 'homAL' : 'homAR';
-  if (n.startsWith('guantelete_')) return lado === 'L' ? 'guantL' : 'guantR';
-  if (n.startsWith('brazal_') || n.startsWith('codal_')) return lado === 'L' ? 'bracL' : 'bracR';
-  if (n.startsWith('quijote_') || n.startsWith('faldon_') || n.startsWith('escarcela_')) return lado === 'L' ? 'faldL' : 'faldR';
-  if (n.startsWith('greba_') || n.startsWith('rodillera_')) return lado === 'L' ? 'grebL' : 'grebR';
-  if (n.startsWith('bota_')) return lado === 'L' ? 'botL' : 'botR';
-  if (n.startsWith('mochila')) return 'mochila';
-  if (n.startsWith('casco_')) return 'casco';
-  // items de tela y cuero: capirote y capucha van a la cabeza, la tunica al
-  // torso, el cinturon a la cintura y el baston a la mano. Sin esto el rig los
-  // descarta en silencio y el item "desaparece".
-  if (n.startsWith('capirote') || n.startsWith('capucha')) return 'casco';
-  if (n.startsWith('tunica')) return 'torso';
-  // gambesón de tela: ranura torso, misma articulación que la túnica
-  if (n.startsWith('gambeson')) return 'torso';
-  // falchion de acero: ranura arma, a la mano del arma
-  if (n.startsWith('falchion')) return 'armaR';
-  if (n.startsWith('cinturon')) return 'torso';
-  if (n.startsWith('baston') || n.startsWith('arco')) return 'armaR';
-  if (n.startsWith('carcaj')) return 'mochila';
-  if (n.startsWith('espalda')) return 'espalda';
-  if (n.startsWith('escudo')) return 'escL';
-  if (n.startsWith('arma_') || n.startsWith('sword_')) return 'armaR';
-  if (n === 'vaina' || n.startsWith('vaina_')) return 'vaina';
-  if (n === 'torso' || n.startsWith('costilla_') || n === 'columna'
-      || n === 'cola' || n === 'borla' || n.startsWith('ala_')) return 'torso';
-  // rótulas: la esfera va con el hueso PADRE, como en el juego
-  if (n === 'rotula_cuello' || n === 'rotula_cintura' || n.startsWith('rotula_cadera_') || n.startsWith('rotula_hombro_')) return 'torso';
-  if (n.startsWith('rotula_rodilla_')) return n.endsWith('_l') ? 'cadL' : 'cadR';
-  if (n.startsWith('rotula_tobillo_')) return n.endsWith('_l') ? 'rodL' : 'rodR';
-  if (n.startsWith('rotula_codo_'))    return n.endsWith('_l') ? 'homL' : 'homR';
-  if (n.startsWith('rotula_muneca_'))  return n.endsWith('_l') ? 'codL' : 'codR';
-  if (n === 'cuello' || n === 'craneo' || n.startsWith('oreja_') || n.startsWith('ojo_')
-      || n.startsWith('iris_') || n.startsWith('pupila_') || n.startsWith('labio_')   // se descartaban: ojo sin iris y boca sin labios
-      || n.startsWith('brillo_') || n.startsWith('ceja_') || n.startsWith('nariz') || n.startsWith('boca')
-      || n.startsWith('cuerno_') || n === 'hocico' || n.startsWith('colmillo_')) return 'cuello';
-  // pelo: solo la variante pedida, como en el juego
-  // el pelo va a su propio grupo: con el casco puesto no puede asomar
-  if (n === 'pelo') return 'pelo';
-  if (n.startsWith('pelo_')) return n.startsWith('pelo_' + VARIANTES.pelo + '__') ? 'pelo' : null;
-  if (n === 'thigh_l') return 'cadL'; if (n === 'thigh_r') return 'cadR';
-  if (n === 'shin_l') return 'rodL'; if (n === 'shin_r') return 'rodR';
-  if (n === 'foot_l' || n === 'pezuna_l') return 'tobL';
-  if (n === 'foot_r' || n === 'pezuna_r') return 'tobR';
-  if (n === 'uparm_l') return 'homL'; if (n === 'uparm_r') return 'homR';
-  if (n === 'forearm_l') return 'codL'; if (n === 'forearm_r') return 'codR';
-  if (n === 'hand_l' || n === 'pulgar_l') return 'munL';
-  if (n === 'hand_r' || n === 'pulgar_r') return 'munR';
-  return null;
-}
-
-function construir(escenas, J, escala){
-  // Cuerpo + items: cada pieza es un GLB suelto y se fusiona igual que en el
-  // juego (por nombre de pieza -> grupo del rig).
-  const lista = Array.isArray(escenas) ? escenas : [escenas];
-  // El GLB viene en metros y las articulaciones de la forja en milímetros:
-  // se pasa todo a milímetros para que pivotes y geometría hablen igual.
-  const por = {};
-  for (const model of lista) {
-    model.scale.setScalar(1000);
-    model.updateMatrixWorld(true);
-    model.traverse(o => { if (o.isMesh) { por[o.name] = o; por[o.name.replace(/_\d+$/, '')] = o; } });
+/* El proto lo fusiona el runtime; aquí solo se cuenta lo que no pudo montar. */
+function avisarPiezas(escenas, esq){
+  const informe = informePiezas(PR, escenas, esq);
+  const salida = document.getElementById('h-piezas');
+  if (salida) salida.textContent = resumenPiezas(informe);
+  if (informe.sinGrupo.length || informe.porVariante.length) {
+    console.warn('banco: piezas fuera del proto', informe);
   }
-
-  // El alto sale del CUERPO (la primera escena): un capirote de tres palmos
-  // por encima de la cabeza no debe cambiar la escala del personaje.
-  const bb = new THREE.Box3().setFromObject(lista[0]);
-  const alto = bb.max.y;
-
-  // Eje del tronco. `?? cadera+0,3` para que un joints.json viejo (sin
-  // 'espina') no deje TODOS los pivotes en NaN: se cae a la cadera y avisa.
-  const zEspina = J.z.espina != null ? J.z.espina : (console.warn('joints sin z.espina: se usa cadera+0,3'), J.z.cadera + 0.30);
-
-  const orig = {
-    // El tronco gira en la ESPINA (J.z.espina, 0,3 sobre la cadera), no en el
-    // punto estrecho de la cintura. Con el pivote en la cintura el cuerpo
-    // giraba por encima de donde dobla una espalda y el dobladillo se estiraba.
-    // la pelvis tiene que estar aquí: sin su pivote el guardia de abajo la
-    // colocaba en el ORIGEN y la geometría (que viene en milímetros absolutos,
-    // hasta la cintura) se montaba encima del grupo de la cadera. Resultado: el
-    // paño de la pelvis aparecía como un cubo oscuro flotando sobre la cabeza,
-    // 13,9 mm por encima de donde vive. Es el mismo pivote que el juego pone en
-    // pivoteDe('pelvis') y que el constructor de la Marioneta usa con P(0,J.z.cadera).
-    pelvis:[0,J.z.cadera,0],
-    torso:[0,zEspina,0], cuello:[0,J.z.cuello,0],
-    petoT:[0,zEspina,0], casco:[0,J.z.cuello,0], espalda:[0,zEspina,0],
-    escL:[-J.hombro_x, J.z.muneca, 0], armaR:[J.hombro_x, J.z.muneca, 0], vaina:[0, J.z.cadera, 0],
-    cadL:[-J.cadera_x, J.z.cadera, 0], cadR:[J.cadera_x, J.z.cadera, 0],
-    rodL:[-J.cadera_x, J.z.rodilla, 0], rodR:[J.cadera_x, J.z.rodilla, 0],
-    tobL:[-J.cadera_x, J.z.tobillo, 0], tobR:[J.cadera_x, J.z.tobillo, 0],
-    homL:[-J.hombro_x, J.z.hombro, 0], homR:[J.hombro_x, J.z.hombro, 0],
-    codL:[-J.hombro_x, J.z.codo, 0],  codR:[J.hombro_x, J.z.codo, 0],
-    munL:[-J.hombro_x, J.z.muneca, 0], munR:[J.hombro_x, J.z.muneca, 0],
-    homT:[0, zEspina, 0], mochila:[0, zEspina, 0],
-    pelo:[0, J.z.cuello, 0],
-    homAL:[-J.hombro_x, J.z.hombro, 0], homAR:[J.hombro_x, J.z.hombro, 0],
-    guantL:[-J.hombro_x, J.z.muneca, 0], guantR:[J.hombro_x, J.z.muneca, 0],
-    bracL:[-J.hombro_x, J.z.codo, 0], bracR:[J.hombro_x, J.z.codo, 0],
-    faldL:[-J.cadera_x, J.z.cadera, 0], faldR:[J.cadera_x, J.z.cadera, 0],
-    grebL:[-J.cadera_x, J.z.rodilla, 0], grebR:[J.cadera_x, J.z.rodilla, 0],
-    botL:[-J.cadera_x, J.z.tobillo, 0], botR:[J.cadera_x, J.z.tobillo, 0]
-  };
-
-  const grupos = {};
-  for (const k of Object.keys(orig)) grupos[k] = [];
-  for (const [nombre, mesh] of Object.entries(por)) {
-    const d = destino(nombre); if (!d) continue;
-    // un grupo mapeado sin pivote no puede tumbar la escena entera: se coloca
-    // en el origen, se avisa por consola y el resto del muñeco carga igual
-    if (!orig[d]) {
-      orig[d] = [0, 0, 0];
-      console.warn('pieza sin pivote en la tabla:', nombre, '->', d);
-    }
-    const o = orig[d];
-    const g = mesh.geometry.clone();
-    g.applyMatrix4(mesh.matrixWorld);
-    g.translate(-o[0], -o[1], -o[2]);
-    const c = (mesh.material && mesh.material.color) ? mesh.material.color : new THREE.Color(0.7,0.6,0.5);
-    const n = g.attributes.position.count;
-    const arr = new Float32Array(n*3);
-    for (let i=0;i<n;i++){ arr[i*3]=c.r; arr[i*3+1]=c.g; arr[i*3+2]=c.b; }
-    g.setAttribute('color', new THREE.BufferAttribute(arr,3));
-    if (g.attributes.uv) g.deleteAttribute('uv');
-    (grupos[d] = grupos[d] || []).push(g);   // un grupo creado tarde (pelvis) no está en la lista inicial
-  }
-  const proto = { alto, escala: 0.60 * escala / alto, mallas: {} };
-  for (const [k, lista] of Object.entries(grupos)) {
-    if (!lista.length) continue;
-    const merged = mergeGeometries(lista, false);
-    lista.forEach(g => g.dispose());
-    proto.mallas[k] = merged;
-  }
-  return proto;
+  return informe;
 }
 
 // ---------------------------------------------------------------- estilos de ataque
@@ -570,7 +432,7 @@ function espejoBaile(p) {
 }
 
 class Marioneta {
-  constructor(tipo, proto) {
+  constructor(tipo, proto, escala) {
     this.tipo = tipo; this.estado = 'idle'; this.t = 0; this.fase = 0; this.atk = 0; this.tFall = 0;
     // si el manifiesto no trae ataque (p. ej. servir.py antiguo), el banco
     // seguía arrancando y petaba al primer update leyendo 'ritmo'
@@ -582,11 +444,12 @@ class Marioneta {
     this.clavePorte = '';
     this.velPaso = 2.6;
     this.root = new THREE.Group();
-    this.root.scale.setScalar(proto.escala);
+    // El proto del runtime mide en mm; el visor del banco mide 0,60 × escala.
+    this.root.scale.setScalar(0.60 * escala / proto.altoMm);
 
     const P = (x,y,z,parent) => { const g = new THREE.Group(); g.position.set(x,y,z); parent.add(g); return g; };
     const put = (piv, key) => {
-      const g = proto.mallas[key]; if (!g) return null;
+      const g = proto.grupos[key]; if (!g) return null;
       const m = new THREE.Mesh(g, MAT_SKIN());
       m.castShadow = true; m.receiveShadow = true;
       piv.add(m); return m;
@@ -1300,7 +1163,7 @@ function colocar() {
   const sep = SEL.quien === 'todos' ? 1.00 : 0;
   lista.forEach((t, i) => {
     if (!protos[t]) return;
-    const m = new Marioneta(t, protos[t]);
+    const m = new Marioneta(t, protos[t], NPC[t].escala);
     m.root.position.x = (i - (lista.length-1)/2) * sep;
     m.root.position.z = 0;
     m.velPaso = SEL.paso;
@@ -2461,6 +2324,8 @@ async function montarCombinacion() {
     // Cada cuerpo tiene sus hombros y su cadera: el bastón o el escudo se
     // colgaban del pivote del héroe y acababan dentro de la túnica.
     NPC.combinacion.joints = c.joints;
+    // La altura del visor es la del cuerpo elegido; el proto ya no lleva escala.
+    NPC.combinacion.escala = c.escala;
     // El pelo solo se oculta con el casco cerrado; un capirote o una capucha
     // lo dejan a la vista (y si no, el personaje sale calvo bajo el sombrero).
     EQUIPO.sinVaina = !COMB.puesto.cadera;
@@ -2473,7 +2338,9 @@ async function montarCombinacion() {
                       || COMB.puesto.cabeza === 'capucha_cuero';
     document.querySelectorAll('#equipo button[data-slot="casco"]')
       .forEach(b => b.classList.toggle('on', EQUIPO.casco));
-    protos.combinacion = construir(escenas, c.joints, c.escala);
+    const esq = esqueletoDe(c.joints, { pelo: VARIANTES.pelo });
+    protos.combinacion = construir(PR, escenas, esq, mergeGeometries);
+    avisarPiezas(escenas, esq);
     if (SEL.quien === 'combinacion') colocar();
     window.__comb = { cuerpo: COMB.cuerpo, puesto: { ...COMB.puesto } };
   }).catch(err => {
@@ -2549,7 +2416,9 @@ for (const t of ORDEN) {
   bufferDe(NPC[t].glb).then(buf => new GLTFLoader().parse(buf, '', gltf => {
     try {
       VARIANTES = NPC[t].variantes || VARIANTES;
-      protos[t] = construir([gltf.scene], NPC[t].joints, NPC[t].escala);
+      const esq = esqueletoDe(NPC[t].joints, NPC[t].variantes || VARIANTES);
+      protos[t] = construir(PR, [gltf.scene], esq, mergeGeometries);
+      avisarPiezas([gltf.scene], esq);
     } catch (err) {
       window.__dbg = window.__dbg || {};
       window.__dbg[t] = String(err && err.stack || err);

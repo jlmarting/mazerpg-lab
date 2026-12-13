@@ -40,6 +40,15 @@ BUNDLE_DIR = LAB / "dist" / "personajes"
 RUNTIME_DIR = LAB / "runtime" / "dist"
 NODE_MODULES = LAB / "node_modules"
 
+# Mapa de módulos del banco en vivo: three y el runtime salen del repo, sin red.
+IMPORTMAP = {
+    "three": "/node_modules/three/build/three.module.js",
+    "three/addons/": "/node_modules/three/examples/jsm/",
+    "personajes-runtime": "/runtime/dist/personajes-runtime.js",
+    "banco/proto": "/banco/proto.js",
+    "banco/poses": "/banco/poses.js",
+}
+
 
 def bundle_actual() -> Path:
     versiones = sorted(p for p in BUNDLE_DIR.glob("*") if (p / "personajes.json").is_file())
@@ -126,6 +135,8 @@ def pagina() -> bytes:
     html = html.replace("__ITEMS__", json.dumps(items, ensure_ascii=False))
     html = html.replace("__NPC__", json.dumps(npcs, ensure_ascii=False))
     html = html.replace("__SERVIDOR__", "true")
+    html = html.replace("__IMPORTMAP__",
+                        json.dumps({"imports": IMPORTMAP}, ensure_ascii=False))
     # el editor de poses solo tiene sentido con servidor (necesita guardar);
     # clip.js es el interpolador de claves y va antes (script clásico: se
     # ejecuta antes que el módulo diferido de la plantilla)
@@ -376,6 +387,9 @@ class Handler(BaseHTTPRequestHandler):
             return self._bytes(*estatico) if estatico else self._bytes(b"no", "text/plain", 404)
         if ruta.startswith("/app/"):
             estatico = _estatico(APP, ruta[5:])
+            return self._bytes(*estatico) if estatico else self._bytes(b"no", "text/plain", 404)
+        if ruta.startswith("/banco/"):
+            estatico = _estatico(LAB / "banco", ruta[7:])
             return self._bytes(*estatico) if estatico else self._bytes(b"no", "text/plain", 404)
         if ruta in ("/mani.js", "/clip.js", "/valida.js"):
             f = LAB / ruta.lstrip("/")

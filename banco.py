@@ -27,6 +27,26 @@ def _b64(ruta: pathlib.Path) -> str:
     return base64.b64encode(ruta.read_bytes()).decode('ascii')
 
 
+def _modulo_data(ruta: pathlib.Path) -> str:
+    """Módulo ES como `data:`: el HTML autocontenido no tiene servidor que
+    resuelva /runtime/dist ni /banco."""
+    return 'data:text/javascript;base64,' + _b64(ruta)
+
+
+def mapa_modulos() -> dict:
+    """Mismo importmap que servir.py, con el runtime y el banco inlineados."""
+    mapa = {
+        'three': 'https://unpkg.com/three@0.160.0/build/three.module.js',
+        'three/addons/': 'https://unpkg.com/three@0.160.0/examples/jsm/',
+        'personajes-runtime': _modulo_data(LAB / 'runtime' / 'dist' / 'personajes-runtime.js'),
+        'banco/proto': _modulo_data(LAB / 'banco' / 'proto.js'),
+    }
+    poses = LAB / 'banco' / 'poses.js'
+    if poses.is_file():
+        mapa['banco/poses'] = _modulo_data(poses)
+    return mapa
+
+
 # Altura de visor del taller (no celdas del juego).
 ALTO_CUERPO = {g: PERFIL['bodies'][g]['viewerHeight'] for g in ('m', 'f')}
 
@@ -84,6 +104,7 @@ def main() -> int:
     html = html.replace('__ITEMS__', json.dumps(items, ensure_ascii=False))
     # sin servidor: nada de abrir el SSE ni de recargarse solo
     html = html.replace('__SERVIDOR__', 'false')
+    html = html.replace('__IMPORTMAP__', json.dumps({'imports': mapa_modulos()}))
     # clip.js va INLINE en el HTML autocontenido: se abre desde file://, sin
     # servidor que sirva /clip.js. Script clásico al final del body, así que
     # corre antes que el módulo diferido de la plantilla.
