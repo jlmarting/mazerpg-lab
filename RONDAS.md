@@ -38,5 +38,22 @@ consumidor para la vista mezclada; el taller no depende de esa ruta.
 | 13 18:36 | lab | `4c4b367` | docs(spike): informe con veredicto y tabla reproducible; corrige correr_rango |  |
 | 13 18:38 | lab | `6416fc7` | test(bucle): error compuesto y bucle de realimentación de medida |  |
 | 13 18:58 | lab | `036e597` | docs(bucle): informe con resultado, regresión reproducida y límites |  |
+| 13 19:01 | lab | `61461c4` | docs(traspaso): medición parámetros vs Sculta-Pipe y bucle de medida |  |
+| 13 19:02 | lab | `d855777` | feat(parametros): esquema de las 14 perillas, validación y preview medido |  |
+| 13 19:02 | lab | `c12e3f4` | docs(bucle): corrige la ruta de la evidencia |  |
+| 13 20:32 | lab | `de27e2d` | docs(informe): análisis visual del spike y del bucle con evidencia embebida |  |
+| 13 21:13 | lab | `831865a` | feat(spike): backend en la nube, sonda con mapa de perillas e informe ampliado |  |
+| 13 21:13 | lab | `7d60bf8` | chore(spike): ignora los artefactos de las corridas en la nube y las sondas |  |
+| 13 21:20 | lab | `a2f9306` | feat(app): editor de parámetros con rutas /api/params, panel y tests |  |
+| 13 21:21 | lab | `57635b6` | docs(informe): el editor ya está entregado; decisión de modelo registrada |  |
+| 13 21:27 | lab | `fe7b66a` | fix(app): el panel de parámetros se explica solo y enseña el cuerpo, no otra pieza |  |
+| 13 21:27 | lab | `8ae3338` | docs: preview sin equipo y repaso de usabilidad |  |
+| 13 21:34 | lab | `0e8a8e7` | feat(app): el editor ocupa la pantalla y deja fuera el lienzo del Estudio |  |
+| 13 21:44 | lab | `e79c3b3` | feat(app): vista 3D orbitable en el editor, distribucción pedida y vocabulario sin jerga |  |
+| 13 22:12 | lab | `ccd0edf` | feat(app): vista 3D del Estudio con el preview en vivo y vistas apiladas a la derecha |  |
+| 13 22:22 | lab | `7eb0a8d` | feat(app): selector de modelo (héroe/heroína) con referencia propia y params_hf.json |  |
+| 13 22:23 | lab | `4418f1d` | test(parametros): cubre modelos y referencia propia; adapta la ida y vuelta |  |
+| 13 22:34 | lab | `653817c` | feat(app): editor de especie para los NPCs con overrides en npc/<tipo>.json |  |
+| 13 22:42 | lab | `8c65e69` | feat(app): particularidades de especie editables y bloques plegables |  |
 
-(28 taller, 0 consumidor) en los últimos 3 días.
+(45 taller, 0 consumidor) en los últimos 3 días.
