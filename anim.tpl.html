@@ -153,6 +153,13 @@
   #panel-params details.ayuda code{ font-size:11.5px; }
   #panel-params .bloque h3{ margin:0 0 6px; font-size:11px; letter-spacing:.1em;
                             text-transform:uppercase; color:var(--dim); font-weight:600; }
+  #panel-params h4.pgrupo-titulo{ margin:12px 0 2px; font-size:10.5px; letter-spacing:.12em;
+                                  text-transform:uppercase; color:#8fb8ff; font-weight:700; }
+  #panel-params input[type=color]{ grid-column:1/3; width:100%; height:26px; padding:0;
+                                   border:1px solid var(--line); border-radius:5px; background:#171d28; }
+  #panel-params select{ grid-column:1/3; background:#171d28; color:var(--fg);
+                        border:1px solid var(--line); border-radius:5px; padding:4px 6px;
+                        font:inherit; font-size:12px; }
   #panel-params .prow{ display:grid; grid-template-columns:1fr 76px 42px; gap:1px 8px;
                        padding:6px 0; border-bottom:1px solid rgba(127,127,127,.16); }
   #panel-params .pnom{ font-weight:600; font-size:12.5px; }
@@ -3097,7 +3104,7 @@ window.__anim.Clip = (typeof Clip !== 'undefined') ? Clip : null;
   const panel = document.getElementById('panel-params');
   panel.style.display = 'block';
 
-  const campos = document.getElementById('params-campos');
+  const camposEl = document.getElementById('params-campos');
   const estadoEl = document.getElementById('params-estado');
   const vistasEl = document.getElementById('params-vistas');
   const medEl = document.getElementById('params-medidas');
@@ -3105,33 +3112,54 @@ window.__anim.Clip = (typeof Clip !== 'undefined') ? Clip : null;
   let REF = { volumen: 190.137, size: [7.24, 4.92, 8.95] };
   let modelo = new URLSearchParams(location.search).get('modelo') || 'hm';
 
-  let esquema = [];
+  let campos = [];
   let valores = null;
   let timer = null;
   const estado = (t) => { estadoEl.textContent = t; };
   const clave = (x) => 'p-' + x.grupo + '-' + x.nombre;
 
+  const GRUPOS = { cuerpo: "Cuerpo", estilo: "Estilo", perfil: "Proporciones",
+                   alturas: "Alturas", "tamaño": "Tamaño", aspecto: "Aspecto" };
+
   function pintarFormulario(d) {
-    esquema = d.esquema; valores = d.valores;
-    campos.innerHTML = '';
-    for (const x of esquema) {
+    campos = d.campos; valores = d.valores;
+    camposEl.innerHTML = '';
+    let grupoActual = null;
+    for (const c of campos) {
+      if (c.grupo !== grupoActual) {
+        grupoActual = c.grupo;
+        const h = document.createElement('h4');
+        h.className = 'pgrupo-titulo';
+        h.innerHTML = GRUPOS[c.grupo] || c.grupo;
+        camposEl.appendChild(h);
+      }
       const fila = document.createElement('div');
-      fila.className = 'prow' + (x.activo ? '' : ' inactivo');
-      const v = valores[x.grupo][x.nombre];
+      fila.className = 'prow' + (c.activo === false ? ' inactivo' : '');
+      const id = 'p-' + c.clave.replace(/\./g, '-');
+      let control;
+      if (c.tipo === 'color') {
+        control = `<input type="color" id="${id}" value="${valores[c.clave]}">`;
+      } else if (c.tipo === 'select') {
+        const ops = (c.opciones || []).map((o) =>
+          `<option value="${o}"${o === valores[c.clave] ? ' selected' : ''}>${o}</option>`).join('');
+        control = `<select id="${id}">${ops}</select>`;
+      } else {
+        control = `<input type="range" id="${id}" min="${c.min}" max="${c.max}"
+                    step="${c.step || 0.01}" value="${valores[c.clave]}">`;
+      }
       fila.innerHTML = `
-        <span class="pnom">${x.nombre}<span class="pgrupo">${x.grupo}</span>${x.activo ? '' : ' · sin efecto'}</span>
-        <span class="peje">${x.eje}</span>
-        <input type="range" id="${clave(x)}" min="${x.rango[0]}" max="${x.rango[1]}"
-               step="0.01" value="${v}" aria-label="${x.clave} (${x.eje})"
-               ${x.activo ? '' : 'disabled'}>
-        <output for="${clave(x)}">${v.toFixed(2)}</output>
-        <span class="pdesc">rango ${x.rango[0]}–${x.rango[1]} · ${x.descripcion}</span>`;
-      campos.appendChild(fila);
-      const input = fila.querySelector('input');
+        <span class="pnom">${c.etiqueta}${c.activo === false ? ' · sin efecto' : ''}</span>
+        <span class="peje">${c.nota || ''}</span>
+        ${control}
+        <output for="${id}">${typeof valores[c.clave] === 'number' ? valores[c.clave].toFixed(2) : ''}</output>
+        <span class="pdesc">${c.descripcion || ''}</span>`;
+      camposEl.appendChild(fila);
+      const input = fila.querySelector('input') || fila.querySelector('select');
       const out = fila.querySelector('output');
       input.addEventListener('input', () => {
-        out.textContent = Number(input.value).toFixed(2);
-        valores[x.grupo][x.nombre] = Number(input.value);
+        valores[c.clave] = c.tipo === 'rango' ? Number(input.value)
+                          : (c.tipo === 'select' ? input.value : input.value);
+        if (out) out.textContent = typeof valores[c.clave] === 'number' ? valores[c.clave].toFixed(2) : '';
         clearTimeout(timer);
         timer = setTimeout(() => enviar(false), 380);
       });
@@ -3176,12 +3204,13 @@ window.__anim.Clip = (typeof Clip !== 'undefined') ? Clip : null;
   function pintarSelector(d) {
     const sel = document.getElementById('params-modelo');
     if (!sel || !d.modelos) return;
-    const opciones = d.modelos.map((m) =>
+    const humano = (m) => ['hm', 'hf'].includes(m.id);
+    const humanos = d.modelos.filter(humano).map((m) =>
       `<option value="${m.id}"${m.id === d.modelo ? ' selected' : ''}>${m.etiqueta}</option>`);
-    const pendientes = (d.pendientes || []).map((m) =>
-      `<option value="${m.id}" disabled>${m.etiqueta} · pendiente (parámetros de especie)</option>`);
-    sel.innerHTML = opciones.join('') +
-      (pendientes.length ? `<optgroup label="NPCs">${pendientes.join('')}</optgroup>` : '');
+    const especies = d.modelos.filter((m) => !humano(m)).map((m) =>
+      `<option value="${m.id}"${m.id === d.modelo ? ' selected' : ''}>${m.etiqueta}</option>`);
+    sel.innerHTML = `<optgroup label="Humanos">${humanos.join('')}</optgroup>` +
+      `<optgroup label="Especies">${especies.join('')}</optgroup>`;
   }
 
   function pintarQuien(d) {
@@ -3194,9 +3223,10 @@ window.__anim.Clip = (typeof Clip !== 'undefined') ? Clip : null;
   }
 
   function pintar(d) {
+    if (d.modelo) modelo = d.modelo;   // el servidor manda (y corrige modelos desconocidos)
     if (d.referencia) REF = d.referencia;
     pintarQuien(d);
-    if (d.esquema && !esquema.length) pintarFormulario(d);
+    if (d.campos && !campos.length) pintarFormulario(d);
     pintarSelector(d);
     valores = d.valores;
     const nombres = { front: 'FRENTE', top: 'ARRIBA', left: 'LADO IZQ.' };
@@ -3215,7 +3245,7 @@ window.__anim.Clip = (typeof Clip !== 'undefined') ? Clip : null;
     try {
       const r = await fetch('/api/params', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ modelo, cuerpo: valores.cuerpo, estilo: valores.estilo, guardar }),
+        body: JSON.stringify({ modelo, valores, guardar }),
       });
       const d = await r.json();
       if (!r.ok) { estado('error: ' + (d.errores || []).join('; ')); return; }
@@ -3234,7 +3264,7 @@ window.__anim.Clip = (typeof Clip !== 'undefined') ? Clip : null;
   document.getElementById('params-guardar').addEventListener('click', () => enviar(true));
   document.getElementById('params-modelo').addEventListener('change', (ev) => {
     modelo = ev.target.value;
-    esquema = [];
+    campos = [];
     estudioEl.style.display = 'none';
     cargar();
   });
@@ -3260,7 +3290,7 @@ window.__anim.Clip = (typeof Clip !== 'undefined') ? Clip : null;
       const r = await fetch('/api/params?modelo=' + encodeURIComponent(modelo));
       if (!r.ok) { estado('el servidor no expone /api/params'); return; }
       const d = await r.json();
-      esquema = [];
+      campos = [];
       pintarFormulario(d); pintar(d); estado('');
     } catch (e) { estado('fallo de red: ' + e.message); }
   }

@@ -42,17 +42,20 @@ def _data_uri(png: Path) -> str:
     return "data:image/png;base64," + base64.b64encode(png.read_bytes()).decode()
 
 
-def _params_cuerpo(datos: dict, r: dict, modelo: str = "hm") -> dict:
-    """Respuesta común del editor: modelo, esquema, valores, medidas y las 3 vistas."""
+def _params_cuerpo(vals: dict, r: dict, modelo: str = "hm") -> dict:
+    """Respuesta común del editor: modelo, campos, valores, medidas y vistas."""
     import parametros
 
+    modelos = [{"id": k, "etiqueta": v["etiqueta"], "articulo": v["articulo"],
+                "archivo": v["archivo"]} for k, v in parametros.MODELOS.items()]
+    modelos += [{"id": k, "etiqueta": v["etiqueta"], "articulo": v["articulo"],
+                 "archivo": f"npc/{k}.json"} for k, v in parametros.ESPECIES.items()]
     return {
         "modelo": modelo,
-        "modelos": [{"id": k, **v} for k, v in parametros.MODELOS.items()],
-        "pendientes": [{"id": k, "etiqueta": v} for k, v in parametros.PENDIENTES],
-        "referencia": parametros.referencia(modelo),
-        "esquema": parametros.esquema(),
-        "valores": {"cuerpo": datos["cuerpo"], "estilo": datos["estilo"]},
+        "modelos": modelos,
+        "referencia": parametros.referencia_modelo(modelo),
+        "campos": parametros.campos(modelo),
+        "valores": vals,
         "medidas": r["medidas"],
         "watertight": r["watertight"],
         "vistas": {k: _data_uri(Path(v)) for k, v in r["vistas"].items()},
@@ -60,23 +63,17 @@ def _params_cuerpo(datos: dict, r: dict, modelo: str = "hm") -> dict:
     }
 
 
-def _cocinar(datos: dict, modelo: str = "hm") -> dict:
-    """Regenera `hm.forma` con los valores guardados y compila `hm.glb`.
-
-    Se parte del `params.json` completo para no perder lo que no se edita aquí
-    (`cara`: pelo, nariz, boca, ojos): el editor toca 14 perillas, no el resto.
-    """
+def _cocinar(modelo: str, vals: dict) -> dict:
+    """Regenera el `.forma`/`.glb` de trabajo del modelo con los valores dados."""
     import parametros
-    from spike.pieza import compilador
 
-    cfg = parametros.MODELOS[modelo]
-    completo = parametros.completo(modelo)
-    completo["cuerpo"] = {**completo.get("cuerpo", {}), **datos["cuerpo"]}
-    completo["estilo"] = {**completo.get("estilo", {}), **datos["estilo"]}
-    completo["genero"] = cfg["genero"]
-    base = LAB / cfg["base"]
-    r = parametros.regenerar(completo, base, genero=cfg["genero"], glb=True)
-    (LAB / f"{cfg['base']}.spec.json").unlink(missing_ok=True)
+    if modelo in parametros.MODELOS:
+        base = LAB / parametros.MODELOS[modelo]["base"]
+    else:
+        base = LAB / f"npc_{modelo}"
+    r = parametros.regenerar_modelo(modelo, vals, base, glb=True)
+    (LAB / f"{base.name}.spec.json").unlink(missing_ok=True)
+    (LAB / f"{base.name}.ov.json").unlink(missing_ok=True)
     return r
 
 # App unificada (F4.1): una sola entrada sirve banco/objetos, runtime, bundle y
@@ -363,24 +360,23 @@ class Handler(BaseHTTPRequestHandler):
         if ruta == "/api/params":
             import parametros
 
-            errores = parametros.validar(nuevo)
+            modelo = str(nuevo.get("modelo") or "hm")
+            if modelo not in parametros.MODELOS and modelo not in parametros.ESPECIES:
+                return self._bytes(b'{"errores":["modelo desconocido"]}', "application/json", 400)
+            vals = nuevo.get("valores") or {}
+            errores = parametros.validar_valores(modelo, vals)
             if errores:
                 return self._bytes(json.dumps({"errores": errores}, ensure_ascii=False).encode(),
                                    "application/json", 400)
-            datos = {k: {kk: float(vv) for kk, vv in nuevo[k].items()}
-                     for k in ("cuerpo", "estilo")}
-            modelo = str(nuevo.get("modelo") or "hm")
-            if modelo not in parametros.MODELOS:
-                return self._bytes(b'{"errores":["modelo desconocido"]}', "application/json", 400)
             guardar = bool(nuevo.get("guardar"))
             if guardar:
-                parametros.guardar(datos, modelo)
-                r = _cocinar(datos, modelo)
-                print("  parámetros guardados: hm.forma y hm.glb regenerados")
+                parametros.guardar_modelo(modelo, vals)
+                r = _cocinar(modelo, vals)
+                print(f"  guardado {modelo}: forma y glb regenerados")
             else:
                 PREVIEW.mkdir(exist_ok=True)
-                r = parametros.regenerar(datos, PREVIEW / "params", cuerpo_solo=True, glb=True)
-            cuerpo = {"ok": True, "guardado": guardar, **_params_cuerpo(datos, r, modelo)}
+                r = parametros.regenerar_modelo(modelo, vals, PREVIEW / "params", glb=True)
+            cuerpo = {"ok": True, "guardado": guardar, **_params_cuerpo(vals, r, modelo)}
             return self._bytes(json.dumps(cuerpo, ensure_ascii=False).encode(), "application/json")
         if ruta == "/parche":
             genero = str(nuevo.get("genero") or "")
@@ -464,14 +460,12 @@ class Handler(BaseHTTPRequestHandler):
 
             q = parse_qs(urlparse(self.path).query)
             modelo = (q.get("modelo") or ["hm"])[0]
-            if modelo not in parametros.MODELOS:
+            if modelo not in parametros.MODELOS and modelo not in parametros.ESPECIES:
                 modelo = "hm"
-            datos = parametros.leer(modelo)
+            vals = parametros.valores(modelo)
             PREVIEW.mkdir(exist_ok=True)
-            r = parametros.regenerar(parametros.completo(modelo), PREVIEW / "params",
-                                     genero=parametros.MODELOS[modelo]["genero"],
-                                     cuerpo_solo=True, glb=True)
-            return self._bytes(json.dumps(_params_cuerpo(datos, r, modelo), ensure_ascii=False).encode(),
+            r = parametros.regenerar_modelo(modelo, vals, PREVIEW / "params", glb=True)
+            return self._bytes(json.dumps(_params_cuerpo(vals, r, modelo), ensure_ascii=False).encode(),
                                "application/json; charset=utf-8")
         if ruta == "/api/contract":
             f = bundle_actual() / "personajes.json"

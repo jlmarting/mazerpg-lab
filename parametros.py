@@ -38,15 +38,44 @@ import compilador  # noqa: E402
 VISTAS = ("front", "top", "left")
 
 # Modelos editables con este esquema (los 14 parámetros). Los NPCs usan otra
-# tabla (alturas propias, piel, armas), así que van en `PENDIENTES`.
+# tabla (alturas propias, piel, armas): van aparte, en `ESPECIES`.
 MODELOS = {
     "hm": {"etiqueta": "Héroe", "articulo": "el", "genero": "m", "base": "hm", "archivo": "params.json"},
     "hf": {"etiqueta": "Heroína", "articulo": "la", "genero": "f", "base": "hf", "archivo": "params_hf.json"},
 }
-PENDIENTES = (
-    ("goblin", "Goblin"), ("esqueleto", "Esqueleto"), ("orco", "Orco"),
-    ("minotauro", "Minotauro"), ("balrog", "Balrog"),
-)
+# Especies: esquema propio (alturas, perfil, aspecto). Los overrides se guardan
+# en `npc/<tipo>.json` y `forja.py` los aplica encima de su dict `NPC`.
+ESPECIES = {
+    "goblin": {"etiqueta": "Goblin", "articulo": "el"},
+    "esqueleto": {"etiqueta": "Esqueleto", "articulo": "el"},
+    "orco": {"etiqueta": "Orco", "articulo": "el"},
+    "minotauro": {"etiqueta": "Minotauro", "articulo": "el"},
+    "balrog": {"etiqueta": "Balrog", "articulo": "el"},
+}
+ALTURAS = ("tobillo", "rodilla", "cadera", "cintura", "pecho", "hombro",
+           "cuello", "codo", "muneca", "torso_rot")
+PERFIL = ("hombros", "cadera", "cintura", "pecho", "cuello", "mandibula", "cabeza")
+# Eje de cada radio del perfil (mismo criterio que los humanos).
+EJE_PERFIL = {"hombros": "radio X", "cadera": "radio X", "cintura": "radio X",
+              "pecho": "radio Y", "cuello": "radio X", "mandibula": "multiplicador",
+              "cabeza": "multiplicador"}
+OPCIONES = {
+    "pelo": ("corto", "largo", "coleta", "mohawk", "calvo"),
+    "nariz": ("recta", "ganchuda", "respingona", "ancha"),
+    "boca": ("neutra", "fina", "carnosa"),
+    "orejas": ("normal", "punta", "ninguna"),
+    "arma": ("daga", "espada", "hacha", "hacha_grande", "espada_llama", "ninguna"),
+}
+ESCALARES = {
+    "escala": dict(minimo=0.4, maximo=1.8, paso=0.01, etiqueta="escala del personaje",
+                   descripcion="Tamaño global con el que el juego lo coloca."),
+    "grosor": dict(minimo=0.6, maximo=1.6, paso=0.01, etiqueta="grosor de extremidades",
+                   descripcion="Multiplica brazos y piernas; 1,0 es el grosor humano."),
+    "cabeza_escala": dict(minimo=0.6, maximo=2.2, paso=0.01, etiqueta="escala de cabeza",
+                          descripcion="Cuántas cabezas mide el bicho (agrandarla no hunde el cuello)."),
+    "ojo_r": dict(minimo=0.08, maximo=0.8, paso=0.01, etiqueta="radio del ojo",
+                  descripcion="Tamaño del globo ocular."),
+}
 # El editor enseña la frontal grande; las otras dos acompañan.
 TAM_VISTAS = {"front": 640, "top": 384, "left": 384}
 
@@ -331,3 +360,277 @@ def main(argv: list[str]) -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main(sys.argv[1:]))
+
+
+# --------------------------------------------------------------- contrato único
+# El servidor y la UI hablan un solo idioma: `campos(modelo)` describe los
+# controles y `valores(modelo)` sus valores. Da igual que sea un humano (14
+# parámetros) o un NPC (perfil + alturas + aspecto).
+
+def _es_especie(modelo: str) -> bool:
+    return modelo in ESPECIES
+
+
+def _cfg_especie(tipo: str) -> dict:
+    """Dict de la especie con sus overrides guardados ya aplicados."""
+    f = _forja()
+    base = f.NPC[tipo]
+    ruta = LAB / "npc" / f"{tipo}.json"
+    over = json.loads(ruta.read_text()) if ruta.exists() else {}
+    return f._aplicar_overrides(base, over)
+
+
+def _rangos_especie() -> dict[str, list[float]]:
+    """Envolvente de todas las especies (±30 %) para perfil y escalares."""
+    f = _forja()
+    vals: dict[str, list[float]] = {}
+    for tipo, cfg in f.NPC.items():
+        for k, v in (cfg.get("perfil") or {}).items():
+            vals.setdefault(f"perfil.{k}", []).append(float(v))
+        for k in ESCALARES:
+            if k in cfg:
+                vals.setdefault(k, []).append(float(cfg[k]))
+    rangos = {}
+    for k, lista in vals.items():
+        lo, hi = min(lista), max(lista)
+        margen = 0.30 if hi > lo else 0.50
+        rangos[k] = [round(lo * (1 - margen), 3), round(hi * (1 + margen), 3)]
+    for k, spec in ESCALARES.items():
+        rangos.setdefault(k, [spec["minimo"], spec["maximo"]])
+    return rangos
+
+
+def campos(modelo: str = "hm") -> list[dict]:
+    """Controles que la UI tiene que pintar para este modelo."""
+    if not _es_especie(modelo):
+        salida = []
+        for p in esquema():
+            salida.append({"clave": f"{p['grupo']}.{p['nombre']}", "etiqueta": p["nombre"],
+                           "grupo": p["grupo"], "nota": p["eje"], "tipo": "rango",
+                           "min": p["rango"][0], "max": p["rango"][1], "step": 0.01,
+                           "descripcion": p["descripcion"], "activo": p["activo"]})
+        return salida
+
+    cfg = _cfg_especie(modelo)
+    rangos = _rangos_especie()
+    salida = []
+    for k in PERFIL:
+        salida.append({"clave": f"perfil.{k}", "etiqueta": k, "grupo": "perfil",
+                       "nota": EJE_PERFIL.get(k, ""), "tipo": "rango",
+                       "min": rangos[f"perfil.{k}"][0], "max": rangos[f"perfil.{k}"][1],
+                       "step": 0.01, "activo": True,
+                       "descripcion": "Proporción de la especie (se calcula sobre todas)."})
+    if cfg.get("z"):
+        for k in ALTURAS:
+            if k not in cfg["z"]:
+                continue
+            v = float(cfg["z"][k])
+            salida.append({"clave": f"z.{k}", "etiqueta": k, "grupo": "alturas",
+                           "nota": "altura Z", "tipo": "rango",
+                           "min": round(max(0.1, v * 0.7), 2), "max": round(v * 1.3, 2),
+                           "step": 0.05, "activo": True,
+                           "descripcion": "Altura del hueso en unidades de forja."})
+    for k, spec in ESCALARES.items():
+        if k not in cfg:
+            continue
+        salida.append({"clave": k, "etiqueta": spec["etiqueta"], "grupo": "tamaño",
+                       "nota": "×", "tipo": "rango",
+                       "min": rangos[k][0], "max": rangos[k][1], "step": spec["paso"],
+                       "activo": True, "descripcion": spec["descripcion"]})
+    for k in ("piel", "ojos"):
+        if k in cfg:
+            salida.append({"clave": k, "etiqueta": k, "grupo": "aspecto", "nota": "color",
+                           "tipo": "color", "activo": True,
+                           "descripcion": "Color base del material."})
+    for k, opciones in OPCIONES.items():
+        if k in cfg:
+            salida.append({"clave": k, "etiqueta": k, "grupo": "aspecto", "nota": "variante",
+                           "tipo": "select", "opciones": list(opciones), "activo": True,
+                           "descripcion": "Variante que sabe generar la forja."})
+    return salida
+
+
+def valores(modelo: str = "hm") -> dict:
+    """Valor actual de cada campo, con las claves planas del contrato."""
+    if not _es_especie(modelo):
+        d = leer(modelo)
+        salida = {}
+        for grupo, sub in d.items():
+            for k, v in sub.items():
+                salida[f"{grupo}.{k}"] = v
+        return salida
+    cfg = _cfg_especie(modelo)
+    salida = {}
+    for k, v in (cfg.get("perfil") or {}).items():
+        salida[f"perfil.{k}"] = float(v)
+    for k, v in (cfg.get("z") or {}).items():
+        salida[f"z.{k}"] = float(v)
+    for k in ESCALARES:
+        if k in cfg:
+            salida[k] = float(cfg[k])
+    for k in ("piel", "ojos"):
+        if k in cfg:
+            salida[k] = _hex(tuple(cfg[k]))
+    for k in OPCIONES:
+        if k in cfg:
+            salida[k] = cfg[k]
+    return salida
+
+
+def _hex(rgb) -> str:
+    return "#" + "".join(f"{max(0, min(255, round(c * 255))):02x}" for c in tuple(rgb)[:3])
+
+
+def _rgb(texto: str) -> list[float]:
+    t = str(texto).lstrip("#")
+    if len(t) != 6:
+        raise ValueError(f"color no válido: {texto!r}")
+    return [round(int(t[i:i + 2], 16) / 255, 4) for i in (0, 2, 4)]
+
+
+def validar_valores(modelo: str, vals: dict) -> list[str]:
+    """Errores del borrador; vacío si se puede guardar."""
+    errores = []
+    for c in campos(modelo):
+        clave = c["clave"]
+        if clave not in vals:
+            errores.append(f"falta {clave}")
+            continue
+        v = vals[clave]
+        if c["tipo"] == "rango":
+            try:
+                n = float(v)
+            except (TypeError, ValueError):
+                errores.append(f"{clave} no es un número: {v!r}")
+                continue
+            if not c["min"] <= n <= c["max"]:
+                errores.append(f"{clave}={n} fuera de rango [{c['min']}, {c['max']}]")
+        elif c["tipo"] == "color":
+            try:
+                _rgb(v)
+            except ValueError as exc:
+                errores.append(str(exc))
+        elif c["tipo"] == "select":
+            if v not in c["opciones"]:
+                errores.append(f"{clave}={v!r} no es una opción válida {c['opciones']}")
+    extra = set(vals) - {c["clave"] for c in campos(modelo)}
+    if extra:
+        errores.append(f"campos desconocidos: {sorted(extra)}")
+    return errores
+
+
+def _overrides_de_valores(vals: dict) -> dict:
+    over: dict = {"perfil": {}, "z": {}}
+    for clave, v in vals.items():
+        if clave.startswith("perfil."):
+            over["perfil"][clave.split(".", 1)[1]] = float(v)
+        elif clave.startswith("z."):
+            over["z"][clave.split(".", 1)[1]] = float(v)
+        elif clave in ("piel", "ojos"):
+            over[clave] = _rgb(v)
+        elif clave in OPCIONES:
+            over[clave] = v
+        elif clave in ESCALARES:
+            over[clave] = float(v)
+    if not over["perfil"]:
+        over.pop("perfil")
+    if not over["z"]:
+        over.pop("z")
+    return over
+
+
+def _spec_humano(modelo: str, vals: dict) -> dict:
+    spec = completo(modelo)
+    for clave, v in vals.items():
+        grupo, nombre = clave.split(".", 1)
+        spec.setdefault(grupo, {})[nombre] = float(v)
+    spec["genero"] = MODELOS[modelo]["genero"]
+    return spec
+
+
+def regenerar_modelo(modelo: str, vals: dict, destino: str | pathlib.Path, glb: bool = False) -> dict:
+    """Regenera el modelo con estos valores (humano o especie) y lo mide."""
+    destino = pathlib.Path(destino)
+    if _es_especie(modelo):
+        over = _overrides_de_valores(vals)
+        ov = destino.with_suffix(".ov.json")
+        ov.parent.mkdir(parents=True, exist_ok=True)
+        ov.write_text(json.dumps(over))
+        return _regenerar_npc(modelo, destino, glb=glb, ruta_overrides=ov)
+    genero = MODELOS[modelo]["genero"]
+    return regenerar(_spec_humano(modelo, vals), destino, genero=genero, cuerpo_solo=True, glb=glb)
+
+
+def _regenerar_npc(tipo: str, destino: pathlib.Path, glb: bool, ruta_overrides: pathlib.Path | None) -> dict:
+    destino.parent.mkdir(parents=True, exist_ok=True)
+    orden = [PY, "forja.py", "--npc", tipo, "--salida", str(destino)]
+    if ruta_overrides is None:
+        orden.append("--sin-overrides")
+    else:
+        orden += ["--overrides", str(ruta_overrides)]
+    r = subprocess.run(orden, cwd=str(LAB), capture_output=True, text=True)
+    if r.returncode != 0:
+        raise RuntimeError(f"la forja del NPC falló: {(r.stderr or r.stdout).strip()[-400:]}")
+    forma = destino.with_suffix(".forma")
+    ev = subprocess.run(compilador.comando("eval", "--json", "--strict", str(forma)),
+                        capture_output=True, text=True)
+    try:
+        d = json.loads(ev.stdout)
+    except json.JSONDecodeError:
+        raise RuntimeError(f"eval sin JSON: {(ev.stderr or ev.stdout).strip()[-400:]}")
+    medidas = {n: {"volumen": round(p["signed_volume"], 3),
+                   "size": [round(x, 3) for x in p["size"]],
+                   "watertight": p["watertight"], "genus": p["genus"], "verts": p["verts"]}
+               for n, p in (d.get("parts") or {}).items()}
+    vistas = {}
+    for v in VISTAS:
+        out = destino.with_name(f"{destino.name}-{v}.png")
+        subprocess.run(compilador.comando("render", "--scene", "--view", v,
+                                          "--size", str(TAM_VISTAS.get(v, 512)),
+                                          "--out", str(out), str(forma)),
+                       capture_output=True, text=True)
+        if out.exists():
+            vistas[v] = str(out)
+    salida = {"forma": str(forma), "medidas": medidas, "vistas": vistas,
+              "watertight": all(m["watertight"] for m in medidas.values()) if medidas else False}
+    if glb:
+        destino_glb = destino.with_suffix(".glb")
+        subprocess.run(compilador.comando("eval", "--scene", "--out", str(destino_glb), str(forma)),
+                       capture_output=True, text=True)
+        salida["glb"] = str(destino_glb) if destino_glb.exists() else None
+    return salida
+
+
+def guardar_modelo(modelo: str, vals: dict) -> pathlib.Path:
+    """Escribe el fichero del modelo (params*.json o npc/<tipo>.json)."""
+    errores = validar_valores(modelo, vals)
+    if errores:
+        raise ValueError("; ".join(errores))
+    if _es_especie(modelo):
+        ruta = LAB / "npc" / f"{modelo}.json"
+        ruta.parent.mkdir(exist_ok=True)
+        ruta.write_text(json.dumps(_overrides_de_valores(vals), indent=1, sort_keys=True))
+        return ruta
+    spec = _spec_humano(modelo, vals)
+    ruta = LAB / MODELOS[modelo]["archivo"]
+    tmp = ruta.with_suffix(".tmp")
+    tmp.write_text(json.dumps(spec, indent=1, ensure_ascii=False) + "\n")
+    os.replace(tmp, ruta)
+    return ruta
+
+
+_REFS_MODELO: dict[str, dict] = {}
+
+
+def referencia_modelo(modelo: str) -> dict:
+    """Medidas del torso por defecto del modelo (sin overrides en las especies)."""
+    if modelo not in _REFS_MODELO:
+        out = LAB / ".preview" / f"ref-{modelo}"
+        out.parent.mkdir(exist_ok=True)
+        if _es_especie(modelo):
+            r = _regenerar_npc(modelo, out, glb=False, ruta_overrides=None)
+        else:
+            r = regenerar(completo(modelo), out, genero=MODELOS[modelo]["genero"], cuerpo_solo=True)
+        t = r["medidas"]["torso"]
+        _REFS_MODELO[modelo] = {"volumen": t["volumen"], "size": t["size"]}
+    return _REFS_MODELO[modelo]

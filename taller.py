@@ -98,6 +98,7 @@ def measure(args: argparse.Namespace) -> int:
 def test(_args: argparse.Namespace) -> int:
     run([PY, LAB / "scripts" / "test_contrato.py"])
     run([PY, LAB / "scripts" / "test_parametros.py"])
+    run([PY, LAB / "scripts" / "test_especie.py"])
     run([PY, LAB / "scripts" / "test_parametros_http.py"])
     run(["node", LAB / "scripts" / "test_parametros_ui.mjs"])
     run(["npx", "tsc", "-p", LAB / "runtime" / "tsconfig.json"])

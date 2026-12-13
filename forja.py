@@ -11,7 +11,7 @@ desincronizan de la geometría.
 
 Salida: <salida>.forma y <salida>.joints.json
 """
-import argparse, json, math
+import argparse, json, math, pathlib
 
 # ---------------------------------------------------------------- parámetros
 BASE = dict(
@@ -1267,9 +1267,35 @@ def arma_npc(P, tipo):
     return out
 
 
-def generar_npc(tipo, salida, con_equipo=True):
+NPC_DIR = pathlib.Path(__file__).resolve().parent / 'npc'
+
+
+def _overrides_de(tipo):
+    """Overrides guardados de una especie (`npc/<tipo>.json`), o {} si no hay."""
+    ruta = NPC_DIR / f'{tipo}.json'
+    return json.loads(ruta.read_text()) if ruta.exists() else {}
+
+
+def _aplicar_overrides(base, over):
+    """Fusiona los overrides sobre una COPIA del dict de la especie.
+
+    `z` y `perfil` se fusionan por clave; el resto (escala, piel, arma…) se
+    sustituye. El dict `NPC` no se toca: el servidor genera muchas veces.
+    """
+    cfg = dict(base)
+    for bloque in ('z', 'perfil'):
+        if bloque in over:
+            cfg[bloque] = {**(cfg.get(bloque) or {}), **over[bloque]}
+    for k, v in over.items():
+        if k not in ('z', 'perfil'):
+            cfg[k] = v
+    return cfg
+
+
+def generar_npc(tipo, salida, con_equipo=True, overrides=None):
+    """Genera un NPC. `overrides=None` lee `npc/<tipo>.json`; `{}` lo ignora."""
     global ESCALA_CABEZA_ACTUAL
-    cfg = NPC[tipo]
+    cfg = _aplicar_overrides(NPC[tipo], _overrides_de(tipo) if overrides is None else overrides)
     # Cada bicho tiene su proporción: un goblin cabezón no son 6,5 cabezas.
     # La barbilla se recoloca sola, así que agrandar la cabeza no hunde el cuello.
     ESCALA_CABEZA_ACTUAL = ESCALA_CABEZA * cfg.get('cabeza_escala', 1.0)
@@ -1320,6 +1346,9 @@ if __name__ == '__main__':
     ap.add_argument('--spec', default=None, help='JSON con los parámetros del personaje')
     ap.add_argument('--items', default=None, help='directorio donde exportar un .forma por item')
     ap.add_argument('--cuerpo-solo', action='store_true', help='cuerpo sin equipo: el equipo va aparte, como items')
+    ap.add_argument('--overrides', default=None, help='JSON con ajustes de especie (solo con --npc)')
+    ap.add_argument('--sin-overrides', action='store_true',
+                    help='ignora npc/<tipo>.json: la especie por defecto')
     ap.add_argument('--dump-params', action='store_true',
                     help='escribe params.json con todos los parámetros y sale')
     a = ap.parse_args()
@@ -1333,7 +1362,12 @@ if __name__ == '__main__':
                   open('params.json', 'w'), indent=1, ensure_ascii=False)
         print('params.json escrito: edítalo y pasa --spec params.json')
     elif a.npc:
-        n, _ = generar_npc(a.npc, a.salida)
+        over = None
+        if a.overrides:
+            over = json.load(open(a.overrides))
+        elif a.sin_overrides:
+            over = {}
+        n, _ = generar_npc(a.npc, a.salida, overrides=over)
         print(f'{a.salida}.forma: {n} piezas (npc {a.npc})')
     else:
         spec = json.load(open(a.spec)) if a.spec else None

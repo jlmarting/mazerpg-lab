@@ -111,7 +111,8 @@ Dos experimentos seguidos, con artefactos y datos en `spike/` (no tocan bundle n
 ## Editor por parámetros (2026-12-13)
 
 - `python3 taller.py serve` → pestaña **Parámetros** (`/banco?modo=parametros`): 14 parámetros con su eje, preview por regeneración, tres orto vistas y medidas contra la referencia. `Guardar` escribe `params.json` y cuece `hm.forma`/`hm.glb`.
-- **Modelos:** `hm` (héroe, `params.json`) y `hf` (heroína, `params_hf.json`) comparten los 14 parámetros; los cinco NPCs tienen tabla propia (alturas, piel, armas) y salen en el selector como pendientes. Cada modelo se mide contra **su** torso por defecto. Comprobado: `params_hf.json` reproduce `hf.forma` byte a byte.
+- **Modelos:** humanos (`hm` → `params.json`, `hf` → `params_hf.json`, 14 parámetros) y las cinco **especies** (`npc/<tipo>.json`): proporciones, alturas, escala/grosor/cabeza y aspecto (piel, ojos, pelo, nariz, boca, orejas, arma). Cada modelo se mide contra **su** torso por defecto. `params_hf.json` reproduce `hf.forma` byte a byte.
+- **Especies sin tocar el código:** `forja.py --npc <tipo>` lee `npc/<tipo>.json` (overrides) y `--sin-overrides` da la especie original; un test comprueba que los cinco `.forma` versionados se reproducen idénticos. Los extras de una sola especie (colmillos, ceja, mano…) se conservan pero no se editan.
 - `parametros.py` es la fuente del esquema: `eje`, `rango` (envolvente de `BASE`/`PERFILES`/`ESTILO`/`params.json`, ±20 % o ±50 % si solo hay una muestra), `descripcion` con la línea de `forja.py` que la justifica.
 - **Tres parámetros inertes**: `talle`, `muslo` y `brazo` se aceptan pero no se leen. El editor los deshabilita en vez de fingirlos.
 - **`params.json` estaba desalineado** (`hombros: 4.3`) con el `hm.forma` commiteado (3.62, perfil `m`). Corregido: ahora `params.json` reproduce el torso de referencia (190,137) y el formulario enseña la misma pieza que el Estudio.

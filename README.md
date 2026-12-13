@@ -76,7 +76,7 @@ Pestañas: **Estudio** (`/banco`), **Objetos** (`/banco?modo=objetos`: pieza sue
 
 `python3 taller.py serve` → pestaña **Parámetros** (`/banco?modo=parametros`).
 
-Elige **modelo** (héroe o heroína; los NPCs usan parámetros de especie y aún no entran) y mueve los 14 parámetros de la forja: a cada cambio **regenera la pieza, la mide y actualiza la vista 3D**. El preview enseña el **cuerpo sin equipo** (con el equipo puesto el torso queda tapado); guardar cuece el personaje vestido
+Elige **modelo** —héroe, heroína o cualquiera de los cinco NPCs— y mueve los 14 parámetros de la forja: a cada cambio **regenera la pieza, la mide y actualiza la vista 3D**. El preview enseña el **cuerpo sin equipo** (con el equipo puesto el torso queda tapado); guardar cuece el personaje vestido
 (`forja.py` tarda 64 ms; el compilador ~90 ms). Enseña las tres orto vistas del
 compilador (`front`, `top`, `left`) y compara volumen y caja contra la referencia
 del torso. **Guardar** escribe `params.json` y cuece `hm.forma` + `hm.glb`; el 3D
@@ -88,7 +88,7 @@ bucle de medida repite la misma respuesta; con él, acierta la pieza exacta en u
 corrección (`spike/informe-nube.md`). Los tres parámetros inertes (`talle`, `muslo`,
 `brazo`) salen deshabilitados y marcados: la forja los acepta y no los usa.
 
-Cada modelo tiene su fichero (`params.json` para el héroe, `params_hf.json` para la heroína) y su propia referencia: la tabla compara contra el torso por defecto de ese modelo, no contra otro. Rutas: `GET /api/params?modelo=hm|hf` (modelos, esquema, valores, referencia, medidas y vistas) y `POST /api/params` (con `modelo`)
+Cada modelo tiene su fichero (`params.json` héroe, `params_hf.json` heroína, `npc/<tipo>.json` las especies) y su propia referencia: la tabla compara contra el torso por defecto de ese modelo, no contra otro. Rutas: `GET /api/params?modelo=hm|hf` (modelos, esquema, valores, referencia, medidas y vistas) y `POST /api/params` (con `modelo`)
 (preview; con `guardar: true`, escribe y cuece). Tests: `scripts/test_parametros.py`,
 `scripts/test_parametros_http.py` y `scripts/test_parametros_ui.mjs`, todos dentro de
 `python3 taller.py test`.

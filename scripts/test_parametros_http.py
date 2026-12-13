@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""Test de las rutas `/api/params` del servidor del taller.
+"""Test de las rutas `/api/params` (contrato de campos, humanos y especies).
 
-Arranca el servidor en un puerto efímero (proceso del propio test), pide el
-esquema, prueba un borrador fuera de rango, un preview que NO debe tocar
-`params.json` y un guardado que sí (y lo restaura al terminar).
+Arranca el servidor en un puerto efímero y comprueba:
+  · GET del héroe: campos, valores, referencia y las 3 vistas;
+  · GET de una especie (goblin): incluye alturas y aspecto;
+  · POST fuera de rango → 400; preview → no escribe; guardado → escribe y repone;
+  · guardado de una especie → `npc/<tipo>.json` (y se borra al terminar).
 
 Uso:
     python3 scripts/test_parametros_http.py
@@ -30,8 +32,7 @@ class Servidor:
     def __init__(self) -> None:
         self.httpd = http.server.ThreadingHTTPServer(("127.0.0.1", 0), servir.Handler)
         self.puerto = self.httpd.server_address[1]
-        self.hilo = threading.Thread(target=self.httpd.serve_forever, daemon=True)
-        self.hilo.start()
+        threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
 
     @property
     def base(self) -> str:
@@ -39,17 +40,16 @@ class Servidor:
 
     def get(self, ruta: str):
         try:
-            with urllib.request.urlopen(self.base + ruta, timeout=60) as r:
+            with urllib.request.urlopen(self.base + ruta, timeout=120) as r:
                 return r.status, json.loads(r.read())
         except urllib.error.HTTPError as e:
             return e.code, json.loads(e.read() or b"{}")
 
     def post(self, ruta: str, cuerpo: dict):
-        datos = json.dumps(cuerpo).encode()
-        req = urllib.request.Request(self.base + ruta, data=datos,
+        req = urllib.request.Request(self.base + ruta, data=json.dumps(cuerpo).encode(),
                                      headers={"Content-Type": "application/json"})
         try:
-            with urllib.request.urlopen(req, timeout=60) as r:
+            with urllib.request.urlopen(req, timeout=120) as r:
                 return r.status, json.loads(r.read())
         except urllib.error.HTTPError as e:
             return e.code, json.loads(e.read() or b"{}")
@@ -58,94 +58,123 @@ class Servidor:
         self.httpd.shutdown()
 
 
-def test_get_esquema_y_preview(s: Servidor) -> None:
+def test_get_heroe(s: Servidor) -> None:
     code, d = s.get("/api/params")
     assert code == 200, code
-    assert len(d["esquema"]) == 14, len(d["esquema"])
+    assert d["modelo"] == "hm", d.get("modelo")
+    assert len(d["campos"]) == 14, len(d["campos"])
     assert set(d["vistas"]) == {"front", "top", "left"}, list(d["vistas"])
-    for k, v in d["vistas"].items():
-        assert v.startswith("data:image/png;base64,"), k
+    assert all(v.startswith("data:image/png;base64,") for v in d["vistas"].values())
     assert "torso" in d["medidas"], list(d["medidas"])[:5]
-    assert d["valores"]["cuerpo"]["hombros"] > 0
-
-
-def test_get_otro_modelo(s: Servidor) -> None:
-    code, d = s.get("/api/params?modelo=hf")
-    assert code == 200, code
-    assert d["modelo"] == "hf", d.get("modelo")
-    assert len(d["modelos"]) >= 2, d.get("modelos")
     assert d["referencia"]["volumen"] > 0
-    assert d["valores"]["cuerpo"]["hombros"] != 0
-    # la heroína tiene otra referencia que el héroe
+    assert {"id", "etiqueta", "archivo"} <= set(d["modelos"][0])
+    ids = {m["id"] for m in d["modelos"]}
+    assert {"hm", "hf", "goblin", "balrog"} <= ids, ids
+
+
+def test_get_especie(s: Servidor) -> None:
+    code, d = s.get("/api/params?modelo=goblin")
+    assert code == 200, code
+    assert d["modelo"] == "goblin"
+    claves = {c["clave"] for c in d["campos"]}
+    assert "perfil.hombros" in claves and "z.cadera" in claves, sorted(claves)[:8]
+    tipos = {c["tipo"] for c in d["campos"]}
+    assert tipos == {"rango", "color", "select"}, tipos
+    arma = next(c for c in d["campos"] if c["clave"] == "arma")
+    assert "daga" in arma["opciones"]
     _, hm = s.get("/api/params?modelo=hm")
-    assert d["referencia"]["volumen"] != hm["referencia"]["volumen"], (
-        d["referencia"], hm["referencia"])
+    assert d["referencia"]["volumen"] != hm["referencia"]["volumen"], "las referencias deben diferir"
 
 
-def test_modelo_desconocido_es_400(s: Servidor) -> None:
-    code, d = s.get("/api/params?modelo=balrog")
-    assert code == 200 and d["modelo"] == "hm", "un modelo no editable cae al héroe"
+def test_modelo_desconocido_cae_a_heroe(s: Servidor) -> None:
+    code, d = s.get("/api/params?modelo=caballo")
+    assert code == 200 and d["modelo"] == "hm"
 
 
 def test_borrador_fuera_de_rango(s: Servidor) -> None:
     _, d = s.get("/api/params")
-    vals = d["valores"]
-    vals["cuerpo"]["hombros"] = 999
-    code, r = s.post("/api/params", {"cuerpo": vals["cuerpo"], "estilo": vals["estilo"]})
+    vals = dict(d["valores"])
+    vals["cuerpo.hombros"] = 999
+    code, r = s.post("/api/params", {"modelo": "hm", "valores": vals})
     assert code == 400, code
     assert any("cuerpo.hombros" in e for e in r["errores"]), r
 
 
-def test_preview_no_guarda(s: Servidor, params: pathlib.Path) -> None:
+def test_select_invalido(s: Servidor) -> None:
+    _, d = s.get("/api/params?modelo=goblin")
+    vals = dict(d["valores"])
+    vals["arma"] = "ballesta"
+    code, r = s.post("/api/params", {"modelo": "goblin", "valores": vals})
+    assert code == 400 and any("arma" in e for e in r["errores"]), r
+
+
+def test_preview_no_guarda(s: Servidor) -> None:
+    params = LAB / "params.json"
     antes = params.read_text()
     _, d = s.get("/api/params")
-    vals = d["valores"]
-    vals["cuerpo"]["hombros"] = round(vals["cuerpo"]["hombros"] * 1.05, 3)
-    code, r = s.post("/api/params", {"cuerpo": vals["cuerpo"], "estilo": vals["estilo"]})
+    vals = dict(d["valores"])
+    vals["cuerpo.hombros"] = round(vals["cuerpo.hombros"] * 1.04, 3)
+    code, r = s.post("/api/params", {"modelo": "hm", "valores": vals})
     assert code == 200, (code, r)
-    assert r["ok"] is True and "medidas" in r
+    assert r["ok"] and "medidas" in r
     assert params.read_text() == antes, "un preview no debe escribir params.json"
 
 
-def test_guardar_escribe_y_revierte(s: Servidor, params: pathlib.Path) -> None:
+def test_guardar_heroe_y_reponer(s: Servidor) -> None:
+    params = LAB / "params.json"
     antes = params.read_text()
-    copias = {}
-    for nombre in ("hm.forma", "hm.glb", "hm.joints.json"):
-        f = params.parent / nombre
-        if f.exists():
-            copias[f] = f.read_bytes()
+    copias = {n: (LAB / n).read_bytes() for n in ("hm.forma", "hm.glb", "hm.joints.json")
+              if (LAB / n).exists()}
     try:
         _, d = s.get("/api/params")
-        vals = d["valores"]
-        nuevo = round(vals["cuerpo"]["hombros"] - 0.10, 3)
-        vals["cuerpo"]["hombros"] = nuevo
-        code, r = s.post("/api/params", {"cuerpo": vals["cuerpo"], "estilo": vals["estilo"],
-                                         "guardar": True})
+        vals = dict(d["valores"])
+        vals["cuerpo.hombros"] = round(vals["cuerpo.hombros"] - 0.10, 3)
+        code, r = s.post("/api/params", {"modelo": "hm", "valores": vals, "guardar": True})
         assert code == 200, (code, r)
         assert r["guardado"] is True
-        guardado = json.loads(params.read_text())
-        assert abs(guardado["cuerpo"]["hombros"] - nuevo) < 1e-9, guardado["cuerpo"]["hombros"]
+        assert abs(json.loads(params.read_text())["cuerpo"]["hombros"] - vals["cuerpo.hombros"]) < 1e-9
         _, d2 = s.get("/api/params")
-        assert abs(d2["valores"]["cuerpo"]["hombros"] - nuevo) < 1e-9
+        assert abs(d2["valores"]["cuerpo.hombros"] - vals["cuerpo.hombros"]) < 1e-9
     finally:
         params.write_text(antes)
-        # `guardar` cocina de verdad: se reponen los binarios como estaban.
-        for f, datos in copias.items():
-            f.write_bytes(datos)
+        for n, datos in copias.items():
+            (LAB / n).write_bytes(datos)
+
+
+def test_guardar_especie_y_borrar(s: Servidor) -> None:
+    ruta = LAB / "npc" / "goblin.json"
+    respaldo = ruta.read_text() if ruta.exists() else None
+    # guardar cuece de verdad: se reponen los binarios de trabajo de la especie
+    copias = {n: (LAB / n).read_bytes() for n in
+              ("npc_goblin.forma", "npc_goblin.glb", "npc_goblin.joints.json")
+              if (LAB / n).exists()}
+    try:
+        _, d = s.get("/api/params?modelo=goblin")
+        vals = dict(d["valores"])
+        vals["perfil.hombros"] = round(vals["perfil.hombros"] * 1.05, 3)
+        code, r = s.post("/api/params", {"modelo": "goblin", "valores": vals, "guardar": True})
+        assert code == 200, (code, r)
+        guardado = json.loads(ruta.read_text())
+        assert abs(guardado["perfil"]["hombros"] - vals["perfil.hombros"]) < 1e-9, guardado
+        _, d2 = s.get("/api/params?modelo=goblin")
+        assert abs(d2["valores"]["perfil.hombros"] - vals["perfil.hombros"]) < 1e-9
+    finally:
+        if respaldo is None:
+            ruta.unlink(missing_ok=True)
+        else:
+            ruta.write_text(respaldo)
+        for n, datos in copias.items():
+            (LAB / n).write_bytes(datos)
 
 
 def main() -> int:
-    params = LAB / "params.json"
     s = Servidor()
     try:
         for nombre, fn in list(globals().items()):
             if not nombre.startswith("test_"):
                 continue
             try:
-                if fn.__code__.co_argcount > 1:
-                    fn(s, params)
-                else:
-                    fn(s)
+                fn(s)
                 print(f"ok   {nombre}")
             except Exception as exc:  # noqa: BLE001
                 FALLOS.append(f"{nombre}: {exc}")
