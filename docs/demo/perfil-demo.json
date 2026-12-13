@@ -1,0 +1,54 @@
+{
+  "schema": 1,
+  "consumer": "demo",
+  "bundle": "personajes-v0.1.0",
+  "notes": "Perfil de demostración del taller. 'viewerHeight' es una altura de visor, no una celda del juego; el consumidor real usa su propia unidad.",
+  "bodies": {
+    "m": { "viewerHeight": 0.92 },
+    "f": { "viewerHeight": 0.846 }
+  },
+  "characters": {
+    "heroe": {
+      "base": "hm",
+      "viewerHeight": 0.92,
+      "attack": "tajo",
+      "hair": "corto"
+    },
+    "heroina": {
+      "base": "hf",
+      "viewerHeight": 0.846,
+      "attack": "tajo",
+      "hair": "largo"
+    },
+    "goblin": {
+      "base": "npc_goblin",
+      "viewerHeight": 0.614,
+      "attack": "estocada",
+      "hair": "calvo"
+    },
+    "esqueleto": {
+      "base": "npc_esqueleto",
+      "viewerHeight": 0.920,
+      "attack": "tajo",
+      "hair": "calvo"
+    },
+    "orco": {
+      "base": "npc_orco",
+      "viewerHeight": 1.104,
+      "attack": "lateral",
+      "hair": "calvo"
+    },
+    "minotauro": {
+      "base": "npc_minotauro",
+      "viewerHeight": 1.325,
+      "attack": "mazazo",
+      "hair": "coleta"
+    },
+    "balrog": {
+      "base": "npc_balrog",
+      "viewerHeight": 1.590,
+      "attack": "barrido",
+      "hair": "calvo"
+    }
+  }
+}

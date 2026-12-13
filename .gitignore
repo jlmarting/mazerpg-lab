@@ -12,3 +12,7 @@ node_modules/
 
 # Estado del banco (poses guardadas), no del taller
 poses.json
+
+# El sitio publicado (docs/) es un artefacto generado por scripts/publicar.py:
+# se versiona entero, incluido el banco autocontenido que en la raíz se ignora.
+!/docs/anim.html

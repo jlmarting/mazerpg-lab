@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Taller de personajes 3D — mazerpg-lab</title>
+<style>
+  :root{--fondo:#10141b;--panel:#161d27;--panel2:#1b2431;--texto:#e4ebf6;--tenue:#8b9cb5;
+        --borde:#26313f;--acento:#7dabff;--verde:#63d2a4}
+  *{box-sizing:border-box}
+  html,body{margin:0;min-height:100%;background:var(--fondo);color:var(--texto);
+            font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
+  body{background:
+        radial-gradient(900px 500px at 15% -10%, #1b2a44 0%, transparent 60%),
+        radial-gradient(700px 400px at 90% 0%, #23203a 0%, transparent 55%), var(--fondo)}
+  header{max-width:980px;margin:0 auto;padding:56px 22px 8px}
+  .marca{font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--acento)}
+  h1{font-size:clamp(26px,4.5vw,40px);line-height:1.12;margin:10px 0 12px;letter-spacing:-.01em}
+  .entrada{font-size:16px;color:#c3d0e2;max-width:70ch;margin:0 0 6px}
+  .chips{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0 0}
+  .chip{border:1px solid var(--borde);background:#131a24;border-radius:999px;padding:4px 11px;
+        font-size:12px;color:var(--tenue)}
+  .chip b{color:var(--texto);font-weight:600}
+  main{max-width:980px;margin:0 auto;padding:30px 22px 10px}
+  .rejilla{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:14px}
+  a.tema{display:block;text-decoration:none;color:inherit;background:linear-gradient(180deg,var(--panel2),var(--panel));
+         border:1px solid var(--borde);border-radius:14px;padding:18px 18px 16px;transition:.15s}
+  a.tema:hover{border-color:#3a5070;transform:translateY(-2px)}
+  a.tema:focus-visible{outline:2px solid var(--acento);outline-offset:2px}
+  .kicker{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--verde)}
+  .tema h2{font-size:17px;margin:8px 0 6px}
+  .tema p{margin:0;color:#a9b8cd;font-size:13.5px}
+  .tema .pie{margin-top:12px;font-size:12px;color:#6f8099}
+  section{max-width:980px;margin:0 auto;padding:26px 22px 8px}
+  h3{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--tenue);
+     margin:0 0 10px;font-weight:600}
+  ul.reglas{margin:0;padding:0;list-style:none;display:grid;gap:8px}
+  ul.reglas li{border-left:2px solid #2b3c53;padding:2px 0 2px 12px;color:#b6c4d7;font-size:13.5px}
+  ul.reglas code{color:var(--acento);font-size:12.5px}
+  footer{max-width:980px;margin:0 auto;padding:22px;color:#6f8099;font-size:12px;
+         border-top:1px solid #1d2634;margin-top:26px}
+  footer code{color:#8b9cb5}
+</style>
+</head>
+<body>
+<header>
+  <div class="marca">mazerpg-lab · taller de personajes 3D</div>
+  <h1>Forja, mide y exporta personajes.<br>El juego solo recibe el bundle.</h1>
+  <p class="entrada">Herramienta independiente: los modelos se construyen desde parámetros,
+     se prueban en el banco de autoría y salen en un bundle versionado. Mazerpg es un consumidor,
+     no una dependencia de este taller.</p>
+  <div class="chips">
+    <span class="chip">bundle <b>__VERSION__</b></span>
+    <span class="chip"><b>__BASES__</b> bases</span>
+    <span class="chip"><b>__ITEMS__</b> items</span>
+    <span class="chip">runtime + contrato</span>
+  </div>
+</header>
+
+<main>
+  <div class="rejilla">
+    <a class="tema" href="anim.html">
+      <div class="kicker">autoría</div>
+      <h2>El banco</h2>
+      <p>Los dos cuerpos y los equipos de la forja en una página autocontenida: pose, equipo,
+         mapeo de grupos, inspección y clips. Solo lectura en línea.</p>
+      <div class="pie">runtime compartido · GLB en base64</div>
+    </a>
+    <a class="tema" href="demo/">
+      <div class="kicker">producto</div>
+      <h2>Demo del bundle</h2>
+      <p>Lo que recibe el consumidor: <code>personajes.json</code>, los GLB cocinados y los
+         checksums, montados con el runtime.</p>
+      <div class="pie">dist/personajes/__VERSION__</div>
+    </a>
+    <a class="tema" href="demo/runtime.html">
+      <div class="kicker">runtime</div>
+      <h2>Runtime</h2>
+      <p>El módulo TypeScript que comparten banco y juego: esqueleto, pivotaje, fusión,
+         mapeo, pose y equipo.</p>
+      <div class="pie">personajes-runtime.js</div>
+    </a>
+    <a class="tema" href="contrato/">
+      <div class="kicker">contrato</div>
+      <h2>Contrato</h2>
+      <p>Las claves del bundle, legibles: bases, items, ranuras y grupos. Lo que el consumidor
+         puede mapear en su perfil.</p>
+      <div class="pie">contrato/personajes.json</div>
+    </a>
+  </div>
+</main>
+
+<section>
+  <h3>Reglas de la casa</h3>
+  <ul class="reglas">
+    <li>El taller no importa, no lee ni conoce el repo del consumidor.</li>
+    <li>La dependencia va en un solo sentido: <code>consumidor → bundle del taller</code>.</li>
+    <li>Clases, celdas, ranuras y zonas del juego viven en su perfil, no aquí.</li>
+    <li>El cliente recibe el GLB cocinado y el contrato; los parches son de autoría, no de entrega.</li>
+  </ul>
+</section>
+
+<footer>
+  Sitio generado por <code>scripts/publicar.py</code> en <code>docs/</code>; no se edita a mano.
+  La app completa con forja y edición (<code>python3 taller.py serve</code>) sigue siendo local.
+  Contenido y modelos: todos los derechos reservados.
+</footer>
+</body>
+</html>

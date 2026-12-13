@@ -34,6 +34,8 @@ python3 taller.py serve     # http://localhost:8801
 
 Pestañas: **Estudio** (`/banco`), **Objetos** (`/banco?modo=objetos`: pieza suelta e inspección/edición de vértices como herramienta de autoría; la dirección de producto es editar **parámetros de forja**), **Runtime** (`/demo/runtime.html`) y **Contrato** (`/contrato`: JSON legible, no el crudo del navegador). `python3 taller.py demo` abre la misma app en Runtime (`:8802/?tab=runtime`).
 
+**Publicado:** <https://jlmarting.github.io/mazerpg-lab/> — banco, demo del bundle, runtime y contrato, en solo lectura. Ver [`Publicación`](#publicación-github-pages).
+
 ## `taller.py`
 
 | Comando | Qué hace |
@@ -65,6 +67,7 @@ Pestañas: **Estudio** (`/banco`), **Objetos** (`/banco?modo=objetos`: pieza sue
 | `dist/personajes/0.1.0/` | bundle versionado (GLB + contrato + `SHA256SUMS`) |
 | `demo/` | carga simple del bundle y demo con el runtime |
 | `app/` | app unificada: shell de pestañas (Estudio, Objetos, Runtime, Contrato) |
+| `scripts/publicar.py` + `docs/` | sitio estático para GitHub Pages (generado, no editar) |
 | `GRUPOS.md` | mapeo GLB → rig (fuente canónica en `runtime/`) |
 | `TOOLCHAIN.md` | `forma`, Node, licencias y versiones |
 
@@ -97,7 +100,7 @@ personajes-v0.1.0/
 - No importa `IEntidadRPG`, `RanuraEquipo`, `EQUIPO_*`, DOM ni rutas del bundle.
 - Build determinista: `npm run runtime:build`; el consumidor vendoriza `runtime/dist/`.
 
-**Deuda F3b:** el banco (`Marioneta`/`anim.tpl.html`) aún no usa este núcleo; su paridad visual y de medición queda para otra ronda. `GRUPOS.md` mantiene las dos reglas mientras tanto.
+**F3b cerrada (2026-12-13):** el banco ya no tiene esqueleto propio. `banco/proto.js` construye el `Proto` con el runtime, el host pinta con `Rig.setPose`, `clip.js` muestrea con `muestrearClaves` y el HUD avisa de piezas sin grupo (`inspeccionarPiezas`). `GRUPOS.md` apunta a `grupoDeNodo()`.
 
 ## Invariantes
 
@@ -106,6 +109,27 @@ personajes-v0.1.0/
 3. El taller no escribe en el repo del consumidor ni asume rutas suyas.
 4. `forma` está fijado en 0.4.6; sin él no se regeneran los `.glb`.
 5. Los `.glb` del bundle se versionan; los de trabajo no.
+
+## Publicación (GitHub Pages)
+
+<https://jlmarting.github.io/mazerpg-lab/> sirve el sitio estático de `docs/`: el banco autocontenido (`anim.html`), la demo del bundle, la demo del runtime y el contrato. Publicado es **solo lectura**: forja, medición y guardado de parches viven en local (`taller.py serve`).
+
+`docs/` es un artefacto **generado** —no se edita a mano— y Pages sirve `master` → `/docs`:
+
+```bash
+python3 scripts/publicar.py --comprobar   # construye docs/ y verifica las rutas
+git add docs && git commit -m "docs(sitio): publica el lab" && git push
+```
+
+- Fuentes: `demo/`, `dist/personajes/`, `runtime/dist/`, `contrato/`, `app/contract.html`, `anim.html` y `scripts/sitio-index.tpl.html`.
+- Si falta una fuente (bundle, runtime, `anim.html`), el script falla y dice cómo generarla.
+- Lo único que cambia `demo/` al publicar es el importmap: en local usa `node_modules/three`; publicado, unpkg con la misma versión (0.160.0).
+- Sin Jekyll (`.nojekyll`); dos builds producen el mismo árbol.
+- La página de contrato pedía `/api/contract`; publicado lee `personajes.json` de su propio directorio.
+
+## Licencia
+
+Sin licencia de reutilización: código, modelos y arte del taller son de su autor y quedan con **todos los derechos reservados**. La app publicada es una demo; el bundle que consume un juego se entrega por separado.
 
 ## Documentación
 

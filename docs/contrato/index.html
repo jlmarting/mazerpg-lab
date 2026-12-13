@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Contrato — taller de personajes</title>
+<style>
+  :root{--fondo:#f6f8fc;--panel:#fff;--texto:#101828;--tenue:#56627a;--borde:#d7deea;--acento:#1d4ed8}
+  *{box-sizing:border-box}
+  html,body{margin:0;min-height:100%;background:var(--fondo);color:var(--texto);
+            font:14px/1.45 system-ui,-apple-system,Segoe UI,sans-serif}
+  header{padding:18px 22px 10px;border-bottom:1px solid var(--borde);background:var(--panel)}
+  h1{font-size:17px;margin:0 0 4px}
+  .sub{color:var(--tenue);font-size:12px}
+  .resumen{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0 0}
+  .chip{background:#eef3ff;border:1px solid #cddcff;border-radius:999px;padding:4px 10px;font-size:12px}
+  main{padding:16px 22px 24px}
+  .barra{display:flex;align-items:center;gap:10px;margin:0 0 10px}
+  button{background:var(--acento);color:#fff;border:0;border-radius:7px;padding:6px 10px;font:inherit;cursor:pointer}
+  button:hover{filter:brightness(1.08)}
+  pre{margin:0;background:var(--panel);color:var(--texto);border:1px solid var(--borde);
+      border-radius:10px;padding:14px;overflow:auto;max-height:calc(100vh - 210px);
+      font:12px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace;white-space:pre-wrap}
+  .error{color:#b42318;background:#fef3f2;border:1px solid #fecdca;border-radius:8px;padding:10px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Contrato del taller</h1>
+  <div class="sub">`personajes.json` del bundle · lectura, no edición</div>
+  <div class="resumen" id="resumen"></div>
+</header>
+<main>
+  <div class="barra">
+    <button id="copiar" type="button">copiar JSON</button>
+    <span class="sub" id="estado">cargando…</span>
+  </div>
+  <pre id="json">Cargando…</pre>
+</main>
+<script type="module">
+  const json = document.getElementById('json');
+  const resumen = document.getElementById('resumen');
+  const estado = document.getElementById('estado');
+  let texto = '';
+  try {
+    const c = await (await fetch('personajes.json')).json();
+    texto = JSON.stringify(c, null, 2);
+    json.textContent = texto;
+    const bases = Object.keys(c.bases || {}).length;
+    const items = Object.keys(c.items || {}).length;
+    resumen.innerHTML = [
+      `schema ${c.schema ?? '—'}`,
+      `version ${c.version ?? '—'}`,
+      `${bases} bases`,
+      `${items} items`,
+      `compilador ${c.forge?.compiler ?? '—'}`,
+    ].map(x => `<span class="chip">${x}</span>`).join('');
+    estado.textContent = 'contrato cargado';
+  } catch (e) {
+    json.textContent = String(e);
+    json.className = 'error';
+    estado.textContent = 'no se pudo cargar /api/contract';
+  }
+  document.getElementById('copiar').onclick = async () => {
+    try { await navigator.clipboard.writeText(texto); estado.textContent = 'copiado'; }
+    catch { estado.textContent = 'no se pudo copiar'; }
+  };
+</script>
+</body>
+</html>
