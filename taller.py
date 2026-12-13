@@ -101,7 +101,8 @@ def test(_args: argparse.Namespace) -> int:
     run(["node", "--test", LAB / "clip_test.js", LAB / "valida_test.js"])
     run(["node", "--test", LAB / "runtime" / "test" / "runtime.test.mjs",
          LAB / "runtime" / "test" / "banco-contrato.test.mjs",
-         LAB / "banco" / "proto_test.mjs"])
+         LAB / "banco" / "proto_test.mjs",
+         LAB / "banco" / "poses_test.mjs"])
     return 0
 
 
@@ -114,7 +115,7 @@ def validate(args: argparse.Namespace) -> int:
 
 
 def serve(args: argparse.Namespace) -> int:
-    print(f"taller: http://localhost:{args.port}/  (Estudio · Objetos · Runtime)", flush=True)
+    print(f"taller: http://localhost:{args.port}/  (Estudio · Objetos · Runtime · Contrato)", flush=True)
     run([PY, LAB / "servir.py", "--puerto", str(args.port)])
     return 0
 
