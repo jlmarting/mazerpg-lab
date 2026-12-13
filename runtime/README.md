@@ -41,11 +41,14 @@ import {
   coloca en su escena. `update(dt)` es la única entrada de tiempo.
 - `joint(grupo)` y `poseActual()` — introspección barata para pruebas y banco.
 - `setPose(pose)` — pinta una pose de autoría sin avanzar el reloj ni cambiar el
-  estado (la usa el banco).
+  estado (la usa el banco). `apoyarEnSuelo()` deja los pies en el suelo después.
+- `muestrearClaves(claves, t)` — muestreo con easing **por clave**; es el
+  muestreador único del banco (`clip.js` solo adapta su formato).
 - `aplicarEquipo({ casco, peto, escudo, arma, ... })` — el host traduce sus
   ranuras a estos booleanos.
-- `EASINGS` / `easingDe(nombre)` — vocabulario de easing de los clips
-  (`lineal`, `suave`, `entrada`, `salida`).
+- `EASINGS` / `easingDe(nombre)` — vocabulario de easing de los clips:
+  `lineal` (`linear`), `suave` (smoothstep), `entrada` (x²), `salida`
+  (cuadrática, 1−(1−x)²). Lo desconocido cae a `suave`.
 
 ## Build
 
@@ -65,8 +68,10 @@ del juego.
 `Rig` no usa `Date.now()` ni `Math.random()`. La variante de ataque rota en
 ciclo, no al azar. Misma `Proto` + misma secuencia de `dt` → mismas matrices.
 
-## Deuda de F3b
+## Banco de autoría
 
-- `Marioneta` (banco) no se ha retirado todavía: el banco pasa al runtime en
-  T2–T3 de la ronda `20261213a-f3b-banco-runtime`.
-- La capa de clips por canales (`evaluarClip`) aún no se cablea al banco; T4.
+Desde la ronda `20261213a-f3b-banco-runtime`, el banco no tiene esqueleto
+propio: `banco/proto.js` construye el `Proto` con `fusionarModelo`, el host del
+banco pinta con `Rig.setPose` y `apoyarEnSuelo`, y `clip.js` muestrea con
+`muestrearClaves`. La paridad poses × equipo está fijada en
+`runtime/test/paridad.test.mjs` (golden `runtime/test/fixtures/paridad-banco.json`).

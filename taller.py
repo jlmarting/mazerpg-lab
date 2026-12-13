@@ -101,6 +101,7 @@ def test(_args: argparse.Namespace) -> int:
     run(["node", "--test", LAB / "clip_test.mjs", LAB / "valida_test.mjs"])
     run(["node", "--test", LAB / "runtime" / "test" / "runtime.test.mjs",
          LAB / "runtime" / "test" / "banco-contrato.test.mjs",
+         LAB / "runtime" / "test" / "paridad.test.mjs",
          LAB / "banco" / "proto_test.mjs",
          LAB / "banco" / "poses_test.mjs"])
     return 0

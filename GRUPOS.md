@@ -2,7 +2,7 @@
 
 El GLB nombra cada pieza (`g/torso`, `g/cuello`, `g/thigh_l`, `g/casco_cresta`…). El rig necesita saber a qué articulación cuelga cada una.
 
-Desde **F3a** la regla canónica vive en `runtime/src/personajes-runtime.ts` (`grupoDeNodo()`), y el juego la consume desde la copia vendorizada `src/render/runtime/`. El banco (`destino()` en `anim.tpl.html`) sigue teniendo su copia de autoría hasta F3b; si se toca una regla, hay que mantener las dos hasta que el banco migre al runtime. Este documento es la referencia para no perder piezas.
+La regla canónica vive en `runtime/src/personajes-runtime.ts` (`grupoDeNodo()`): la consumen el juego (copia vendorizada `src/render/runtime/`) y el banco (módulo `personajes-runtime`), desde **F3b** sin copia propia. Este documento es la referencia para no perder piezas.
 
 ## Grupos canónicos actuales
 
@@ -22,7 +22,7 @@ Desde **F3a** la regla canónica vive en `runtime/src/personajes-runtime.ts` (`g
 
 ## Reglas por nombre
 
-Las reglas canónicas viven desde F3a en `runtime/src/personajes-runtime.ts` (`grupoDeNodo()`), consumidas por el juego desde su copia vendorizada. El banco conserva `destino()` en `anim.tpl.html` como runtime de autoría hasta F3b; son casi idénticas. Resumen:
+Las reglas canónicas viven en `runtime/src/personajes-runtime.ts` (`grupoDeNodo()`); banco y juego usan la misma. Resumen:
 
 - **Lado**: el token `l`/`r` del nombre (`bota_l_suela`, `hombrera_r_lame1`, `brazal_l`).
 - **Armadura**: `hombrera_` → `homT`; `rerebrazal_` → `homAL/R`; `guantelete_` → `guantL/R`; `brazal_`/`codal_` → `bracL/R`; `quijote_`/`faldon_`/`escarcela_` → `faldL/R`; `greba_`/`rodillera_` → `grebL/R`; `bota_` → `botL/R`; `casco_` → `casco`.
@@ -33,10 +33,14 @@ Las reglas canónicas viven desde F3a en `runtime/src/personajes-runtime.ts` (`g
 
 ## Invariante
 
-Una pieza **sin grupo** o **sin pivote** no se dibuja y no avisa. Cualquier regla nueva debe cubrir:
+Una pieza **sin grupo** o **sin pivote** no se dibuja. Desde F3b **avisa**: `inspeccionarPiezas()` (runtime) devuelve `sinGrupo`, `porVariante` y `gruposVacios`, `fusionarModelo` lo escribe en consola y el banco lo enseña en el HUD (`piezas`).
 
-1. `grupoDeNodo()` en `runtime/src/personajes-runtime.ts` (fuente canónica);
-2. `destino()` en `anim.tpl.html` (banco de autoría, hasta F3b);
-3. un caso en `pivoteDe()` si el grupo es nuevo.
+Cualquier regla nueva debe cubrir:
+
+1. `grupoDeNodo()` en `runtime/src/personajes-runtime.ts` (fuente única);
+2. un caso en `pivoteDe()` si el grupo es nuevo;
+3. una comprobación en `runtime/test/banco-contrato.test.mjs`.
+
+Pendiente detectado por la inspección (2026-12-13): `parpado_l_1`/`parpado_r_1` no mapean y se descartan en silencio en todos los cuerpos. No se tocó en F3b porque cambia el modelo del juego; va como propuesta.
 
 El test de contrato de F1 cubre articulaciones e items; `runtime/test/runtime.test.mjs` cubre el mapeo, pivotes y un golden de matrices. Si una pieza nueva no aparece en el banco, la causa está aquí.

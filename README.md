@@ -58,8 +58,9 @@ Pestañas: **Estudio** (`/banco`), **Objetos** (`/banco?modo=objetos`: pieza sue
 | `contrato/personajes.json` | contrato: bases, items, joints, version |
 | `demo/perfil-demo.json` | perfil de demostración del taller (sin clases del juego) |
 | `medir.py` | medidas, simetría, validez y encaje del equipo |
-| `banco.py` / `servir.py` / `anim.tpl.html` | banco de autoría |
-| `runtime/` | núcleo TypeScript compartido: `Rig`, poses, equipo, tinte |
+| `banco.py` / `servir.py` / `anim.tpl.html` | banco de autoría (usa el runtime: proto, pose, equipo) |
+| `banco/` | módulos del banco: `proto.js` (pegamento con el runtime) y `poses.js` (datos y curvas de pose) |
+| `runtime/` | núcleo TypeScript compartido: `Rig`, poses, equipo, tinte, clips e inspección |
 | `exportar.py` | bundle, validación, `gltf-transform`, checksums |
 | `dist/personajes/0.1.0/` | bundle versionado (GLB + contrato + `SHA256SUMS`) |
 | `demo/` | carga simple del bundle y demo con el runtime |
