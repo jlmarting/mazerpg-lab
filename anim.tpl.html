@@ -316,7 +316,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as PR from 'personajes-runtime';
 import { esqueletoDe, construir, informePiezas, resumenPiezas } from 'banco/proto';
-import { ATAQUES, POSE_QUIETA, mezclar, poseCompleta, BAILES, BACHATA } from 'banco/poses';
+import { ATAQUES, POSE_QUIETA, POSE_CLIP, mezclar, poseCompleta, espejoBaile, BAILES, BACHATA } from 'banco/poses';
 // El clip.js clásico muestrea con el runtime: se lo dejamos en el global.
 globalThis.PR = PR;
 
@@ -329,11 +329,13 @@ window.__errores = [];
 /* El fallo dentro de una promesa se perdía en silencio y la escena quedaba
    negra sin decir por qué: además de la consola, se enseña en pantalla. */
 function avisoError(txt){
-  window.__errores.push(String(txt));
+  const texto = String(txt);
+  if (window.__errores.includes(texto)) return;   // un error por frame no inunda
+  window.__errores.push(texto);
   const el = document.getElementById('errores');
   if (!el) return;
   el.hidden = false;
-  el.textContent = (el.textContent ? el.textContent + '\n' : '') + String(txt);
+  el.textContent = (el.textContent ? el.textContent + '\n' : '') + texto;
 }
 addEventListener('error', e => avisoError(e.message || e.error));
 addEventListener('unhandledrejection', e => avisoError('promesa: ' + String(e.reason)));   // cuerpos sin equipo
@@ -389,6 +391,7 @@ rejilla.position.y = 0.002; scene.add(rejilla);
 
 // ---------------------------------------------------------------- proto
 const easeOutCubic = PR.easeOutCubic;
+const easeInQuad = PR.easeInQuad;
 let VARIANTES = { pelo: 'corto' };
 
 /* El proto lo fusiona el runtime; aquí solo se cuenta lo que no pudo montar. */
@@ -431,6 +434,9 @@ class Actor {
   }
 
   setEstado(e) {
+    // Pulsar cualquier estado del movimiento devuelve el control al bucle,
+    // aunque sea el mismo estado (el maniquí lo había tomado al engancharse).
+    this.poserLibre = false;
     if (e === this.estado) return;
     if (this.estado === 'dance' || this.estado === 'bachata') {   // el baile mueve la raíz
       if (this.mallas.armaR) this.mallas.armaR.visible = true;
@@ -2737,6 +2743,11 @@ const CLIP_API = {
 const reloj = new THREE.Clock();
 let frames = 0, tPrev = performance.now();
 function loop() {
+  try { frame(); } catch (err) { avisoError('frame: ' + (err && err.stack || err)); }
+  requestAnimationFrame(loop);
+}
+
+function frame() {
   // el muelle se queda con el dt acotado de siempre; el CLIP avanza con el
   // reloj real (tope 0,25 s) para que un golpe dure lo que dice el clip
   const dtBruto = reloj.getDelta();
@@ -2769,7 +2780,6 @@ function loop() {
     if (gente[0]) document.getElementById('h-variante').textContent = gente[0].nombreVariante();
     else if (OBJ.id) document.getElementById('h-variante').textContent = 'objeto: ' + OBJ.id;
   }
-  requestAnimationFrame(loop);
 }
 loop();
 

@@ -30,7 +30,6 @@ function poseCompleta(p) {
   if (p) for (const k in p) if (p[k] !== undefined) o[k] = p[k];
   return o;
 }
-const easeInQuad   = x => x*x;
 
 // Espejo de una pose de baile: izquierda<->derecha, y los canales laterales
 // (z, giro, balanceo) cambian de signo. munR no se espeja: la espada sigue en
@@ -106,4 +105,4 @@ export const BACHATA = [
     munR: 0.15, cuelloX: -0.08 },
 ];
 
-export { ATAQUES, POSE_QUIETA, POSE_CLIP, mezclar, poseCompleta };
+export { ATAQUES, POSE_QUIETA, POSE_CLIP, mezclar, poseCompleta, espejoBaile };

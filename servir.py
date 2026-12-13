@@ -135,8 +135,17 @@ def pagina() -> bytes:
     html = html.replace("__ITEMS__", json.dumps(items, ensure_ascii=False))
     html = html.replace("__NPC__", json.dumps(npcs, ensure_ascii=False))
     html = html.replace("__SERVIDOR__", "true")
+    # Las URLs llevan versión: sin ella el navegador puede servir módulos
+    # cacheados de una sesión anterior y el banco arranca con código viejo.
+    mapa = dict(IMPORTMAP)
+    for clave, ruta in (
+        ("personajes-runtime", RUNTIME_DIR / "personajes-runtime.js"),
+        ("banco/proto", LAB / "banco" / "proto.js"),
+        ("banco/poses", LAB / "banco" / "poses.js"),
+    ):
+        mapa[clave] = f"{mapa[clave]}?v={mtime(ruta)}"
     html = html.replace("__IMPORTMAP__",
-                        json.dumps({"imports": IMPORTMAP}, ensure_ascii=False))
+                        json.dumps({"imports": mapa}, ensure_ascii=False))
     # el editor de poses solo tiene sentido con servidor (necesita guardar);
     # clip.js es el interpolador de claves y va antes (script clásico: se
     # ejecuta antes que el módulo diferido de la plantilla)
