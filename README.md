@@ -14,7 +14,7 @@ forja.py ──► .forma/.joints ──► forma ──► .glb
 
 ## Arranque
 
-Requisitos: Python 3.10+, Node 18+, `npm install` y el compilador `forma` 0.4.6. Instalación y licencia: [`TOOLCHAIN.md`](TOOLCHAIN.md).
+Requisitos: Python 3.10+, Node 18+, `npm install` y el compilador **Sculta** 0.4.6 (binario `forma` en esa release; upstream lo renombra a `sculta` y el taller acepta ambos). Instalación, licencia y migración: [`TOOLCHAIN.md`](TOOLCHAIN.md).
 
 ```bash
 cd ~/mazerpg-lab
@@ -107,7 +107,7 @@ personajes-v0.1.0/
 1. `Z`/`joints` del contrato y del rig deben coincidir; el goblin tiene su propia `Z`.
 2. Toda pieza nueva necesita grupo y pivote; si falta, desaparece sin avisar.
 3. El taller no escribe en el repo del consumidor ni asume rutas suyas.
-4. `forma` está fijado en 0.4.6; sin él no se regeneran los `.glb`.
+4. Sculta (`forma`/`sculta`) está fijado en 0.4.6; sin él no se regeneran los `.glb`.
 5. Los `.glb` del bundle se versionan; los de trabajo no.
 
 ## Publicación (GitHub Pages)

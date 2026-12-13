@@ -14,15 +14,15 @@ El taller es independiente: no lee ni importa el repo de ningún consumidor.
 from __future__ import annotations
 
 import argparse
-import os
-import shutil
 import subprocess
 import sys
 from pathlib import Path
 
+import compilador
+
 LAB = Path(__file__).resolve().parent
 PY = sys.executable
-FORMA = os.environ.get("FORMA_BIN") or shutil.which("forma") or ""
+FORMA = compilador.binario() or ""
 
 
 def run(cmd: list[str], *, cwd: Path = LAB, capture: bool = False) -> subprocess.CompletedProcess:
@@ -40,7 +40,7 @@ def run(cmd: list[str], *, cwd: Path = LAB, capture: bool = False) -> subprocess
 
 def exigir_forma() -> None:
     if not FORMA:
-        print("falta el compilador `forma` 0.4.6; instala según TOOLCHAIN.md", file=sys.stderr)
+        print(compilador.pista(), file=sys.stderr)
         raise SystemExit(2)
 
 

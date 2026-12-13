@@ -16,6 +16,8 @@ import pathlib
 import subprocess
 import sys
 
+import compilador
+
 LAB = pathlib.Path(__file__).resolve().parent
 
 SCHEMA = 1
@@ -95,11 +97,8 @@ def _git() -> str:
 
 
 def _compilador() -> str:
-    try:
-        out = subprocess.run(["forma", "--version"], capture_output=True, text=True, timeout=5)
-        return out.stdout.strip().splitlines()[0] if out.stdout.strip() else "unknown"
-    except Exception:
-        return "unknown"
+    """Versión del compilador fijado (Sculta, binario `sculta` o `forma`)."""
+    return compilador.version()
 
 
 def _material(item_id: str) -> str:
