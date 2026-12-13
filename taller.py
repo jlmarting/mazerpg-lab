@@ -112,7 +112,7 @@ def validate(args: argparse.Namespace) -> int:
 
 
 def serve(args: argparse.Namespace) -> int:
-    print(f"taller: http://localhost:{args.port}/  (Estudio · Runtime · Bundle · Items · Contrato)", flush=True)
+    print(f"taller: http://localhost:{args.port}/  (Estudio · Objetos · Runtime)", flush=True)
     run([PY, LAB / "servir.py", "--puerto", str(args.port)])
     return 0
 

@@ -44,12 +44,10 @@
   </div>
   <nav id="tabs" aria-label="Vistas del taller">
     <button data-tab="estudio">Estudio</button>
+    <button data-tab="objetos">Objetos</button>
     <button data-tab="runtime">Runtime</button>
-    <button data-tab="bundle">Bundle</button>
-    <button data-tab="items">Items</button>
-    <button data-tab="contrato">Contrato</button>
   </nav>
-  <div class="estado">F3a runtime · <b>F3b pendiente</b></div>
+  <div class="estado">runtime F3a · bundle 0.1.0</div>
   <a class="abrir" id="abrir" href="/banco" target="_blank" rel="noopener">abrir en pestaña ↗</a>
 </header>
 <main>
@@ -58,10 +56,8 @@
 <script>
   const VISTAS = {
     estudio: '/banco',
+    objetos: '/banco?modo=objetos',
     runtime: '/demo/runtime.html',
-    bundle: '/demo/',
-    items: '/items/',
-    contrato: '/api/contract',
   };
   const vista = document.getElementById('vista');
   const abrir = document.getElementById('abrir');

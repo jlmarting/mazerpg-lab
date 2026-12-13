@@ -9,3 +9,6 @@ node_modules/
 
 # El bundle exportado SÍ se versiona (F2): es lo que consume el juego.
 !/dist/personajes/**/*.glb
+
+# Estado del banco (poses guardadas), no del taller
+poses.json

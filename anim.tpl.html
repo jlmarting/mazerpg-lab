@@ -3185,6 +3185,22 @@ window.__anim = { scene, camera, controls, gente, protos, SEL, EQUIPO, ubicarCam
 // cuando hay un clip activo (play/pausa/bucle/scrub y medidas por nudo).
 window.__anim.clip = CLIP_API;
 window.__anim.Clip = (typeof Clip !== 'undefined') ? Clip : null;
+
+// Deep link del taller: /banco?modo=objetos&genero=m&pieza=casco_acero
+// El estudio es la app; Objetos es una entrada directa al modo de pieza suelta
+// (selección individual + inspección/edición de vértices + parche).
+(() => {
+  const p = new URLSearchParams(location.search);
+  if (p.get('modo') !== 'objetos') return;
+  const g = p.get('genero') === 'f' ? 'f' : 'm';
+  OBJ.genero = g;
+  const id = p.get('pieza');
+  if (id && (ITEMS[g] || {})[id]) OBJ.id = id;
+  setTimeout(() => {
+    try { modoObjeto(true); } catch (e) { console.error('modo objetos:', e); }
+  }, 0);
+})();
+
 </script>
 <script>
 // el boton de alambre aparece cuando el banco ya tiene el objeto dibujado

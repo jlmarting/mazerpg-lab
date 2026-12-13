@@ -4,8 +4,8 @@
     python3 servir.py            # http://localhost:8801
     python3 servir.py --puerto 9000
 
-Una sola entrada: `/` (app), `/banco` (autoría), `/demo/` (bundle),
-`/demo/runtime.html` (runtime), `/items/` (visor) y `/api/contract`.
+Una sola entrada: `/` (app), `/banco` (autoría y objetos), `/demo/` (bundle),
+`/demo/runtime.html` (runtime), `/api/contract` y `/glb/`.
 El banco conserva su recarga por SSE cuando cambia un `.glb`, `.joints.json`
 o la plantilla.
 """
@@ -32,9 +32,9 @@ TOPE_DESPLAZAMIENTOS = 5000
 TOPE_PASO = 5.0                   # unidades del GLB (m): más que la pieza entera
 PIEZA_OK = re.compile(r"^[a-z0-9_]{1,40}$")
 
-# App unificada (F4.1): una sola entrada sirve banco, runtime, bundle, items y
-# contrato. Las rutas /modelos/ apuntan al bundle versionado, no a los GLB de
-# trabajo del taller.
+# App unificada (F4.1): una sola entrada sirve banco/objetos, runtime, bundle y
+# contrato. El estudio es la vista principal; `/banco?modo=objetos` abre el
+# banco en modo objetos para editar una pieza suelta.
 APP = LAB / "app"
 BUNDLE_DIR = LAB / "dist" / "personajes"
 RUNTIME_DIR = LAB / "runtime" / "dist"
@@ -347,11 +347,6 @@ class Handler(BaseHTTPRequestHandler):
             return self._bytes(*estatico)
         if ruta in ("/banco", "/banco/"):
             return self._bytes(pagina(), "text/html; charset=utf-8")
-        if ruta in ("/items", "/items/", "/items/index.html"):
-            estatico = _estatico(APP, "items.html")
-            if not estatico:
-                return self._bytes(b"falta app/items.html", "text/plain", 500)
-            return self._bytes(*estatico)
         if ruta in ("/demo", "/demo/"):
             estatico = _estatico(LAB / "demo", "index.html")
             if not estatico:
@@ -376,14 +371,6 @@ class Handler(BaseHTTPRequestHandler):
             return self._bytes(*estatico) if estatico else self._bytes(b"no", "text/plain", 404)
         if ruta.startswith("/app/"):
             estatico = _estatico(APP, ruta[5:])
-            return self._bytes(*estatico) if estatico else self._bytes(b"no", "text/plain", 404)
-        if ruta.startswith("/modelos/"):
-            rel = ruta[len("/modelos/"):]
-            bundle = bundle_actual()
-            if rel.startswith("items/"):
-                estatico = _estatico(bundle, rel)
-            else:
-                estatico = _estatico(bundle / "modelos", rel)
             return self._bytes(*estatico) if estatico else self._bytes(b"no", "text/plain", 404)
         if ruta in ("/mani.js", "/clip.js", "/valida.js"):
             f = LAB / ruta.lstrip("/")
