@@ -347,6 +347,11 @@ class Handler(BaseHTTPRequestHandler):
             return self._bytes(*estatico)
         if ruta in ("/banco", "/banco/"):
             return self._bytes(pagina(), "text/html; charset=utf-8")
+        if ruta in ("/contrato", "/contrato/"):
+            estatico = _estatico(APP, "contract.html")
+            if not estatico:
+                return self._bytes(b"falta app/contract.html", "text/plain", 500)
+            return self._bytes(*estatico)
         if ruta in ("/demo", "/demo/"):
             estatico = _estatico(LAB / "demo", "index.html")
             if not estatico:

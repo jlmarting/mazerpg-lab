@@ -82,6 +82,7 @@
   /* En modo objeto no hay rig: el maniquí y los nudos no tienen nada que
      posar ni marcar, así que se retiran en vez de quedarse mintiendo. */
   body.modo-objeto #mani-panel{ display:none !important; }
+  body.modo-objeto #panel-quien{ display:none !important; }
   body.modo-objeto #panel-mov,
   body.modo-objeto #panel-equipo,
   body.modo-objeto #panel-comb{ display:none !important; }
@@ -136,7 +137,7 @@
     </div>
     <div class="zoom-ext"><span>cerca</span><span>cuerpo entero</span></div>
   </div>
-  <div class="panel">
+  <div class="panel" id="panel-quien">
     <h2>Quién</h2>
     <div class="row" id="quien">
       <button data-q="todos">todos</button>
@@ -1505,14 +1506,14 @@ function verticeBajoRaton(px, py, tol){
 
 function medirMarca(){
   const d = camera.position.distanceTo(controls.target);
-  VERT.radioMarca = Math.min(0.06, Math.max(0.005, d * 0.011));
+  VERT.radioMarca = Math.min(0.025, Math.max(0.0025, d * 0.005));
   return VERT.radioMarca;
 }
 
 function crearMarca(mundo){
   if (!VERT.grupo) { VERT.grupo = new THREE.Group(); VERT.grupo.name = 'vertices'; scene.add(VERT.grupo); }
-  if (!VERT._geo) VERT._geo = new THREE.SphereGeometry(1, 14, 10);
-  if (!VERT._mat) VERT._mat = new THREE.MeshBasicMaterial({ color:0xffc14d, depthTest:false,
+  if (!VERT._geo) VERT._geo = new THREE.SphereGeometry(1, 10, 8);
+  if (!VERT._mat) VERT._mat = new THREE.MeshBasicMaterial({ color:0x39ff14, depthTest:false,
                                                             depthWrite:false, transparent:true, opacity:1 });
   medirMarca();
   const m = new THREE.Mesh(VERT._geo, VERT._mat);
@@ -3059,6 +3060,12 @@ function loop() {
     for (const g of gente) { g.estado = 'attacking'; g.atk = window.__atk; g.update(0); }
   }
   actualizarNudos();          // los pivotes se releen del grupo cada fotograma
+  // Marcas de vértices: verde fósforo; en edición parpadean para distinguir
+  // el objetivo del gizmo sin agrandar el punto.
+  if (VERT._mat) {
+    const t = performance.now() / 1000;
+    VERT._mat.opacity = EDIT.on ? 0.30 + 0.70 * (0.5 + 0.5 * Math.sin(t * 8)) : 1;
+  }
   controls.update();
   renderer.render(scene, camera);
   if (++frames % 20 === 0) {

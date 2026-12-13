@@ -32,7 +32,7 @@ python3 taller.py test      # contrato + JS + runtime
 python3 taller.py serve     # http://localhost:8801
 ```
 
-Pestañas: **Estudio** (`/banco`), **Objetos** (`/banco?modo=objetos`: pieza suelta, inspección/edición de vértices y parche) y **Runtime** (`/demo/runtime.html`). `python3 taller.py demo` abre la misma app en Runtime (`:8802/?tab=runtime`).
+Pestañas: **Estudio** (`/banco`), **Objetos** (`/banco?modo=objetos`: pieza suelta, inspección/edición de vértices y parche), **Runtime** (`/demo/runtime.html`) y **Contrato** (`/contrato`: JSON legible, no el crudo del navegador). `python3 taller.py demo` abre la misma app en Runtime (`:8802/?tab=runtime`).
 
 ## `taller.py`
 
@@ -63,7 +63,7 @@ Pestañas: **Estudio** (`/banco`), **Objetos** (`/banco?modo=objetos`: pieza sue
 | `exportar.py` | bundle, validación, `gltf-transform`, checksums |
 | `dist/personajes/0.1.0/` | bundle versionado (GLB + contrato + `SHA256SUMS`) |
 | `demo/` | carga simple del bundle y demo con el runtime |
-| `app/` | app unificada: shell de pestañas (Estudio, Objetos, Runtime) |
+| `app/` | app unificada: shell de pestañas (Estudio, Objetos, Runtime, Contrato) |
 | `GRUPOS.md` | mapeo GLB → rig (fuente canónica en `runtime/`) |
 | `TOOLCHAIN.md` | `forma`, Node, licencias y versiones |
 

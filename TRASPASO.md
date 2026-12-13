@@ -15,7 +15,7 @@ Compañeros: `RONDAS.md` (tabla generada desde git, `python3 rondas.py`) y
 | Consumidor actual | `/home/jl/Proyectos/html/mazerpg`, rama **`experimental/personajes-3d`** (archivada en `origin`; `main` sigue en 2D). |
 | Contrato | `contrato/personajes.json` (genérico, inglés); el perfil de clases vive en el consumidor. |
 | Bundle | `dist/personajes/0.1.0/` (GLB + contrato + `SHA256SUMS`). |
-| App unificada | `python3 taller.py serve` → http://localhost:8801 (`/banco`, `/banco?modo=objetos`, `/demo/runtime.html`, `/api/contract`) |
+| App unificada | `python3 taller.py serve` → http://localhost:8801 (`/banco`, `/banco?modo=objetos`, `/demo/runtime.html`, `/contrato`) |
 | Atajo demo | `python3 taller.py demo` → misma app en `:8802/?tab=runtime` |
 | Generador | `python3 taller.py forge` → `.forma` → `.glb` + `.joints.json` |
 | Runtime | `runtime/dist/personajes-runtime.js` + `.d.ts`; el consumidor vendoriza. |
