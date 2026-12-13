@@ -12,12 +12,15 @@ import subprocess
 import sys
 import time
 
+import os
+
 from spike import pieza, tabla
 from spike.pedir import pedir
 
 SPIKE = pathlib.Path(__file__).resolve().parent
 LAB = SPIKE.parent
-OUT = SPIKE / "out"
+OUT = tabla.OUT
+PREFIJO = os.environ.get("SPIKE_PREFIJO", "")
 CAMPOS = {
     "cuerpo": ("hombros", "cadera", "cintura", "pecho", "cuello", "mandibula", "cabeza", "talle"),
     "estilo": ("rotula", "tapa", "cabeza", "cuello", "muslo", "brazo"),
@@ -40,7 +43,10 @@ personaje no cuenta.
 
 
 def prompt() -> str:
-    return (SPIKE / "brief.md").read_text() + TAREA
+    """Brief común + (opcional) anexo de perillas, para sondas."""
+    extra = os.environ.get("SPIKE_BRIEF_EXTRA")
+    anexo = ("\n\n" + pathlib.Path(extra).read_text()) if extra else ""
+    return (SPIKE / "brief.md").read_text() + anexo + TAREA
 
 
 def _json_de(texto: str) -> dict:
@@ -94,11 +100,11 @@ def correr(n: int = 3) -> list[dict]:
     for i in range(1, n + 1):
         t0 = time.monotonic()
         resp = pedir(prompt(), "a", i)
-        salida = OUT / f"a{i}"
+        salida = OUT / f"{PREFIJO}a{i}"
         try:
             spec = _perillas(_json_de(resp["texto"]))
             forma = _forjar(spec, salida)
-            medida = pieza.evaluar(forma, f"a{i}")
+            medida = pieza.evaluar(forma, f"{PREFIJO}a{i}")
         except Exception as exc:  # noqa: BLE001
             medida = {"valido": False, "error": f"{type(exc).__name__}: {exc}"}
         filas.append(tabla.fila("a", i, resp, medida, time.monotonic() - t0))

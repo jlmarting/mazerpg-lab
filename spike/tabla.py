@@ -2,10 +2,11 @@
 from __future__ import annotations
 
 import json
+import os
 import pathlib
 
 SPIKE = pathlib.Path(__file__).resolve().parent
-OUT = SPIKE / "out"
+OUT = SPIKE / os.environ.get("SPIKE_OUT", "out-cloud" if os.environ.get("SPIKE_BACKEND") == "cloud" else "out")
 CABECERA = f"{'#':>2} {'tok':>6} {'s_gen':>7} {'s_tot':>7} {'ok':>3} {'vol':>8} {'ratio':>6} {'Δsize%':>7} {'IoU_f':>6} {'IoU_t':>6} {'wt':>5} {'g':>2} {'grp':>4}"
 
 

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>¿Puede un LLM modelar el torso? — análisis del taller de personajes 3D</title>
+<title>¿Puede un LLM modelar el torso? Dos modelos, doce intentos y las mallas para juzgarlo</title>
 <style>
   :root{
     --paper:#fbfaf7; --card:#fff; --ink:#1f2933; --muted:#5b6773;
@@ -69,14 +69,6 @@
   figure.diagram svg{display:block;margin:0 auto;max-width:100%;height:auto}
   figcaption{font-size:13px;color:var(--muted);margin-top:10px;padding-top:10px;border-top:1px dashed var(--line)}
   figcaption b{color:var(--ink)}
-  .ev{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin-top:16px}
-  .ev figure{margin:0;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:10px}
-  .ev img{width:100%;height:auto;display:block;border-radius:4px}
-  .ev figcaption{margin-top:8px;padding-top:8px;font-size:12.5px}
-  .cand{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
-  .cand-h{font-size:12px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);font-weight:700}
-  .cand-v{font-size:20px;font-weight:700;line-height:1.2;margin:2px 0}
-  .cand-m{font-size:12.5px;color:var(--muted)}
   .chart{margin-top:18px}
   .chart svg{width:100%;height:auto;display:block}
   .chart-cap{font-size:12.5px;color:var(--muted);margin:6px 0 0}
@@ -110,17 +102,17 @@
 
 <header class="hero">
   <p class="kicker">Análisis · Taller de personajes 3D · 13 de diciembre de 2026</p>
-  <h1>¿Puede un LLM modelar el torso? Tres vías, nueve intentos y las mallas para juzgarlo</h1>
-  <p class="lead">Un modelo local de 4 mil millones de parámetros (<code>qwen3:4b</code>) intentó reproducir la misma pieza de tres formas. Las mallas, las medidas y las superposiciones de silueta que vienen abajo dicen qué funcionó, qué no y por qué. Al final hay una recomendación y la condición que la tumbaría.</p>
+  <h1>¿Puede un LLM modelar el torso? Dos modelos, doce intentos y las mallas para juzgarlo</h1>
+  <p class="lead">Un modelo pequeño local y otro grande en la nube intentaron reproducir la misma pieza de tres formas. Cambiar de modelo mejoró mucho una vía, no movió las otras dos, y una última prueba —darle al modelo el mapa de qué mueve cada perilla— cerró el círculo. Todo está abajo, con las mallas y las superposiciones para que no haya que creerme nada.</p>
   <div class="meta">
     <span>Análisis · acepta o refuta</span>
-    <span>lectura 8 min</span>
-    <span>evidencia: 3 brazos × 3 intentos + 1 bucle</span>
+    <span>lectura 9 min</span>
+    <span>evidencia: 2 modelos × 3 vías + 3 bucles</span>
     <span>sin red · se abre con doble clic</span>
   </div>
   <div class="gate">
-    <p><b>Habilita:</b> decidir el editor de objetos del taller (formulario de perillas con preview) y el contrato de herramientas del agente.</p>
-    <p><b>No decide:</b> si un modelo mayor lo lograría, ni si conviene mudar la receta; esas dos quedan declaradas como incógnitas al final.</p>
+    <p><b>Habilita:</b> decidir el editor de objetos del taller (formulario de perillas documentado) y el contrato de herramientas del agente.</p>
+    <p><b>No decide:</b> qué modelo contratar para el agente ni el coste mensual; eso depende de uso y queda fuera.</p>
   </div>
 </header>
 
@@ -131,10 +123,11 @@
   <a href="#referencia">3 · La pieza</a>
   <a href="#perillas">4 · Perillas</a>
   <a href="#bucle">5 · Bucle</a>
-  <a href="#lenguaje">6 · Lenguaje</a>
-  <a href="#matriz">7 · Matriz</a>
-  <a href="#objeciones">8 · Objeciones</a>
-  <a href="#reco">9 · Recomendación</a>
+  <a href="#modelo">6 · El modelo importa</a>
+  <a href="#lenguaje">7 · Lenguaje</a>
+  <a href="#matriz">8 · Matriz</a>
+  <a href="#objeciones">9 · Objeciones</a>
+  <a href="#reco">10 · Recomendación</a>
   <a href="#glosario">Glosario</a>
 </nav>
 
@@ -163,23 +156,24 @@
 
 <section id="tesis">
   <h2><span class="n">1</span>Tesis</h2>
-  <p class="h2sub">Dos frases, para quien no vaya a leer más.</p>
+  <p class="h2sub">Tres frases, para quien no vaya a leer más.</p>
   <div class="gate" style="background:var(--amber-soft);border-color:var(--amber)">
-    <p><b>La receta se queda en <code>forja.py</code>.</b> Ninguno de los seis intentos de escribir Sculta-Pipe produjo una sola malla compilable; las perillas sí producen mallas válidas, pero ninguna se acerca al criterio de forma y volumen.</p>
-    <p><b>Y el bucle de medida no es la solución por sí solo:</b> rescata un arranque malísimo y hunde uno bueno. Para un agente hace falta memoria del mejor candidato y rechazo de regresiones; para un humano, un formulario que explique qué mueve cada perilla.</p>
+    <p><b>La receta se queda en <code>forja.py</code>.</b> Doce intentos de escribir Sculta-Pipe —seis con el modelo pequeño, seis con el grande— no produjeron <b>ni una</b> malla compilable. El lenguaje no se improvisa, ni con la gramática delante y el compilador a mano.</p>
+    <p><b>Las perillas sí, pero el modelo importa:</b> el pequeño llega a IoU 0,81 y confunde alturas con radios; el grande clava la silueta (0,987) y solo infla la profundidad un 38 %. Con un modelo grande, la pieza está a un retoque.</p>
+    <p><b>Y lo que falta no es tamaño, es mapa:</b> con una tabla de <em>qué mueve cada perilla</em>, el modelo grande recupera la pieza exacta en una corrección (282 tokens, IoU 1,000, volumen exacto). El bucle de medida sin ese mapa no hace nada: repite la misma respuesta.</p>
   </div>
 </section>
 
 <section id="metodo">
   <h2><span class="n">2</span>Método</h2>
-  <p class="h2sub">Lo mismo para las tres vías: mismo modelo, mismo enunciado, mismas medidas.</p>
+  <p class="h2sub">Lo mismo para todos: mismo enunciado, mismas medidas, mismas tres vías.</p>
   <div class="grid-3">
-    <div class="fact"><h3>Modelo</h3><div class="big">{{TOK_A}}<small> tokens de media</small></div>
-      <p><code>qwen3:4b</code> en local (ollama), temperatura 0,2, 3 intentos por vía. Los tokens incluyen el razonamiento del modelo: es coste real.</p></div>
+    <div class="fact"><h3>Modelos</h3><div class="big">2<small> modelos, 2 extremos</small></div>
+      <p><code>qwen3:4b</code> en local (4 mil millones, gratis) y <code>deepseek-v4.1-flash</code> en la nube (vía ollama.com, de pago por token). Tres intentos por vía y modelo.</p></div>
     <div class="fact"><h3>Medida</h3><div class="big">4<small> cifras por candidato</small></div>
-      <p>Volumen, caja envolvente (el tamaño en X, Y y Z), <b>IoU de silueta</b> (cuánto se solapa el contorno con el de la referencia) y <b>watertight</b> (que la malla sea cerrada, sin agujeros).</p></div>
+      <p>Volumen, caja envolvente, <b>IoU de silueta</b> (cuánto se solapa el contorno con el de la referencia) y <b>watertight</b> (malla cerrada, sin agujeros).</p></div>
     <div class="fact"><h3>Criterio</h3><div class="big">0,95<small> de IoU mínimo</small></div>
-      <p>Se fijó antes de medir: IoU ≥ 0,95 <b>y</b> volumen dentro del ±5 %. Dos condiciones, para que una pieza hueca o inflada no pase por parecerse de perfil.</p></div>
+      <p>Fijado antes de medir: IoU ≥ 0,95 <b>y</b> volumen dentro del ±5 %. Dos condiciones, para que una pieza hueca o inflada no pase por parecerse de perfil.</p></div>
   </div>
   <figure class="diagram">
     <svg viewBox="0 0 900 150" role="img" aria-label="Las tres vías del experimento">
@@ -205,14 +199,14 @@
         <line x1="165" y1="125" x2="215" y2="125" stroke="#5b6773" marker-end="url(#f)"/>
         <rect x="220" y="108" width="150" height="34" rx="5" fill="#fff" stroke="#d9d4ca"/>
         <text x="234" y="130" font-size="12.5">forma (compila)</text>
-        <text x="392" y="130" font-size="12" fill="#b91c1c">→ no compila (0 de 3)</text>
+        <text x="392" y="130" font-size="12" fill="#b91c1c">→ no compila (0 de 6)</text>
 
         <text x="560" y="98" font-size="11" fill="#5b6773">c) LENGUAJE + GRAMÁTICA + COMPILADOR</text>
         <rect x="560" y="108" width="150" height="34" rx="5" fill="#fbeaea" stroke="#b91c1c"/>
         <text x="574" y="130" font-size="12.5">modelo con ayuda</text>
         <line x1="715" y1="125" x2="760" y2="125" stroke="#5b6773" marker-end="url(#f)"/>
         <text x="766" y="122" font-size="12" fill="#b91c1c">no compila</text>
-        <text x="766" y="138" font-size="12" fill="#b91c1c">(0 de 3)</text>
+        <text x="766" y="138" font-size="12" fill="#b91c1c">(0 de 6)</text>
       </g>
     </svg>
     <figcaption><b>Las tres vías.</b> (a) el modelo solo elige números y la forja hace la geometría; (b) escribe la receta en el lenguaje del compilador sin ayuda; (c) la escribe con la gramática del lenguaje delante y el compilador como herramienta, hasta 3 intentos de corrección.</figcaption>
@@ -244,13 +238,12 @@
 </section>
 
 <section id="perillas">
-  <h2><span class="n">4</span>Vía (a): las perillas</h2>
-  <p class="h2sub">El modelo elige 14 números; la forja hace el resto. Es la única vía que produjo mallas.</p>
+  <h2><span class="n">4</span>Vía (a): las perillas · modelo pequeño</h2>
+  <p class="h2sub">El modelo local elige 14 números; la forja hace el resto.</p>
   <figure class="diagram" style="margin-top:0">
     <img src="{{TIRA_REF_A}}" alt="Referencia y los tres candidatos de perillas" style="width:100%;display:block">
-    <figcaption><b>De izquierda a derecha:</b> la referencia y los tres intentos del modelo. Los dos primeros salen anchísimos y planos; el tercero se parece de lejos, pero es demasiado redondo. La misma escala en los cuatro para que se pueda comparar.</figcaption>
+    <figcaption><b>De izquierda a derecha:</b> la referencia y los tres intentos del modelo local. Los dos primeros salen anchísimos y planos; el tercero se parece de lejos, pero es demasiado redondo.</figcaption>
   </figure>
-
   <p class="dim" style="margin-top:10px">Cada imagen se encuadra a sí misma: lo que hay que mirar es la <b>proporción</b>, no el tamaño. a1 y a2 son tiras anchísimas y planas; a3 ya tiene forma de torso.</p>
 
   <figure class="diagram">
@@ -264,23 +257,21 @@
       <figcaption><b>Referencia frente a a3</b> (el único con proporciones comparables). Gris: coincide; rojo: masa de la referencia que al candidato le falta (los costados); verde: lo que le sobra (el vuelo de los hombros).</figcaption>
     </figure>
     <div>
-      <p>Una nota sobre el método: los tres candidatos <b>son mallas válidas</b> —cerradas, sin agujeros, con el nombre y el grupo correctos—. El fallo no es de fabricación, es de <b>dirección</b>: el modelo mueve las perillas equivocadas.</p>
-      <p>Y hay un dato que descarta la excusa fácil: la referencia salió de <b>esas mismas 14 perillas</b>. El espacio de parámetros puede expresar el torso; lo que el modelo no sabe es qué número toca. Eso es exactamente lo que un formulario con una línea de texto por perilla arregla, y lo que un bucle de medida tendría que aprender a base de corregir.</p>
+      <p>Los tres candidatos <b>son mallas válidas</b> —cerradas, sin agujeros, con el nombre y el grupo correctos—. El fallo no es de fabricación, es de <b>dirección</b>: el modelo mueve las perillas equivocadas.</p>
+      <p>Y hay un dato que descarta la excusa fácil: la referencia salió de <b>esas mismas 14 perillas</b>. El espacio de parámetros puede expresar el torso; lo que el modelo no sabe es qué número toca.</p>
     </div>
   </div>
 
   <div class="chart">
     <p class="chart-cap"><b>IoU de silueta</b> (1,00 = idéntico; 0,95 es el umbral fijado antes de medir).</p>
     {{CHART_IOU}}
-    <p class="chart-cap"><b>Volumen respecto a la referencia</b> (1,00 = correcto). Los dos primeros intentos son 45 veces más voluminosos: es el error de leer las alturas como radios.</p>
+    <p class="chart-cap"><b>Volumen respecto a la referencia</b> (1,00 = correcto; escala logarítmica). Los dos primeros intentos son 45 veces más voluminosos: es el error de leer las alturas como radios.</p>
     {{CHART_RATIO}}
   </div>
-
-  <div class="quote"><b>Lo que se ve, en una frase:</b> el modelo sabe expresar la pieza con números (la forja siempre produce una malla cerrada), pero no sabe qué número mueve qué: dos de tres lecturas confundieron la columna de alturas con la de anchos y el tercero acertó la altura (8,95 exacto) y perdió la sección elíptica (10,10 × 8,80 frente a 7,24 × 4,92).</div>
 </section>
 
 <section id="bucle">
-  <h2><span class="n">5</span>¿Y si le devolvemos la medida?</h2>
+  <h2><span class="n">5</span>¿Y si le devolvemos la medida? · modelo pequeño</h2>
   <p class="h2sub">El modelo ve sus cifras y corrige, hasta 3 turnos. A veces funciona; a veces rompe lo que estaba bien.</p>
   <figure class="diagram" style="margin-top:0">
     <img src="{{TIRA_BUCLE}}" alt="Trayectoria del intento 2 del bucle" style="width:100%;display:block">
@@ -295,75 +286,136 @@
     <thead><tr><th>intento</th><th>tokens</th><th>tiempo</th><th>error por turno (menor es mejor)</th><th>mejora</th><th>¿cumple?</th></tr></thead>
     <tbody>{{FILAS_BUCLE}}</tbody>
   </table></div>
-  <p class="dim" style="margin-top:8px">Error = (1 − IoU) + |volumen − 1| + desvío de caja. El «—» es un turno cuya respuesta no se pudo medir. Mejora = cuánto bajó el error del mejor turno respecto al primero.</p>
-  <p class="dim" style="margin-top:6px"><b>Por qué el criterio exige dos condiciones:</b> uno de los turnos del bucle superó la IoU (0,977) con el volumen un 38 % por encima. Con solo la forma, se habría dado por buena una pieza inflada.</p>
+  <p class="dim" style="margin-top:8px">Error = (1 − IoU) + |volumen − 1| + desvío de caja. El «—» es un turno cuya respuesta no se pudo medir. <b>Por qué el criterio exige dos condiciones:</b> uno de los turnos superó la IoU (0,977) con el volumen un 38 % por encima; con solo la forma se habría dado por buena una pieza inflada.</p>
+</section>
+
+<section id="modelo">
+  <h2><span class="n">6</span>El modelo importa: mismo experimento, otro modelo</h2>
+  <p class="h2sub">El enunciado, la pieza y la medida no cambian. Solo cambia quién responde.</p>
+  <div class="tbl-wrap"><table>
+    <thead><tr><th>vía (a), 3 intentos</th><th>tokens/int.</th><th>tiempo/int.</th><th>mejor IoU</th><th>volumen</th><th>caja</th><th>lectura</th></tr></thead>
+    <tbody>{{FILAS_MODELO}}</tbody>
+  </table></div>
+
+  <figure class="diagram">
+    <img src="{{NUBE_TIRA}}" alt="Referencia, candidato en la nube a ciegas y con mapa" style="width:100%;display:block">
+    <figcaption><b>Tres piezas, vista frontal.</b> La de en medio es la del modelo grande a ciegas: de frente parece casi idéntica a la referencia. La de la derecha, con el mapa de perillas, es prácticamente la misma pieza.</figcaption>
+  </figure>
+
+  <div class="two" style="margin-top:18px">
+    <figure class="diagram" style="margin:0">
+      <img src="{{NUBE_TOP}}" alt="Superposición desde arriba: referencia frente a nube" style="width:100%;max-width:300px;display:block;margin:0 auto">
+      <figcaption><b>Desde arriba, la nube a ciegas.</b> Verde: profundidad de más. La vista frontal no la veía; el volumen sí (+41 %).</figcaption>
+    </figure>
+    <figure class="diagram" style="margin:0">
+      <img src="{{MAPA_TOP}}" alt="Superposición desde arriba: referencia frente a nube con mapa" style="width:100%;max-width:300px;display:block;margin:0 auto">
+      <figcaption><b>Desde arriba, con el mapa.</b> Un ribete rojo: un 8 % menos de volumen que la referencia, dentro de lo razonable. La pieza es la misma.</figcaption>
+    </figure>
+  </div>
+
+  <div class="quote"><b>El error del modelo grande, en una perilla:</b> puso <code>pecho: 3.40</code> donde la referencia tiene 2.46. <code>pecho</code> no es el ancho del pecho: es la <b>profundidad</b> del torso (su semieje Y). De frente no se nota; de lado, sí; en el volumen, un 41 %.</div>
+
+  <p style="margin-top:20px"><b>Y aquí está la prueba que faltaba.</b> El mismo modelo grande, con una tabla añadida al enunciado que dice qué mueve cada perilla (sacada del propio código de la forja: «<code>pecho</code>: radio Y, profundidad»), recupera la pieza <b>exacta</b> en una sola corrección:</p>
+
+  <div class="tbl-wrap"><table>
+    <thead><tr><th>bucle, 3 intentos</th><th>tokens</th><th>error por turno</th><th>¿cumple el criterio?</th></tr></thead>
+    <tbody>
+      {{FILAS_BUCLE_NUBE}}
+    </tbody>
+  </table></div>
+  <p class="dim" style="margin-top:6px">Esta tabla es el modelo grande <b>a ciegas</b>: error plano (0,80 en los tres turnos). Repite la misma respuesta porque no sabe qué perilla mover.</p>
+  <div class="tbl-wrap" style="margin-top:10px"><table>
+    <thead><tr><th>bucle con mapa</th><th>tokens</th><th>error por turno</th><th>¿cumple?</th></tr></thead>
+    <tbody>{{FILAS_BUCLE_MAPA}}</tbody>
+  </table></div>
+  <p class="dim" style="margin-top:6px">Y esta, el mismo modelo <b>con el mapa</b>: 0,158 → <b>0,000</b>: no es «se acerca», es la referencia exacta (misma silueta, mismo volumen, misma caja). 282 tokens y 4 segundos en total. Con el modelo pequeño y el mismo mapa, el bucle tampoco cierra:</p>
+  <div class="tbl-wrap" style="margin-top:10px"><table>
+    <thead><tr><th>bucle con mapa · modelo local</th><th>tokens</th><th>error por turno</th><th>¿cumple?</th></tr></thead>
+    <tbody>{{FILAS_BUCLE_LOCAL_MAPA}}</tbody>
+  </table></div>
+  <p class="dim" style="margin-top:6px">Su mejor turno llega a ∼0,25, partiendo de un turno 1 que ni siquiera se puede medir. Ni se acerca, y cuesta 24.000 tokens por intento. Conclusión honesta: <b>hacen falta las dos cosas</b> — un modelo capaz y el mapa.</p>
 </section>
 
 <section id="lenguaje">
-  <h2><span class="n">6</span>Vías (b) y (c): escribir el lenguaje</h2>
-  <p class="h2sub">Ni seis intentos, ni con la gramática delante y el compilador a mano.</p>
+  <h2><span class="n">7</span>Vías (b) y (c): escribir el lenguaje</h2>
+  <p class="h2sub">Doce intentos entre los dos modelos; ni uno compila.</p>
   <div class="two">
     <div>
-      <p><span class="p red">b · a mano</span> El modelo escribe la receta sin que nadie le diga qué primitivas existen. Resultado: <b>0 de 3</b>. Agota los 8.192 tokens antes de cerrar el código y usa palabras que el lenguaje no tiene.</p>
+      <p><span class="p red">b · a mano · modelo local</span> Escribe la receta sin que nadie le diga qué primitivas existen. <b>0 de 3</b>: agota los 8.192 tokens antes de cerrar el código.</p>
       {{CODIGO_B}}
       <p class="dim">Fragmento real del intento 1. <code>ellipse</code> no existe en Sculta-Pipe; tampoco <code>translate</code>, <code>sample</code>, <code>circle</code> ni <code>material</code>.</p>
+      <p><span class="p red">b · a mano · modelo grande</span> <b>0 de 3</b> y en 231 tokens: tampoco conoce el vocabulario.</p>
+      {{CODIGO_B_NUBE}}
+      <p class="dim">Fragmento real. <code>ring()</code> no existe; el anillo equivalente es una sección de <code>loft</code>.</p>
     </div>
     <div>
-      <p><span class="p red">c · con gramática y compilador</span> Se le da la gramática del lenguaje y una herramienta que compila y devuelve el error, hasta 3 turnos. Resultado: <b>0 de 3</b>, y con {{TOK_C}} tokens de media: el triple que sin ayuda.</p>
+      <p><span class="p red">c · con gramática y compilador · modelo local</span> Gramática del lenguaje y una herramienta que compila y devuelve el error, hasta 3 turnos. <b>0 de 3</b>, {{TOK_C}} tokens de media.</p>
       {{CODIGO_C}}
-      <p class="dim">Fragmento real del intento 2, último turno. Falla en todo lo demás: <code>union</code> no existe (la operación es <code>add()</code>), <code>translate</code> tampoco (el desplazamiento es <code>move</code>) y <code>pipe</code> no recibe la altura como tercer argumento. El turno anterior, sintácticamente más limpio, usaba <code>revolve</code>: un cuerpo circular para un torso elíptico.</p>
+      <p class="dim">Fragmento real del intento 2. <code>union</code> y <code>translate</code> no existen (<code>add()</code> y <code>move</code>); <code>pipe</code> no recibe la altura como tercer argumento.</p>
+      <p><span class="p red">c · con gramática y compilador · modelo grande</span> <b>0 de 3</b> en 3 turnos, pero el error ya es <b>de sintaxis fina</b>, no de concepto:</p>
+      {{CODIGO_C_NUBE}}
+      <p class="dim">Fragmento real. Es <code>loft</code> (la primitiva correcta) con argumento con nombre: <code>loft(sections = …)</code>. El compilador responde «unknown keyword»; en tres correcciones no sale de ahí.</p>
     </div>
   </div>
-  <div class="quote"><b>El hallazgo que más pesa:</b> el turno 2 del intento con ayuda era <b>sintácticamente plausible y semánticamente falso</b>. Una gramática impuesta habría arreglado la sintaxis, no la pieza. Por eso la incógnita que queda abierta (decodificación constreñida de verdad) no cambiaría la recomendación.</div>
+  <div class="quote"><b>El hallazgo que más pesa:</b> el modelo grande <b>sabe qué forma quiere y cómo se llama la primitiva</b>, y aun así no acierta la sintaxis exacta en tres correcciones. Una gramática impuesta al muestreo probablemente arreglaría eso; lo que no arregla es el coste: {{TOK_C}} tokens contra {{TOK_A}} de las perillas, para un resultado que ni siquiera compila.</div>
 </section>
 
 <section id="matriz">
-  <h2><span class="n">7</span>Matriz</h2>
+  <h2><span class="n">8</span>Matriz</h2>
   <p class="h2sub">Criterios con peso declarado; las celdas llevan dato, no adjetivo.</p>
   <div class="tbl-wrap"><table>
     <thead><tr><th>criterio (peso)</th><th>perillas</th><th>lenguaje a mano</th><th>lenguaje con ayuda</th></tr></thead>
     <tbody>
-      <tr class="hl"><td><b>Produce malla</b> (35 %)</td><td>3 de 3</td><td>0 de 3</td><td>0 de 3</td></tr>
-      <tr><td><b>Se acerca a la pieza</b> (30 %)</td><td>mejor IoU 0,81; volumen −6,5 %</td><td>—</td><td>—</td></tr>
-      <tr><td><b>Coste en tokens</b> (15 %)</td><td>{{TOK_A}}</td><td>{{TOK_B}} (truncado)</td><td>{{TOK_C}}</td></tr>
+      <tr class="hl"><td><b>Produce malla</b> (35 %)</td><td>6 de 6 (los dos modelos)</td><td>0 de 6</td><td>0 de 6</td></tr>
+      <tr><td><b>Se acerca a la pieza</b> (30 %)</td><td>IoU 0,81 (pequeño) · 0,987 (grande) · <b>1,000</b> (grande + mapa)</td><td>—</td><td>—</td></tr>
+      <tr><td><b>Coste en tokens</b> (15 %)</td><td>{{TOK_A}} · {{TOK_NUBE}} · {{TOK_MAPA}}</td><td>8.192 (truncado) · 231</td><td>{{TOK_C}} · 827</td></tr>
       <tr><td><b>Invariantes</b> (10 %)</td><td>nombre y grupo correctos; cerrada</td><td>—</td><td>—</td></tr>
-      <tr><td><b>Se puede enseñar a un humano</b> (10 %)</td><td>14 perillas con eje documentable</td><td>lenguaje de 40 primitivas</td><td>igual + gramática de 2,2 KB</td></tr>
+      <tr><td><b>Se puede enseñar</b> (10 %)</td><td>14 perillas, cada una con su eje</td><td>lenguaje de 40 primitivas</td><td>igual + gramática de 2,2 KB</td></tr>
     </tbody>
   </table></div>
-  <p class="dim" style="margin-top:10px">Ninguna vía gana por méritos propios; gana la única que no falla por completo. La matriz sirve para ver el margen: (a) tendría que subir 14 puntos de IoU; (b) y (c), pasar de cero.</p>
+  <p class="dim" style="margin-top:10px">La tabla de arriba ordena las <b>vías</b>. La de abajo, la <b>combinación modelo × documentación</b>, que es donde está la decisión:</p>
+  <div class="tbl-wrap" style="margin-top:10px"><table>
+    <thead><tr><th></th><th>sin mapa de perillas</th><th>con mapa de perillas</th></tr></thead>
+    <tbody>
+      <tr><td><b>modelo pequeño (local)</b></td><td>IoU 0,81 · bucle inestable (0/3)</td><td>no termina de responder (truncado) · bucle 0/3, error ∼0,25</td></tr>
+      <tr class="hl"><td><b>modelo grande (nube)</b></td><td>IoU 0,987, volumen +41 % · bucle inerte (0/3)</td><td><b>IoU 1,000, volumen exacto · bucle cierra en 1 corrección (3/3)</b></td></tr>
+    </tbody>
+  </table></div>
 </section>
 
 <section id="objeciones">
-  <h2><span class="n">8</span>Objeciones</h2>
+  <h2><span class="n">9</span>Objeciones</h2>
   <p class="h2sub">Las que me harían dudar a mí, no las fáciles.</p>
   <div class="grid-3">
-    <div class="fact"><h3>«Un modelo de 4B es juguete»</h3>
-      <p>Cierto, y por eso el informe no concluye que un modelo mayor no pueda. Lo que sí se puede afirmar: con 4B, el vocabulario del lenguaje no se improvisa, y el coste de intentarlo se triplica al darle herramientas.</p></div>
-    <div class="fact"><h3>«El enunciado les daba la geometría en tabla»</h3>
-      <p>Exacto, y eso favorecía a (b) y (c), que solo tenían que transcribir: aun así fallaron. A (a) le perjudicaba, porque debía invertir la relación perilla↔anillo. La asimetría está declarada y no se corrigió para no inventar un enunciado ambiguo.</p></div>
+    <div class="fact"><h3>«El mapa de perillas es soplar la respuesta»</h3>
+      <p>No: es <b>documentación</b>, y es exactamente lo que la interfaz va a mostrar. La conclusión no es «el modelo es bueno si le soplas la respuesta», sino «el agente necesita el mapa porque el nombre de la perilla no dice qué mueve».</p></div>
+    <div class="fact"><h3>«Le diste la geometría en tabla»</h3>
+      <p>Cierto, y favorecía a (b) y (c), que solo tenían que transcribir: aun así fallaron los doce intentos. A (a) le perjudicaba, porque debía invertir perilla↔anillo. La asimetría está declarada.</p></div>
     <div class="fact"><h3>«La gramática no estaba impuesta»</h3>
-      <p>Cierto: iba en el enunciado, no aplicada al muestreo (ollama no soporta gramáticas GBNF; llama.cpp no estaba instalado). Queda como incógnita. El turno 2 con ayuda compilaba de sintaxis y describía otra pieza: la gramática no lo habría salvado.</p></div>
-    <div class="fact"><h3>«El bucle estaba mal hecho»</h3>
-      <p>Era ingenuo a propósito: reenvía la última medida. Por eso el resultado no dice «el bucle no sirve», sino «el bucle ingenuo no basta»: con memoria del mejor y rechazo de regresiones hay señal (el intento 2 bajó el error un 99,6 %).</p></div>
+      <p>Cierto: iba en el enunciado, no aplicada al muestreo (ollama no soporta GBNF; llama.cpp no estaba instalado). Queda como incógnita, y con el modelo grande el error final ya era de sintaxis: ahí sí podría ayudar.</p></div>
+    <div class="fact"><h3>«Dos modelos no son una muestra»</h3>
+      <p>Es un contraste, no un censo. Sirve para lo que se buscaba: ver si el techo era el modelo. Lo era para las perillas; no para el lenguaje, donde ninguno de los dos compila.</p></div>
   </div>
 </section>
 
 <section id="reco">
-  <h2><span class="n">9</span>Recomendación</h2>
+  <h2><span class="n">10</span>Recomendación</h2>
   <p class="h2sub">Una, no un menú. Y la condición que la invalidaría.</p>
   <div class="gate">
-    <p><b>Mantener la receta en <code>forja.py</code></b> y construir el editor como <b>formulario de las perillas con preview</b> (la forja tarda 64 ms y el compilador ~90 ms: regenerar es barato), dejando Sculta como motor de vistas y validación, no como lenguaje de autoría.</p>
-    <p><b>Para el agente:</b> el contrato expone perillas, medida y captura, con memoria del mejor candidato y rechazo de turnos que empeoran.</p>
-    <p><b>Qué la invalidaría:</b> que un modelo con decodificación constreñida de verdad (gramática impuesta al muestreo) y un contexto mayor produzca una fuente que compile y pase el criterio en un experimento equivalente. Si aparece ese resultado, la recomendación cambia en la parte de autoría, no en la del editor humano.</p>
+    <p><b>La receta se queda en <code>forja.py</code></b>: el lenguaje de modelado no se improvisa, con ningún modelo de los probados.</p>
+    <p><b>El editor es un formulario de perillas con preview</b> (la forja tarda 64 ms, el compilador ~90 ms) y, sobre todo, <b>con el eje de cada perilla escrito al lado</b>: sin eso, ni un humano nuevo ni un agente aciertan. Sculta queda como motor de vistas y validación.</p>
+    <p><b>El agente usa perillas + medida + mapa</b>, con memoria del mejor candidato y rechazo de turnos que empeoran; y se elige un modelo de la clase del grande, no del pequeño: la diferencia medida es 0,81 → 1,000 de IoU.</p>
+    <p><b>Qué la invalidaría:</b> que con gramática impuesta al muestreo (y un modelo grande) el lenguaje compile y pase el criterio con menos coste que las perillas. Con los datos de hoy eso exigiría bajar de ~827 a muy pocos tokens y acertar la sintaxis en un turno.</p>
   </div>
   <div class="tbl-wrap" style="margin-top:18px"><table>
     <thead><tr><th>decisión</th><th>estado</th></tr></thead>
     <tbody>
       <tr><td>La receta se queda en <code>forja.py</code></td><td><span class="p hecho">decidido</span></td></tr>
       <tr><td>El cliente recibe solo el GLB cocinado (sin parches)</td><td><span class="p hecho">decidido</span> 2026-12-13</td></tr>
-      <tr><td>El editor es formulario + preview; primera tarea hecha (<code>parametros.py</code>)</td><td><span class="p b0">en curso</span></td></tr>
-      <tr><td>Bucle con guardas o documentar las perillas en el enunciado</td><td><span class="p na">pendiente del mando</span></td></tr>
-      <tr><td>Repetir con un modelo mayor y gramática impuesta</td><td><span class="p na">incógnita declarada</span></td></tr>
+      <tr><td>El editor documenta el eje de cada perilla</td><td><span class="p hecho">decidido</span> por esta medición</td></tr>
+      <tr><td>Editor: primera tarea hecha (<code>parametros.py</code>, con el mapa de perillas)</td><td><span class="p b0">en curso</span></td></tr>
+      <tr><td>Qué modelo usa el agente (clase grande, local o nube)</td><td><span class="p na">pendiente del mando</span></td></tr>
+      <tr><td>Repetir con gramática impuesta al muestreo</td><td><span class="p na">incógnita declarada</span></td></tr>
     </tbody>
   </table></div>
 </section>
@@ -373,12 +425,27 @@
   <p class="h2sub">Todo lo de arriba sale de estos comandos, en el repo del taller.</p>
   <pre>cd ~/mazerpg-lab
 python3 -m spike.test_pieza            # arnés de medida: 4 ok
-python3 -m spike.brazo_a --n 3         # vía (a), perillas
-python3 -m spike.brazo_b --n 3         # vía (b), lenguaje a mano
-python3 -m spike.brazo_c --n 3         # vía (c), gramática + compilador
-python3 -m spike.bucle --n 3 --turnos 3  # bucle de medida
+
+# modelo local (qwen3:4b)
+python3 -m spike.brazo_a --n 3
+python3 -m spike.brazo_b --n 3
+python3 -m spike.brazo_c --n 3
+python3 -m spike.bucle --n 3 --turnos 3
+
+# modelo en la nube (deepseek-v4.1-flash, clave de OpenCode)
+export SPIKE_BACKEND=cloud SPIKE_OUT=out-cloud SPIKE_PREFIJO=d-
+python3 -m spike.brazo_a --n 3
+python3 -m spike.brazo_b --n 3
+python3 -m spike.brazo_c --n 3
+python3 -m spike.bucle --n 3 --turnos 3
+
+# sonda: el mismo experimento con el mapa de perillas en el enunciado
+export SPIKE_BRIEF_EXTRA=spike/anexo-perillas.md SPIKE_OUT=out-cloud-sonda SPIKE_PREFIJO=s-
+python3 -m spike.brazo_a --n 3
+python3 -m spike.bucle --n 3 --turnos 3
+
 python3 -m spike.informe_visual --salida /tmp/informe.html</pre>
-  <p class="dim">Los artefactos (respuestas crudas, fuentes candidatas, PNG) quedan en <code>spike/out/</code>. Informes técnicos: <code>spike/informe.md</code> y <code>spike/informe-bucle.md</code>. Rondas cerradas: <code>historico/rondas/20261213b-…</code> y <code>20261213c-…</code>.</p>
+  <p class="dim">Los artefactos quedan en <code>spike/out/</code>, <code>spike/out-cloud/</code>, <code>spike/out-cloud-sonda/</code> y <code>spike/out-sonda/</code>. Informes técnicos: <code>spike/informe.md</code> y <code>spike/informe-bucle.md</code>. El coste de las corridas en la nube fue de unos 6.000 tokens en total.</p>
 </section>
 
 <section id="glosario">
@@ -389,6 +456,7 @@ python3 -m spike.informe_visual --salida /tmp/informe.html</pre>
     <dt>Sculta-Pipe</dt><dd>El lenguaje de la receta: primitivas (<code>loft</code>, <code>revolve</code>, <code>box</code>) y operadores (<code>move</code>, <code>mat</code>, <code>group</code>) encadenados con <code>|</code>.</dd>
     <dt>loft</dt><dd>Primitiva que tiende una piel entre anillos. Cada anillo es una sección horizontal con su altura y su lista de puntos.</dd>
     <dt>Perillas</dt><dd>Los 14 números de <code>params.json</code> que la forja traduce a geometría. De ellos, tres (<code>talle</code>, <code>muslo</code>, <code>brazo</code>) están inertes: la forja los acepta y no los usa.</dd>
+    <dt>Mapa de perillas</dt><dd>La tabla que dice qué mueve cada perilla y en qué eje (radio X, radio Y, altura, multiplicador). Sale de leer el código de la forja; es lo que la interfaz tiene que enseñar.</dd>
     <dt>GLB</dt><dd>Formato binario de malla. Es lo que consume el juego.</dd>
     <dt>watertight</dt><dd>Malla cerrada: sin agujeros ni bordes sueltos. Requisito para medir volumen y, en la práctica, para entregar.</dd>
     <dt>genus</dt><dd>Número de «asas» de la malla. Un torso debe tener 0.</dd>
@@ -398,14 +466,15 @@ python3 -m spike.informe_visual --salida /tmp/informe.html</pre>
     <dt>GBNF</dt><dd>Formato de gramática que puede forzar a un modelo a generar solo sintaxis válida. Aquí se pasó como texto, no se impuso al muestreo.</dd>
     <dt>MCP</dt><dd>Protocolo con el que un modelo llama herramientas (aquí <code>eval</code>: «compila esto y dime si está bien»).</dd>
     <dt>tokens</dt><dd>Unidades de texto que genera el modelo. Se cuentan con el dato del servidor (<code>eval_count</code>), no con una estimación.</dd>
-    <dt>bucle de medida</dt><dd>Devolver al modelo las cifras de lo que acaba de producir para que corrija. El intento 2 de la sección 5 es un bucle que funcionó; el intento 1, uno que empeoró.</dd>
+    <dt>bucle de medida</dt><dd>Devolver al modelo las cifras de lo que acaba de producir para que corrija. Con el modelo grande y el mapa, cierra en una corrección; sin el mapa, repite la misma respuesta.</dd>
+    <dt>sonda</dt><dd>Variante declarada del experimento que cambia una sola condición (aquí, añadir el mapa de perillas al enunciado). Sus resultados no se mezclan con los del protocolo principal.</dd>
   </dl>
-  <p class="dim" style="margin-top:22px">Todas las cifras de este informe se midieron el 13 de diciembre de 2026 sobre los commits <code>caab521</code>, <code>a0563f8</code>, <code>4c4b367</code> (spike) y <code>6416fc7</code>, <code>036e597</code> (bucle).</p>
+  <p class="dim" style="margin-top:22px">Cifras medidas el 13 de diciembre de 2026 sobre los commits <code>caab521</code>, <code>a0563f8</code>, <code>4c4b367</code> (spike local), <code>6416fc7</code>, <code>036e597</code> (bucle local) y la tanda en la nube de ese mismo día.</p>
 </section>
 
 <footer class="end">
-  <p><b>Un solo cierre:</b> aceptar o refutar la recomendación de la sección 9. Si la refutas, la pregunta concreta es «¿qué dato te falta?» — la lista de incógnitas está en la sección 9.</p>
-  <p>Generado por <code>spike/informe_visual.py</code>; imágenes y cifras salen de <code>spike/out/</code>. Sin red: todas las imágenes viajan dentro del fichero.</p>
+  <p><b>Un solo cierre:</b> aceptar o refutar la recomendación de la sección 10. Si la refutas, la pregunta concreta es «¿qué dato te falta?» — las incógnitas están en esa misma sección.</p>
+  <p>Generado por <code>spike/informe_visual.py</code>; imágenes y cifras salen de <code>spike/out*/</code>. Sin red: todas las imágenes viajan dentro del fichero.</p>
 </footer>
 
 </div>

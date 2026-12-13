@@ -4,6 +4,8 @@
 **Pregunta:** ¿puede un LLM local reproducir el `torso` de `hm.forma` escribiendo Sculta-Pipe con fidelidad y coste suficientes como para mudar la receta del Python al lenguaje?
 **Propuestas afectadas:** `20261213a` (loop de modelado agéntico) y `20261213b` (editor de parámetros).
 
+> **Ampliación (mismo día):** este informe mide el protocolo con el modelo local. Repetido con `deepseek-v4.1-flash` en la nube y con un mapa de perillas en el enunciado, el resultado cambia en dos puntos: ver `spike/informe-nube.md`. La conclusión sobre el lenguaje (0/12 compilables) no cambia.
+
 ---
 
 ## Veredicto

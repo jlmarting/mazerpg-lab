@@ -17,16 +17,29 @@ Notas de campo (ruling 8 del plan):
 from __future__ import annotations
 
 import json
+import os
 import pathlib
 import time
 import urllib.error
 import urllib.request
 
 SPIKE = pathlib.Path(__file__).resolve().parent
-OUT = SPIKE / "out"
-URL = "http://localhost:11434/api/chat"
-MODELO = "qwen3:4b"
-OPCIONES = {"temperature": 0.2, "num_predict": 8192, "num_ctx": 16384}
+
+# Backend por entorno: `local` (ollama en localhost) o `cloud` (ollama.com con la
+# clave que OpenCode ya guarda). Los artefactos de cada backend no se mezclan.
+BACKEND = os.environ.get("SPIKE_BACKEND", "local")
+OUT = SPIKE / os.environ.get("SPIKE_OUT", "out-cloud" if BACKEND == "cloud" else "out")
+URL = "https://ollama.com/api/chat" if BACKEND == "cloud" else "http://localhost:11434/api/chat"
+MODELO = os.environ.get("SPIKE_MODELO",
+                        "deepseek-v4.1-flash:1017" if BACKEND == "cloud" else "qwen3:4b")
+OPCIONES = {"temperature": 0.2, "num_predict": 8192}
+if BACKEND != "cloud":
+    OPCIONES["num_ctx"] = 16384
+
+
+def _clave_cloud() -> str:
+    ruta = pathlib.Path.home() / ".local/share/opencode/auth.json"
+    return json.loads(ruta.read_text())["ollama-cloud"]["key"]
 
 
 def limpiar(texto: str) -> str:
@@ -52,9 +65,10 @@ def pedir(
         "options": opciones or OPCIONES,
     }
     t0 = time.monotonic()
-    req = urllib.request.Request(
-        URL, data=json.dumps(cuerpo).encode(), headers={"Content-Type": "application/json"}
-    )
+    cabeceras = {"Content-Type": "application/json"}
+    if BACKEND == "cloud":
+        cabeceras["Authorization"] = f"Bearer {_clave_cloud()}"
+    req = urllib.request.Request(URL, data=json.dumps(cuerpo).encode(), headers=cabeceras)
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:
             crudo = json.loads(r.read())

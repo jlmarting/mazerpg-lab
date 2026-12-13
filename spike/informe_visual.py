@@ -25,6 +25,9 @@ from spike import pieza
 
 SPIKE = pathlib.Path(__file__).resolve().parent
 OUT = SPIKE / "out"
+NUBE = SPIKE / "out-cloud"
+SONDA = SPIKE / "out-cloud-sonda"
+SONDA_LOCAL = SPIKE / "out-sonda"
 
 REF = dict(vol=190.137, size=[7.24, 4.92, 8.95], iou=1.0)
 VERDE, ROJO, GRIS, FONDO = (58, 143, 90), (208, 74, 58), (74, 74, 74), (255, 255, 255)
@@ -37,26 +40,37 @@ def _png_bytes(im: Image.Image) -> str:
     return "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()
 
 
-def _cargar(nombre: str, escala: int) -> Image.Image:
-    im = Image.open(OUT / nombre).convert("RGB")
+def _cargar(ruta, escala: int) -> Image.Image:
+    p = pathlib.Path(ruta)
+    if not p.is_absolute() and not p.exists():
+        p = OUT / p
+    im = Image.open(p).convert("RGB")
     return im.resize((escala, escala), Image.LANCZOS)
 
 
-def superponer(ref: str, cand: str, escala: int) -> Image.Image:
-    """Siluetas alineadas por altura: rojo = solo referencia, verde = solo candidato."""
+def superponer(ref: str, cand: str, escala: int, eje: str = "alto") -> Image.Image:
+    """Siluetas alineadas: rojo = solo referencia, verde = solo candidato.
+
+    `eje="alto"` para la vista frontal; `eje="ancho"` para la superior (donde la
+    profundidad es justo lo que difiere y normalizarla escondería el error).
+    """
     mr = pieza.mascara(ref)
     mc = pieza.mascara(cand)
     cr = pieza._recorte(mr)
     cc = pieza._recorte(mc)
     if cr is None or cc is None:
         return Image.new("RGB", (escala, escala), FONDO)
-    s = cr.height / cc.height
-    cc = cc.resize((max(1, round(cc.width * s)), cr.height), Image.NEAREST)
-    w, h = max(cr.width, cc.width), cr.height
+    if eje == "ancho":
+        s = cr.width / cc.width
+        cc = cc.resize((cr.width, max(1, round(cc.height * s))), Image.NEAREST)
+    else:
+        s = cr.height / cc.height
+        cc = cc.resize((max(1, round(cc.width * s)), cr.height), Image.NEAREST)
+    w, h = max(cr.width, cc.width), max(cr.height, cc.height)
     a = Image.new("L", (w, h), 0)
-    a.paste(cr, ((w - cr.width) // 2, 0))
+    a.paste(cr, ((w - cr.width) // 2, (h - cr.height) // 2))
     b = Image.new("L", (w, h), 0)
-    b.paste(cc, ((w - cc.width) // 2, 0))
+    b.paste(cc, ((w - cc.width) // 2, (h - cc.height) // 2))
     out = Image.new("RGB", (w, h), FONDO)
     op = out.load()
     pa, pb = a.load(), b.load()
@@ -89,8 +103,8 @@ def tira(nombres: list[str], escala: int, etiquetas: list[str] | None = None) ->
 
 
 # ------------------------------------------------------------------ datos
-def cargar(nombre: str) -> list[dict]:
-    ruta = OUT / f"{nombre}.json"
+def cargar(nombre: str, carpeta: pathlib.Path | None = None) -> list[dict]:
+    ruta = (carpeta or OUT) / f"{nombre}.json"
     return json.loads(ruta.read_text()) if ruta.exists() else []
 
 
@@ -176,6 +190,11 @@ def tarjeta_medida(titulo: str, fila: dict | None, iou: float | None = None) -> 
 # ------------------------------------------------------------------ HTML
 def html(escala: int) -> str:
     a, b, c, bucle = cargar("a"), cargar("b"), cargar("c"), cargar("bucle")
+    na, nb, nc = cargar("a", NUBE), cargar("b", NUBE), cargar("c", NUBE)
+    nbu = cargar("bucle", NUBE)
+    sa = cargar("a", SONDA)
+    sbu = cargar("bucle", SONDA)
+    lbu = cargar("bucle", SONDA_LOCAL)
     img: dict[str, str] = {}
 
     img["ref"] = _png_bytes(_cargar("ref-front.png", escala))
@@ -194,6 +213,13 @@ def html(escala: int) -> str:
     img["tira_regresion"] = _png_bytes(tira(
         ["buc1t1-front.png", "buc1t3-front.png"], 200, ["turno 1 (bueno)", "turno 3 (roto)"]))
 
+    # --- modelo en la nube: misma pieza, distinto error
+    img["nube_tira"] = _png_bytes(tira(
+        [OUT / "ref-front.png", NUBE / "d-a1-front.png", SONDA / "s-a1-front.png"], 220,
+        ["referencia", "nube, a ciegas", "nube + mapa"]))
+    img["nube_top"] = _png_bytes(superponer(OUT / "ref-top.png", NUBE / "d-a1-top.png", escala, eje="ancho"))
+    img["mapa_top"] = _png_bytes(superponer(OUT / "ref-top.png", SONDA / "s-a1-top.png", escala, eje="ancho"))
+
     med_a = barras([(f"a{i['intento']}", i["iou_front"]) for i in a if i.get("valido")],
                    lo=0.0, hi=1.0, marca=0.95, fmt="{:.3f}", ticks=(0.5,))
     med_ratio = barras([(f"a{i['intento']}", i["ratio_vol"]) for i in a if i.get("valido")],
@@ -209,6 +235,39 @@ def html(escala: int) -> str:
                 f"<td class='num'>{f['segundos_total']:.0f} s</td><td class='num'>{tray}</td>"
                 f"<td class='num'>{f['mejora_pct'] if f['mejora_pct'] is not None else 0:.1f} %</td>"
                 f"<td>{'sí' if f['cumple_criterio'] else '<b>no</b>'}</td></tr>")
+        return "".join(salida)
+
+    def filas_modelo() -> str:
+        def media(datos, campo):
+            return st.mean(f[campo] for f in datos) if datos else 0
+
+        filas = []
+        for etq, datos, nota in (
+            ("qwen3:4b local", a, "3/3 válidos; confunde alturas con radios"),
+            ("deepseek en la nube", na, "3/3 válidos; clava la silueta, infla la profundidad"),
+            ("deepseek + mapa de perillas", sa, "3/3 válidos; IoU 1,000, volumen −8 %"),
+        ):
+            if not datos:
+                continue
+            ok = [f for f in datos if f.get("valido")]
+            mejor = max(ok, key=lambda f: f["iou_front"]) if ok else None
+            iou = mejor["iou_front"] if mejor else 0
+            filas.append(
+                f"<tr><td><b>{etq}</b></td><td class='num'>{media(datos, 'eval_count'):.0f}</td>"
+                f"<td class='num'>{media(datos, 'segundos_total'):.1f} s</td>"
+                f"<td class='num'>{iou:.3f}</td>"
+                f"<td class='num'>{mejor['ratio_vol']:.2f}×</td>"
+                f"<td class='num'>{mejor['delta_size_pct']:.0f} %</td><td>{nota}</td></tr>")
+        return "".join(filas)
+
+    def filas_bucle_de(datos: list[dict]) -> str:
+        salida = []
+        for f in datos:
+            tray = " → ".join("—" if e is None else f"{e:.2f}" for e in f["trayectoria"])
+            salida.append(
+                f"<tr><td class='num'>{f['intento']}</td><td class='num'>{f['eval_count']}</td>"
+                f"<td class='num'>{tray}</td>"
+                f"<td>{'<b>sí</b>' if f['cumple_criterio'] else 'no'}</td></tr>")
         return "".join(salida)
 
     medio_a = st.mean(i["eval_count"] for i in a)
@@ -228,9 +287,15 @@ def html(escala: int) -> str:
     codigo_b = ""
     for f in sorted(OUT.glob("b1.forma")):
         codigo_b = bloque_codigo(f.read_text())
+    codigo_b_nube = ""
+    for f in sorted(NUBE.glob("b1.forma")):
+        codigo_b_nube = bloque_codigo(f.read_text())
     codigo_c = ""
     for f in sorted(OUT.glob("c2.forma")):
         codigo_c = bloque_codigo(f.read_text())
+    codigo_c_nube = ""
+    for f in sorted(NUBE.glob("c1.forma")):
+        codigo_c_nube = bloque_codigo(f.read_text())
 
     plantilla = pathlib.Path(__file__).resolve().parent / "informe_plantilla.html"
     doc = plantilla.read_text()
@@ -250,6 +315,17 @@ def html(escala: int) -> str:
         "{{TOK_C}}": f"{medio_c:.0f}",
         "{{CODIGO_B}}": codigo_b,
         "{{CODIGO_C}}": codigo_c,
+        "{{CODIGO_B_NUBE}}": codigo_b_nube,
+        "{{CODIGO_C_NUBE}}": codigo_c_nube,
+        "{{NUBE_TIRA}}": img["nube_tira"],
+        "{{NUBE_TOP}}": img["nube_top"],
+        "{{MAPA_TOP}}": img["mapa_top"],
+        "{{FILAS_MODELO}}": filas_modelo(),
+        "{{FILAS_BUCLE_NUBE}}": filas_bucle_de(nbu),
+        "{{FILAS_BUCLE_MAPA}}": filas_bucle_de(sbu),
+        "{{FILAS_BUCLE_LOCAL_MAPA}}": filas_bucle_de(lbu),
+        "{{TOK_NUBE}}": f"{st.mean(f['eval_count'] for f in na):.0f}" if na else "—",
+        "{{TOK_MAPA}}": f"{st.mean(f['eval_count'] for f in sa):.0f}" if sa else "—",
     }
     for k, v in datos.items():
         doc = doc.replace(k, v)

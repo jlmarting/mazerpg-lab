@@ -16,6 +16,7 @@ Decisiones de medida (rulings del plan, `20261213b`):
 from __future__ import annotations
 
 import json
+import os
 import pathlib
 import re
 import subprocess
@@ -25,6 +26,7 @@ from PIL import Image
 
 SPIKE = pathlib.Path(__file__).resolve().parent
 LAB = SPIKE.parent
+OUT_DIR = SPIKE / os.environ.get("SPIKE_OUT", "out-cloud" if os.environ.get("SPIKE_BACKEND") == "cloud" else "out")
 REF = SPIKE / "ref" / "torso.forma"
 REF_VOL = 190.137
 REF_SIZE = [7.24, 4.92, 8.95]
@@ -208,7 +210,7 @@ def extraer(nombre: str, fuente: str | pathlib.Path | None = None) -> str:
 
 
 def _png_ref(view: str) -> pathlib.Path:
-    out = SPIKE / "out" / f"ref-{view}.png"
+    out = OUT_DIR / f"ref-{view}.png"
     if not out.exists():
         render(REF, out, view=view)
     return out
@@ -227,7 +229,7 @@ def evaluar(ruta: str | pathlib.Path, etiqueta: str | None = None) -> dict:
         texto = extraer("torso", ruta)
     except KeyError as exc:
         return {"fuente": str(ruta), "valido": False, "error": str(exc)}
-    out = SPIKE / "out"
+    out = OUT_DIR
     out.mkdir(parents=True, exist_ok=True)
     forma = out / f"{etiqueta}-torso.forma"
     forma.write_text(texto)

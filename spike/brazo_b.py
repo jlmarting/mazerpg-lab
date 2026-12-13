@@ -9,11 +9,14 @@ import pathlib
 import sys
 import time
 
+import os
+
 from spike import pieza, tabla
 from spike.pedir import bloque_codigo, pedir
 
 SPIKE = pathlib.Path(__file__).resolve().parent
-OUT = SPIKE / "out"
+OUT = tabla.OUT
+PREFIJO = os.environ.get("SPIKE_PREFIJO", "")
 
 TAREA = """
 
@@ -43,7 +46,7 @@ def correr(n: int = 3) -> list[dict]:
         forma.parent.mkdir(parents=True, exist_ok=True)
         forma.write_text(codigo)
         try:
-            medida = pieza.evaluar(forma, f"b{i}")
+            medida = pieza.evaluar(forma, f"{PREFIJO}b{i}")
         except Exception as exc:  # noqa: BLE001
             medida = {"valido": False, "error": f"{type(exc).__name__}: {exc}"}
         filas.append(tabla.fila("b", i, resp, medida, time.monotonic() - t0))

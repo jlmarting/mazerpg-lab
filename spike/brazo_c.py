@@ -11,13 +11,16 @@ import subprocess
 import sys
 import time
 
+import os
+
 from spike import pieza, tabla
 from spike.mcp import MCP
 from spike.pedir import bloque_codigo, pedir
 
 SPIKE = pathlib.Path(__file__).resolve().parent
 LAB = SPIKE.parent
-OUT = SPIKE / "out"
+OUT = tabla.OUT
+PREFIJO = os.environ.get("SPIKE_PREFIJO", "")
 TURNOS = 3
 
 
@@ -65,7 +68,7 @@ def correr_un_intento(intento: int, turnos: int = TURNOS, gram: str | None = Non
     usados = 0
     informe = ""
     for turno in range(1, turnos + 1):
-        resp = pedir(texto, f"c{intento}", turno)
+        resp = pedir(texto, f"{PREFIJO}c{intento}", turno)
         tokens += resp["eval_count"] or 0
         segundos_gen += resp["segundos"] or 0.0
         codigo = bloque_codigo(resp["texto"])
@@ -87,7 +90,7 @@ def correr_un_intento(intento: int, turnos: int = TURNOS, gram: str | None = Non
     forma = OUT / f"c{intento}.forma"
     forma.parent.mkdir(parents=True, exist_ok=True)
     forma.write_text(codigo)
-    medida = pieza.evaluar(forma, f"c{intento}") if valido else {
+    medida = pieza.evaluar(forma, f"{PREFIJO}c{intento}") if valido else {
         "valido": False,
         "error": "no compiló en %d turno(s): %s" % (usados, informe.strip().splitlines()[0][:120]),
     }
