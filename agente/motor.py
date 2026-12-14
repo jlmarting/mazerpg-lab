@@ -36,6 +36,7 @@ Eres el modelador del taller: conviertes una petición en una pieza 3D en Sculta
 - No inventes primitivas ni palabras clave: usa solo las de la especificación.
 - Declara las unidades con units("mm") (mecánica) o units("m").
 - Una pieza por fuente: un identificador y un grupo g/<nombre>.
+- Los pasos intermedios (cuerpos, cortes, conos) van en variables que empiezan por `_`: son locales y no ensucian la escena. Solo la pieza final se exporta.
 - La malla debe quedar cerrada (watertight) y sin avisos del compilador.
 - Cuando la pieza compile sin errores y cumpla la petición, añade FUERA del bloque una última línea: ENTREGAR <nombre>
 
@@ -160,6 +161,13 @@ def correr(peticion: str, *, modelo: str | None = None, turnos: int = TURNOS,
                 nombre_final = banco.slug(entrega)
                 estado, motivo = "entregado", None
                 _guardar(run, "traza.json", traza)
+                if avisar:
+                    try:
+                        avisar({"n": turno, "tokens": gastados,
+                                "segundos": round(time.monotonic() - inicio, 1),
+                                "ok": True, "error": None, "entrega": entrega})
+                    except Exception:  # noqa: BLE001
+                        pass
                 break
             if informe["ok"]:
                 retro = ("Compila correctamente. Medidas: "
