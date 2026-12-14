@@ -65,7 +65,7 @@ def _sistema() -> str:
     return _INSTRUCCIONES + banco.especificacion()
 
 
-def _nuevo_run() -> pathlib.Path:
+def nuevo_run() -> pathlib.Path:
     sello = time.strftime("%Y%m%d-%H%M%S")
     base = LAB / ".preview" / "agente" / sello
     sufijo = 1
@@ -100,7 +100,7 @@ def correr(peticion: str, *, modelo: str | None = None, turnos: int = TURNOS,
     if not (peticion or "").strip():
         raise ValueError("la petición está vacía")
     hablar = hablar or llm.hablar
-    run = pathlib.Path(run) if run else _nuevo_run()
+    run = pathlib.Path(run) if run else nuevo_run()
     run.mkdir(parents=True, exist_ok=True)
     h = banco.Herramientas(run)
     traza: list[dict] = []
@@ -132,7 +132,7 @@ def correr(peticion: str, *, modelo: str | None = None, turnos: int = TURNOS,
         entrada = {"n": turno, "tokens": int(respuesta.get("eval_count") or 0),
                    "segundos": respuesta.get("segundos"), "cortado": cortado,
                    "texto": texto[:4000], "codigo": codigo, "ok": None,
-                   "error": None, "entrega": None}
+                   "error": None, "entrega": None, "medidas": None}
         traza.append(entrada)
 
         if codigo is None:
@@ -154,6 +154,7 @@ def correr(peticion: str, *, modelo: str | None = None, turnos: int = TURNOS,
             informe = h.compilar(codigo)
             entrada["ok"] = informe["ok"]
             entrada["error"] = informe["error"]
+            entrada["medidas"] = informe["piezas"] if informe["ok"] else None
             if informe["ok"] and entrega:
                 entrada["entrega"] = entrega
                 nombre_final = banco.slug(entrega)

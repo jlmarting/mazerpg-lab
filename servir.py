@@ -23,6 +23,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from banco import FICHAS, ALTO_CUERPO
+from agente.trabajo import Ocupado, Trabajo
 
 LAB = Path(__file__).resolve().parent
 VIGILAR = ("*.glb", "*.joints.json", "*.tpl.html")
@@ -36,6 +37,7 @@ TOPE_PASO = 5.0                   # unidades del GLB (m): más que la pieza ente
 PIEZA_OK = re.compile(r"^[a-z0-9_]{1,40}$")
 # Preview del editor de parámetros: artefactos de trabajo, fuera de git.
 PREVIEW = LAB / ".preview"
+AGENTE = Trabajo()
 
 
 def _data_uri(png: Path) -> str:
@@ -340,7 +342,8 @@ class Handler(BaseHTTPRequestHandler):
         solo en poses.json / patches/ del laboratorio, y de ahí se exporta a
         mano. Nada entra sin permiso ni sin validar."""
         ruta = self.path.split("?")[0]
-        if ruta not in ("/poses", "/parche", "/api/params"):
+        if ruta not in ("/poses", "/parche", "/api/params", "/api/agente",
+                        "/api/agente/aprobar"):
             return self._bytes(b"no", "text/plain", 404)
         n = int(self.headers.get("Content-Length") or 0)
         if n > TOPE_CUERPO:
@@ -357,6 +360,33 @@ class Handler(BaseHTTPRequestHandler):
                 return self._bytes(b"no", "text/plain", 404)
             tipo = "model/gltf-binary" if f.suffix == ".glb" else "image/png"
             return self._bytes(f.read_bytes(), tipo)
+        if ruta == "/api/agente":
+            try:
+                ident = AGENTE.arrancar(
+                    str(nuevo.get("peticion") or ""), modelo=nuevo.get("modelo"),
+                    turnos=_entero(nuevo.get("turnos"), 1, 50),
+                    tokens=_entero(nuevo.get("tokens"), 1000, 500_000),
+                    segundos=_entero(nuevo.get("segundos"), 10, 3600))
+            except Ocupado as exc:
+                return self._bytes(json.dumps({"error": str(exc)}).encode(),
+                                   "application/json", 409)
+            except ValueError as exc:
+                return self._bytes(json.dumps({"error": str(exc)}).encode(),
+                                   "application/json", 400)
+            print(f"  agente: arranca {ident}")
+            return self._bytes(json.dumps({"id": ident}).encode(), "application/json", 202)
+        if ruta == "/api/agente/aprobar":
+            try:
+                res = AGENTE.aprobar(nuevo.get("nombre") or None)
+            except Ocupado as exc:
+                return self._bytes(json.dumps({"error": str(exc)}).encode(),
+                                   "application/json", 409)
+            except ValueError as exc:
+                return self._bytes(json.dumps({"error": str(exc)}).encode(),
+                                   "application/json", 400)
+            print(f"  agente: guardada {res['pieza']} en la biblioteca")
+            return self._bytes(json.dumps(res, ensure_ascii=False).encode(),
+                               "application/json")
         if ruta == "/api/params":
             import parametros
 
@@ -443,6 +473,11 @@ class Handler(BaseHTTPRequestHandler):
             if not estatico:
                 return self._bytes(b"falta app/contract.html", "text/plain", 500)
             return self._bytes(*estatico)
+        if ruta in ("/modelado", "/modelado/"):
+            estatico = _estatico(APP, "modelado.html")
+            if not estatico:
+                return self._bytes(b"falta app/modelado.html", "text/plain", 500)
+            return self._bytes(*estatico)
         if ruta in ("/demo", "/demo/"):
             estatico = _estatico(LAB / "demo", "index.html")
             if not estatico:
@@ -472,6 +507,17 @@ class Handler(BaseHTTPRequestHandler):
             if not f.is_file():
                 return self._bytes(b"no", "text/plain", 404)
             return self._bytes(f.read_bytes(), "application/json; charset=utf-8")
+        if ruta == "/api/agente":
+            return self._bytes(json.dumps(AGENTE.estado(), ensure_ascii=False).encode(),
+                               "application/json; charset=utf-8")
+        artefacto = re.fullmatch(
+            r"/preview/agente/([a-z0-9-]+)/([A-Za-z0-9._-]+\.(?:png|glb))", ruta)
+        if artefacto:
+            destino = (PREVIEW / "agente" / artefacto.group(1) / artefacto.group(2)).resolve()
+            if not destino.is_file() or PREVIEW.resolve() not in destino.parents:
+                return self._bytes(b"no", "text/plain", 404)
+            tipo = "model/gltf-binary" if destino.suffix == ".glb" else "image/png"
+            return self._bytes(destino.read_bytes(), tipo)
         if ruta.startswith("/demo/"):
             estatico = _estatico(LAB / "demo", ruta[6:])
             return self._bytes(*estatico) if estatico else self._bytes(b"no", "text/plain", 404)

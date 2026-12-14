@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Modelado — taller</title>
+<style>
+  :root{
+    --fondo:#0d1117; --panel:#111826; --borde:#263244; --texto:#dce6f5;
+    --tenue:#8ea1bd; --acento:#7fb3ff; --ok:#9be6a8; --mal:#ff9d9d;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--fondo);color:var(--texto);
+            font:14px/1.45 system-ui,-apple-system,Segoe UI,sans-serif}
+  main{display:grid;grid-template-columns:minmax(280px,380px) 1fr;grid-template-rows:auto 1fr;
+       gap:14px;padding:14px;height:100%}
+  .panel{background:var(--panel);border:1px solid var(--borde);border-radius:10px;padding:14px;
+         overflow:auto}
+  h1{font-size:15px;margin:0 0 4px}
+  h2{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--tenue);
+     margin:0 0 10px}
+  p.nota{color:var(--tenue);font-size:12px;margin:4px 0 12px}
+  textarea{width:100%;min-height:86px;resize:vertical;background:#0b1220;color:var(--texto);
+           border:1px solid var(--borde);border-radius:8px;padding:9px;font:inherit}
+  .fila{display:flex;gap:8px;align-items:flex-end;margin-top:10px;flex-wrap:wrap}
+  label{font-size:12px;color:var(--tenue);display:flex;flex-direction:column;gap:4px}
+  select,input[type=number]{background:#0b1220;color:var(--texto);border:1px solid var(--borde);
+           border-radius:7px;padding:7px;font:inherit}
+  input[type=number]{width:76px}
+  button{background:#1b2b44;color:var(--texto);border:1px solid #2d4467;border-radius:8px;
+         padding:9px 14px;font:inherit;cursor:pointer}
+  button:hover:not(:disabled){background:#24395b}
+  button:disabled{opacity:.45;cursor:default}
+  #mdl-estado{margin-top:12px;font-size:13px;min-height:20px}
+  #mdl-estado[data-tono="ok"]{color:var(--ok)}
+  #mdl-estado[data-tono="mal"]{color:var(--mal)}
+  #mdl-traza{margin:0;padding-left:18px;font-size:12.5px}
+  #mdl-traza li{margin-bottom:7px}
+  #mdl-traza code{color:#c8d6ea}
+  .vistas{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
+  .vistas figure{margin:0;background:#0b1220;border:1px solid var(--borde);border-radius:8px;
+                 padding:6px;text-align:center}
+  .vistas img{width:100%;height:auto;border-radius:6px;display:block}
+  .vistas figcaption{font-size:11px;color:var(--tenue);margin-top:4px;text-transform:uppercase}
+  table{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:10px}
+  th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--borde)}
+  th{color:var(--tenue);font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.04em}
+  .col-resultado{display:flex;flex-direction:column;gap:12px;min-height:0}
+  .col-resultado .panel{flex:1;min-height:0}
+  @media (max-width:820px){
+    main{grid-template-columns:1fr;grid-template-rows:auto auto auto;height:auto}
+  }
+</style>
+</head>
+<body>
+<main>
+  <section class="panel">
+    <h1>¿Qué pieza quieres?</h1>
+    <p class="nota">El agente escribe la geometría, el compilador la mide y le devuelve el error exacto
+      en cada turno. Nada entra en la biblioteca hasta que lo guardes tú.</p>
+    <textarea id="mdl-peticion" placeholder="Tuerca hexagonal M8, acero, unidades mm"></textarea>
+    <div class="fila">
+      <label>Modelo
+        <select id="mdl-modelo">
+          <option value="">nube (por defecto)</option>
+          <option value="qwen3:4b">local · qwen3:4b</option>
+        </select>
+      </label>
+      <label>Turnos <input id="mdl-turnos" type="number" value="10" min="1" max="30"></label>
+      <button id="mdl-generar">Generar</button>
+    </div>
+    <p id="mdl-estado"></p>
+  </section>
+
+  <section class="panel">
+    <h2>Traza del bucle</h2>
+    <ol id="mdl-traza"></ol>
+  </section>
+
+  <section class="panel col-resultado">
+    <h2>Resultado</h2>
+    <div id="mdl-vistas" class="vistas"></div>
+    <table id="mdl-medidas"></table>
+    <div class="fila">
+      <button id="mdl-guardar" disabled>Guardar en la biblioteca</button>
+    </div>
+  </section>
+</main>
+
+<script>
+// Modelado agéntico: petición → traza en vivo → aprobación del humano.
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const peticion = $('mdl-peticion'), modelo = $('mdl-modelo'), turnos = $('mdl-turnos');
+  const generar = $('mdl-generar'), estado = $('mdl-estado'), traza = $('mdl-traza');
+  const medidas = $('mdl-medidas'), vistas = $('mdl-vistas'), guardar = $('mdl-guardar');
+
+  function escribirEstado(texto, tono) {
+    estado.textContent = texto;
+    if (tono) estado.setAttribute('data-tono', tono);
+    else estado.removeAttribute('data-tono');
+  }
+
+  function pintarTraza(lista) {
+    traza.innerHTML = (lista || []).map((t) => {
+      const marca = t.entrega ? `entregado ${t.entrega}`
+        : t.ok ? 'compila'
+        : t.error ? String(t.error) : 'sin código';
+      const clase = t.ok ? 'ok' : 'mal';
+      return `<li><b>turno ${t.n}</b> · ${t.tokens || 0} tok · ` +
+             `<span style="color:${clase === 'ok' ? 'var(--ok)' : 'var(--mal)'}">${marca}</span>` +
+             (t.codigo ? `<br><code>${t.codigo.split('\n')[0].slice(0, 90)}</code>` : '') +
+             '</li>';
+    }).join('');
+  }
+
+  function pintarMedidas(dict) {
+    const piezas = Object.entries(dict || {});
+    if (!piezas.length) { medidas.innerHTML = ''; return; }
+    medidas.innerHTML = '<tr><th>pieza</th><th>volumen</th><th>caja</th><th>malla</th><th>genus</th></tr>' +
+      piezas.map(([nombre, p]) => {
+        const caja = (p.size || []).map((x) => Number(x).toFixed(2)).join(' × ');
+        const agua = p.watertight ? 'cerrada' : 'ABIERTA';
+        return `<tr><td>${nombre}</td><td>${Number(p.volumen || 0).toFixed(2)}</td>` +
+               `<td>${caja}</td><td style="color:${p.watertight ? 'var(--ok)' : 'var(--mal)'}">${agua}</td>` +
+               `<td>${p.genus ?? '—'}</td></tr>`;
+      }).join('');
+  }
+
+  function pintarVistas(dict) {
+    const entradas = Object.entries(dict || {});
+    vistas.innerHTML = entradas.map(([vista, url]) =>
+      `<figure><img src="${url}?v=${Date.now()}" alt="${vista}"><figcaption>${vista}</figcaption></figure>`
+    ).join('');
+  }
+
+  function pintar(datos) {
+    const etiquetas = {
+      corriendo: 'El agente está trabajando…',
+      entregado: 'Pieza entregada. Revísala y guárdala si te vale.',
+      agotado: 'Se agotó el presupuesto. Esto es lo último válido, sin entregar.',
+      error: `Se detuvo: ${datos.motivo || 'error'}`,
+      vacio: 'Escribe una petición y pulsa Generar.',
+    };
+    escribirEstado(etiquetas[datos.estado] || datos.estado,
+                   datos.estado === 'entregado' ? 'ok' : datos.estado === 'error' ? 'mal' : null);
+    pintarTraza(datos.traza);
+    pintarMedidas(datos.medidas);
+    pintarVistas(datos.vistas);
+    const guardable = (datos.estado === 'entregado' || datos.estado === 'agotado') && !!datos.glb;
+    guardar.disabled = !guardable;
+  }
+
+  async function sondear() {
+    const respuesta = await fetch('/api/agente');
+    const datos = await respuesta.json();
+    pintar(datos);
+    if (datos.estado === 'corriendo') {
+      setTimeout(sondear, 800);
+    } else {
+      generar.disabled = false;
+    }
+  }
+
+  generar.addEventListener('click', async () => {
+    if (!peticion.value.trim()) { escribirEstado('Escribe qué pieza quieres.', 'mal'); return; }
+    generar.disabled = true;
+    escribirEstado('Arrancando…');
+    const cuerpo = { peticion: peticion.value.trim(), turnos: Number(turnos.value) || 10 };
+    if (modelo.value) cuerpo.modelo = modelo.value;
+    const respuesta = await fetch('/api/agente', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(cuerpo),
+    });
+    if (respuesta.status === 409) {
+      escribirEstado('Ya hay una corrida en curso.', 'mal');
+      generar.disabled = false;
+      return;
+    }
+    if (!respuesta.ok) {
+      escribirEstado('No se pudo arrancar la corrida.', 'mal');
+      generar.disabled = false;
+      return;
+    }
+    sondear();
+  });
+
+  guardar.addEventListener('click', async () => {
+    guardar.disabled = true;
+    const respuesta = await fetch('/api/agente/aprobar', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({}),
+    });
+    const datos = await respuesta.json();
+    if (respuesta.ok) {
+      escribirEstado(`Guardada en la biblioteca: ${datos.pieza}`, 'ok');
+    } else {
+      escribirEstado(`No se pudo guardar: ${datos.error || respuesta.status}`, 'mal');
+    }
+  });
+
+  sondear();
+})();
+</script>
+</body>
+</html>

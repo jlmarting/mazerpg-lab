@@ -24,3 +24,8 @@ poses.json
 # Preview del editor de parámetros
 /.preview/
 /*.spec.json
+
+# Biblioteca de piezas modeladas por el bucle: fuente y vista se versionan;
+# el GLB se regenera como todos los de trabajo.
+/piezas/*.glb
+!/piezas/*-front.png
