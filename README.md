@@ -46,7 +46,8 @@ Pestañas: **Estudio** (`/banco`), **Objetos** (`/banco?modo=objetos`: pieza sue
 | `validate` | valida con `gltf-validator` los GLB de un bundle |
 | `measure` | mide proporciones y encaje con `medir.py` |
 | `test` | contrato + tests JS + tests del runtime |
-| `serve` | app unificada (Estudio, Runtime, Bundle, Items, Contrato) |
+| `agente` | bucle de modelado: petición → pieza en Sculta-Pipe → aprobación |
+| `serve` | app unificada (Estudio, Objetos, Parámetros, Modelado, Runtime, Contrato) |
 | `demo` | atajo: la misma app en la pestaña Runtime |
 
 ## Qué hay
@@ -67,7 +68,9 @@ Pestañas: **Estudio** (`/banco`), **Objetos** (`/banco?modo=objetos`: pieza sue
 | `dist/personajes/0.1.0/` | bundle versionado (GLB + contrato + `SHA256SUMS`) |
 | `demo/` | carga simple del bundle y demo con el runtime |
 | `parametros.py` | esquema de los 14 parámetros del cuerpo (eje, rango, descripción con su línea de `forja.py`) y preview medido |
-| `app/` | app unificada: shell de pestañas (Estudio, Objetos, **Parámetros**, Runtime, Contrato) |
+| `agente/` | bucle de modelado: cliente ollama, banco de trabajo, motor, biblioteca y trabajo en curso |
+| `piezas/` | biblioteca de piezas modeladas (fuente + vista versionadas; GLB regenerable) e `index.json` |
+| `app/` | app unificada: shell de pestañas (Estudio, Objetos, **Parámetros**, **Modelado**, Runtime, Contrato) |
 | `scripts/publicar.py` + `docs/` | sitio estático para GitHub Pages (generado, no editar) |
 | `GRUPOS.md` | mapeo GLB → rig (fuente canónica en `runtime/`) |
 | `TOOLCHAIN.md` | `forma`, Node, licencias y versiones |
@@ -92,6 +95,18 @@ Cada modelo tiene su fichero (`params.json` héroe, `params_hf.json` heroína, `
 (preview; con `guardar: true`, escribe y cuece). Tests: `scripts/test_parametros.py`,
 `scripts/test_parametros_http.py` y `scripts/test_parametros_ui.mjs`, todos dentro de
 `python3 taller.py test`.
+
+## Modelado agéntico
+
+`python3 taller.py agente --peticion "tuerca hexagonal M8, acero, unidades mm"` —o la pestaña **Modelado** de la app— pone un LLM a escribir la pieza en Sculta-Pipe: cada turno compila con `eval --json --strict`, recibe el informe medido o el error exacto con la línea, y corrige. Cuando escribe `ENTREGAR <nombre>` fuera del bloque y esa compilación es válida, el bucle cierra y **espera tu aprobación** para guardar en `piezas/`.
+
+- **Geometría nueva, no perillas.** Una pieza que no existe (una tuerca, un soporte) no tiene receta de la forja: el agente la escribe. Los humanoides siguen por parámetros en el editor.
+- **Protocolo de texto, no tool calling.** Medido: el modelo en la nube devolvía `tool_calls` 2 de cada 4 veces y con argumentos inventados; con bloque de código y el error del compilador, la tuerca salió en 3 turnos. El razonamiento (`thinking`) cuenta en el presupuesto: `num_predict=8192`.
+- **Guardas:** el último candidato válido no se pierde, no se entrega una malla inválida, tres respuestas sin bloque paran el bucle, y el presupuesto (10 turnos · 60.000 tokens · 600 s) manda.
+- **Aprobación humana:** el bucle escribe solo en `.preview/agente/<run>/`; `piezas/<nombre>.forma` y su entrada en `piezas/index.json` solo nacen al guardar. Los pasos intermedios van en variables `_` y no ensucian la escena.
+- **Modelo:** nube por defecto (`deepseek-v4.1-flash`, clave de OpenCode o `OLLAMA_API_KEY`); local con `AGENTE_BACKEND=local` (por defecto `qwen3:4b`). `AGENTE_MODELO` lo cambia.
+
+Corrida de referencia (2026-12-14): 3 turnos, 1.307 tokens → `piezas/tuerca-m8.forma`, 616,27 mm³, 15,01 × 13,0 × 6,5 mm, watertight, genus 1. Tests: `scripts/test_agente_llm.py`, `test_herramientas.py`, `test_agente.py`, `test_biblioteca.py`, `test_agente_http.py` y `test_modelado_ui.mjs`, todos dentro de `python3 taller.py test`.
 
 ## Contrato, bundle y consumidor
 

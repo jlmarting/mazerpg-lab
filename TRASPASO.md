@@ -15,7 +15,7 @@ Compañeros: `RONDAS.md` (tabla generada desde git, `python3 rondas.py`) y
 | Consumidor actual | `/home/jl/Proyectos/html/mazerpg`, rama **`experimental/personajes-3d`** (archivada en `origin`; `main` sigue en 2D). |
 | Contrato | `contrato/personajes.json` (genérico, inglés); el perfil de clases vive en el consumidor. |
 | Bundle | `dist/personajes/0.1.0/` (GLB + contrato + `SHA256SUMS`). |
-| App unificada | `python3 taller.py serve` → http://localhost:8801 (`/banco`, `/banco?modo=objetos`, `/demo/runtime.html`, `/contrato`) |
+| App unificada | `python3 taller.py serve` → http://localhost:8801 (`/banco`, `/banco?modo=objetos`, `/banco?modo=parametros`, `/modelado`, `/demo/runtime.html`, `/contrato`) |
 | Atajo demo | `python3 taller.py demo` → misma app en `:8802/?tab=runtime` |
 | Generador | `python3 taller.py forge` → `.forma` → `.glb` + `.joints.json` |
 | Compilador | **Sculta 0.4.6**, binario `forma` en esa release; upstream lo renombra a `sculta` y el taller acepta ambos (`SCULTA_BIN`/`FORMA_BIN`). Ver `TOOLCHAIN.md`. |
@@ -119,6 +119,16 @@ Dos experimentos seguidos, con artefactos y datos en `spike/` (no tocan bundle n
 - **Guardar y actualizar el modelo** parte del `params.json` completo (conserva `cara`: pelo, nariz, boca, ojos); el editor solo toca los 14 parámetros.
 - La vista del editor tiene **3D orbitable** (GLB del preview, sin equipo), tres orto vistas y medidas contra la referencia; el Estudio recoge el modelo guardado al recargar.
 
+## Modelado agéntico (2026-12-14)
+
+- **Qué es:** pedir una pieza en lenguaje natural («tuerca hexagonal M8») y que un LLM la escriba en **Sculta-Pipe**, la compile, la mida y corrija hasta entregarla. Es geometría **nueva**: una pieza que no existe no tiene receta de parametros de la que tirar. Los humanoides siguen por el editor de parámetros.
+- **Módulos:** `agente/llm.py` (ollama local/nube, `num_predict=8192`, `thinking` contado), `agente/herramientas.py` (especificación del binario, `eval --json --strict`, materialización GLB + 3 vistas, marcador `ENTREGAR`), `agente/motor.py` (bucle, guardas, presupuesto, traza), `agente/biblioteca.py` (aprobación a `piezas/`), `agente/trabajo.py` (hilo y estado para la app).
+- **Protocolo:** bloque de código + informe/error del compilador. **No** tool calling: medido, el modelo nublado llamaba 2/4 veces y con argumentos inventados. El razonamiento agota el presupuesto si `num_predict` es corto (contenido vacío).
+- **Guardas:** último candidato válido en `fuente.forma`, no se entrega malla inválida, tres respuestas sin bloque paran, presupuesto 10 turnos · 60.000 tokens · 600 s. Todo en `.preview/agente/<run>/` (traza, estado, informe, GLB, vistas).
+- **Aprobación:** `piezas/<nombre>.forma` + `<nombre>-front.png` + entrada en `piezas/index.json` solo al guardar (CLI `--si` o botón de la app). `piezas/` **no** es `items/`: los items son equipo con ranura y posición sobre el cuerpo.
+- **La lección de la primera corrida:** el modelo dejó los cuerpos intermedios como piezas de la escena; el render los enseñaba y el genus se sumaba. Se corrigió en el enunciado: los pasos intermedios van en variables `_` (Sculta las trata como locales y no las exporta). Segunda corrida: una sola pieza, genus 1.
+- **Evidencia:** `piezas/tuerca-m8.forma` (3 turnos, 1.307 tokens) mide 616,27 mm³, 15,01 × 13,0 × 6,5 mm, watertight, genus 1, 132 vértices. `python3 taller.py test` verde con las seis suites nuevas.
+
 ## Pendiente, con la decisión que hace falta
 
 | tema | qué falta | decisión abierta |
@@ -130,3 +140,5 @@ Dos experimentos seguidos, con artefactos y datos en `spike/` (no tocan bundle n
 | Zoom a primer plano | El objetivo está en la cadera: el mínimo deja al personaje al 75 % | ¿Subir `controls.target` al pecho? Cambia la órbita |
 | Esqueleto, minotauro, balrog | Regenerados con el eje 14,2, sin medir | — |
 | Rodilla sin tope articular | 6 rad de un tirón al arrastrar | El resolutor nuevo ya tiene tope; falta aplicarlo |
+| Bucle con modelo local | Solo hay corrida real con la nube; el 4B gasta ~20× tokens en el bucle de parámetros | ¿Vale el local para geometría o se queda como opción de laboratorio? |
+| Pieza como equipo | `piezas/` es pieza suelta; `items/` pide ranura, posición sobre el cuerpo y manifiesto | ¿Ranura genérica para objetos o integración a mano de cada pieza? |
