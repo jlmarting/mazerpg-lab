@@ -108,8 +108,10 @@ const fetchFalso = async (url, opts = {}) => {
 };
 
 const { doc, nodos } = montarDom();
+const cargados = [];
+const ventana = { __visor: { cargar: async (url) => { cargados.push(url); } } };
 const ejecutar = new Function('window', 'document', 'location', 'fetch', 'setTimeout', codigo);
-ejecutar({}, doc, { search: '' }, fetchFalso, (fn) => fn());
+ejecutar(ventana, doc, { search: '' }, fetchFalso, (fn) => fn());
 
 const esperar = () => new Promise((r) => setTimeout(r, 10));
 await esperar();
@@ -143,6 +145,12 @@ if ((el('mdl-vistas').innerHTML.match(/<img /g) || []).length !== 2) fallos.push
 
 if (el('mdl-guardar').disabled) fallos.push('Guardar sigue deshabilitado con pieza entregada');
 if (!/entregada/.test(el('mdl-estado').textContent)) fallos.push('el estado no anuncia la entrega');
+if (!cargados.includes('/preview/agente/run1/pieza.glb')) {
+  fallos.push(`el visor 3D no recibió el GLB: ${cargados.join(', ') || 'nada'}`);
+}
+if (ventana.__glbPendiente !== '/preview/agente/run1/pieza.glb') {
+  fallos.push(`no deja el GLB pendiente para el visor: ${ventana.__glbPendiente}`);
+}
 
 el('mdl-guardar').listeners.click[0]();
 await esperar();

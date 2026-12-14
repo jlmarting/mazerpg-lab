@@ -12,10 +12,14 @@
   *{box-sizing:border-box}
   html,body{margin:0;height:100%;background:var(--fondo);color:var(--texto);
             font:14px/1.45 system-ui,-apple-system,Segoe UI,sans-serif}
-  main{display:grid;grid-template-columns:minmax(280px,380px) 1fr;grid-template-rows:auto 1fr;
-       gap:14px;padding:14px;height:100%}
+  main{display:grid;grid-template-columns:minmax(280px,380px) 1fr;
+       grid-template-rows:auto minmax(0,1fr);gap:14px;padding:14px;height:100%}
   .panel{background:var(--panel);border:1px solid var(--borde);border-radius:10px;padding:14px;
-         overflow:auto}
+         overflow:auto;min-height:0;min-width:0}
+  .peticion{grid-column:1;grid-row:1}
+  .traza{grid-column:2;grid-row:1;max-height:42vh}
+  .resultado{grid-column:1;grid-row:2}
+  .visor{grid-column:2;grid-row:2;display:flex;flex-direction:column;overflow:hidden;position:relative}
   h1{font-size:15px;margin:0 0 4px}
   h2{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--tenue);
      margin:0 0 10px}
@@ -37,7 +41,7 @@
   #mdl-traza{margin:0;padding-left:18px;font-size:12.5px}
   #mdl-traza li{margin-bottom:7px}
   #mdl-traza code{color:#c8d6ea}
-  .vistas{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
+  .vistas{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
   .vistas figure{margin:0;background:#0b1220;border:1px solid var(--borde);border-radius:8px;
                  padding:6px;text-align:center}
   .vistas img{width:100%;height:auto;border-radius:6px;display:block}
@@ -45,16 +49,33 @@
   table{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:10px}
   th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--borde)}
   th{color:var(--tenue);font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.04em}
-  .col-resultado{display:flex;flex-direction:column;gap:12px;min-height:0}
-  .col-resultado .panel{flex:1;min-height:0}
+  .resultado{display:flex;flex-direction:column;gap:12px}
+  .visor #mdl-visor{flex:1;min-height:0;border-radius:8px;overflow:hidden;background:#0b1220}
+  .visor #mdl-visor canvas{display:block;width:100%;height:100%}
+  .visor .pista{position:absolute;right:22px;bottom:20px;font-size:11px;color:var(--tenue);
+                background:rgba(13,17,23,.72);border:1px solid var(--borde);border-radius:6px;
+                padding:4px 8px;pointer-events:none}
+  .visor .vacio{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+                color:var(--tenue);font-size:13px;text-align:center;padding:24px}
   @media (max-width:820px){
-    main{grid-template-columns:1fr;grid-template-rows:auto auto auto;height:auto}
+    main{grid-template-columns:1fr;grid-template-rows:auto auto auto 60vh;height:auto}
+    .peticion,.traza,.resultado,.visor{grid-column:1}
+    .peticion{grid-row:1}.traza{grid-row:2;max-height:none}
+    .resultado{grid-row:3}.visor{grid-row:4}
   }
 </style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "/node_modules/three/build/three.module.js",
+    "three/addons/": "/node_modules/three/examples/jsm/"
+  }
+}
+</script>
 </head>
 <body>
 <main>
-  <section class="panel">
+  <section class="panel peticion">
     <h1>¿Qué pieza quieres?</h1>
     <p class="nota">El agente escribe la geometría, el compilador la mide y le devuelve el error exacto
       en cada turno. Nada entra en la biblioteca hasta que lo guardes tú.</p>
@@ -72,18 +93,26 @@
     <p id="mdl-estado"></p>
   </section>
 
-  <section class="panel">
+  <section class="panel traza">
     <h2>Traza del bucle</h2>
     <ol id="mdl-traza"></ol>
   </section>
 
-  <section class="panel col-resultado">
+  <section class="panel resultado">
     <h2>Resultado</h2>
     <div id="mdl-vistas" class="vistas"></div>
     <table id="mdl-medidas"></table>
     <div class="fila">
       <button id="mdl-guardar" disabled>Guardar en la biblioteca</button>
     </div>
+  </section>
+
+  <section class="panel visor" aria-label="Vista 3D de la pieza">
+    <h2>La pieza en 3D</h2>
+    <div id="mdl-visor">
+      <p class="vacio" id="mdl-visor-nota">Genera una pieza para verla en 3D.</p>
+    </div>
+    <span class="pista">arrastra para girar · rueda para acercar</span>
   </section>
 </main>
 
@@ -147,7 +176,10 @@
     pintarTraza(datos.traza);
     pintarMedidas(datos.medidas);
     pintarVistas(datos.vistas);
-    const guardable = (datos.estado === 'entregado' || datos.estado === 'agotado') && !!datos.glb;
+    window.__glbPendiente = datos.glb || null;
+    if (datos.glb && window.__visor) {
+      window.__visor.cargar(datos.glb).catch(() => {});
+    }    const guardable = (datos.estado === 'entregado' || datos.estado === 'agotado') && !!datos.glb;
     guardar.disabled = !guardable;
   }
 
@@ -201,6 +233,169 @@
 
   sondear();
 })();
+</script>
+
+<script type="module">
+// Visor 3D: el GLB de la corrida, en escena propia (luces, entorno y rejilla).
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+const caja = document.getElementById('mdl-visor');
+const nota = document.getElementById('mdl-visor-nota');
+
+let escena, camara, render, controls, cargador, pieza = null, urlActual = null;
+let rejilla = null;
+
+try {
+  render = new THREE.WebGLRenderer({ antialias: true });
+  render.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  render.toneMapping = THREE.ACESFilmicToneMapping;
+  render.toneMappingExposure = 1.35;
+  caja.appendChild(render.domElement);
+
+  escena = new THREE.Scene();
+  escena.background = new THREE.Color(0x0b1220);
+
+  const pmrem = new THREE.PMREMGenerator(render);
+  escena.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+
+  escena.add(new THREE.HemisphereLight(0xffffff, 0x334055, 1.1));
+  const sol = new THREE.DirectionalLight(0xfff0d6, 2.1);
+  sol.position.set(3.5, 6, 4);
+  escena.add(sol);
+  const relleno = new THREE.DirectionalLight(0xbfd4ff, 0.9);
+  relleno.position.set(-4, 2.5, -3.5);
+  escena.add(relleno);
+  const contraluz = new THREE.DirectionalLight(0xffffff, 1.1);
+  contraluz.position.set(-1.5, 3.5, -5);
+  escena.add(contraluz);
+
+  camara = new THREE.PerspectiveCamera(38, 1, 0.01, 500);
+  camara.position.set(1.6, 1.2, 2.4);
+
+  controls = new OrbitControls(camara, render.domElement);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.08;
+  controls.minDistance = 0.4;
+  controls.maxDistance = 20;
+  controls.target.set(0, 0.8, 0);
+
+  cargador = new GLTFLoader();
+
+  const medir = () => {
+    const ancho = Math.max(caja.clientWidth, 1);
+    const alto = Math.max(caja.clientHeight, 1);
+    render.setSize(ancho, alto, false);
+    camara.aspect = ancho / alto;
+    camara.updateProjectionMatrix();
+  };
+  new ResizeObserver(medir).observe(caja);
+  medir();
+
+  const animar = () => {
+    requestAnimationFrame(animar);
+    controls.update();
+    render.render(escena, camara);
+  };
+  animar();
+} catch (error) {
+  console.warn('visor 3D no disponible:', error);
+  if (nota) nota.textContent = 'Este navegador no puede pintar 3D (WebGL); las vistas del compilador siguen arriba.';
+}
+
+function liberar(objeto) {
+  objeto.traverse((nodo) => {
+    if (nodo.geometry) nodo.geometry.dispose();
+    if (nodo.material) {
+      const materiales = Array.isArray(nodo.material) ? nodo.material : [nodo.material];
+      for (const material of materiales) {
+        for (const clave of Object.keys(material)) {
+          const valor = material[clave];
+          if (valor && valor.isTexture) valor.dispose();
+        }
+        material.dispose();
+      }
+    }
+  });
+}
+
+async function cargar(url) {
+  if (!render || !url || url === urlActual) return;
+  urlActual = url;
+  if (nota) nota.textContent = 'Cargando la malla…';
+  let gltf;
+  try {
+    gltf = await cargador.loadAsync(url);
+  } catch (error) {
+    console.warn('no se pudo cargar el GLB:', error);
+    urlActual = null;
+    if (nota) nota.textContent = 'No se pudo cargar la malla de esta corrida.';
+    return;
+  }
+  if (pieza) {
+    escena.remove(pieza);
+    liberar(pieza);
+  }
+  pieza = gltf.scene;
+
+  // El GLB viene en su escala (mm, forja…): se normaliza por la dimensión mayor
+  // y se apoya en la rejilla, para que quepa siempre.
+  const bruto = new THREE.Box3().setFromObject(pieza);
+  const tam = bruto.getSize(new THREE.Vector3());
+  const mayor = Math.max(tam.x, tam.y, tam.z) || 1;
+  const escala = 2 / mayor;
+  pieza.scale.setScalar(escala);
+
+  const cajaPieza = new THREE.Box3().setFromObject(pieza);
+  const centro = cajaPieza.getCenter(new THREE.Vector3());
+  const alto = cajaPieza.max.y - cajaPieza.min.y;
+  pieza.position.x -= centro.x;
+  pieza.position.z -= centro.z;
+  pieza.position.y -= cajaPieza.min.y;
+
+  escena.add(pieza);
+  // Los metales viven del entorno: sin esto, el acero queda negro por los lados.
+  pieza.traverse((nodo) => {
+    const materiales = Array.isArray(nodo.material) ? nodo.material : [nodo.material];
+    for (const material of materiales) {
+      if (material && 'envMapIntensity' in material) {
+        // Los metales viven del entorno; un dieléctrico no necesita ese empuje.
+        material.envMapIntensity = 1.2 + 6.0 * (material.metalness || 0);
+        material.needsUpdate = true;
+      }
+    }
+  });
+  if (rejilla) { escena.remove(rejilla); rejilla.geometry.dispose(); rejilla.material.dispose(); }
+  rejilla = new THREE.GridHelper(6, 24, 0x3d4f6c, 0x243248);
+  rejilla.position.y = 0;
+  escena.add(rejilla);
+
+  const esfera = new THREE.Box3().setFromObject(pieza).getBoundingSphere(new THREE.Sphere());
+  const radio = esfera.radius || 1;
+  const distancia = (radio / Math.sin(THREE.MathUtils.degToRad(camara.fov / 2))) * 1.15;
+  controls.target.set(0, alto / 2, 0);
+  camara.position.set(distancia * 0.55, alto / 2 + distancia * 0.38, distancia * 0.78);
+  camara.near = Math.max(radio / 500, 0.001);
+  camara.far = radio * 100;
+  camara.updateProjectionMatrix();
+  controls.minDistance = radio * 0.6;
+  controls.maxDistance = radio * 20;
+  controls.update();
+
+  if (nota) nota.remove();
+}
+
+window.__visor = { cargar, escena, camara, render };
+// Si al abrir la página ya hay una pieza entregada, se muestra sin esperar al sondeo.
+try {
+  const respuesta = await fetch('/api/agente');
+  const datos = await respuesta.json();
+  if (datos.glb) await cargar(datos.glb);
+} catch (error) {
+  console.warn('visor: no se pudo leer el estado inicial', error);
+}
 </script>
 </body>
 </html>
