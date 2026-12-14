@@ -55,5 +55,13 @@ consumidor para la vista mezclada; el taller no depende de esa ruta.
 | 13 22:23 | lab | `4418f1d` | test(parametros): cubre modelos y referencia propia; adapta la ida y vuelta |  |
 | 13 22:34 | lab | `653817c` | feat(app): editor de especie para los NPCs con overrides en npc/<tipo>.json |  |
 | 13 22:42 | lab | `8c65e69` | feat(app): particularidades de especie editables y bloques plegables |  |
+| 13 22:50 | lab | `9b2c2b0` | docs: registro de rondas regenerado |  |
+| 14 21:24 | lab | `f2e78dd` | feat(agente): cliente ollama local/nube con conteo de tokens y corte |  |
+| 14 21:24 | lab | `ed7388a` | feat(agente): compilar, medir y materializar piezas con el compilador real |  |
+| 14 21:25 | lab | `c4bbe02` | feat(agente): motor del bucle con guardas, presupuesto y traza |  |
+| 14 21:26 | lab | `91c9537` | feat(app): pestaña Modelado con traza en vivo y aprobación a la biblioteca |  |
+| 14 21:28 | lab | `0efd148` | feat(agente): biblioteca de piezas con aprobación y CLI taller agente |  |
+| 14 21:28 | lab | `f9cd8c4` | docs: bucle de modelado agéntico, protocolo y traspaso |  |
+| 14 21:28 | lab | `0a417e8` | feat(piezas): tuerca hexagonal M8 en la biblioteca (evidencia del bucle) |  |
 
-(45 taller, 0 consumidor) en los últimos 3 días.
+(53 taller, 0 consumidor) en los últimos 3 días.
