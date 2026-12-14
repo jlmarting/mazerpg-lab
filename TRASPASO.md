@@ -128,6 +128,8 @@ Dos experimentos seguidos, con artefactos y datos en `spike/` (no tocan bundle n
 - **Aprobación:** `piezas/<nombre>.forma` + `<nombre>-front.png` + entrada en `piezas/index.json` solo al guardar (CLI `--si` o botón de la app). `piezas/` **no** es `items/`: los items son equipo con ranura y posición sobre el cuerpo.
 - **La lección de la primera corrida:** el modelo dejó los cuerpos intermedios como piezas de la escena; el render los enseñaba y el genus se sumaba. Se corrigió en el enunciado: los pasos intermedios van en variables `_` (Sculta las trata como locales y no las exporta). Segunda corrida: una sola pieza, genus 1.
 - **Evidencia:** `piezas/tuerca-m8.forma` (3 turnos, 1.307 tokens) mide 616,27 mm³, 15,01 × 13,0 × 6,5 mm, watertight, genus 1, 132 vértices. `python3 taller.py test` verde con las seis suites nuevas.
+- **El enunciado lleva un ejemplo que compila** (2026-12-14, tras la primera espada): la traza gastó 4 de 6 turnos en sintaxis inventada (`//`, cabecera `g/espada`, `group` sin lista, `ñ`). Con un ejemplo mínimo en el enunciado y cuatro reglas (ASCII, `#`, grupo en línea aparte, `bevel` sin `segs`), la misma petición pasó de **6 turnos y 1.711 tokens a 1 turno y 433 tokens**. `test_prompt_con_ejemplo_valido` compila el ejemplo del enunciado: si se queda obsoleto, se pone rojo.
+- **Visor 3D en la pestaña** (2026-12-14): el cuadrante que estaba vacío pinta el GLB de la corrida (three.js, `GLTFLoader`, `OrbitControls`, entorno de sala); normaliza por la dimensión mayor, lo apoya en la rejilla y empuja el entorno según el metalness para que el acero no salga negro.
 
 ## Pendiente, con la decisión que hace falta
 
