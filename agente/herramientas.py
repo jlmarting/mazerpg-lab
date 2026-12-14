@@ -54,6 +54,27 @@ def slug(nombre: str) -> str:
     return plano[:40].strip("-") or "pieza"
 
 
+def a_ascii(codigo: str) -> tuple[str, int]:
+    """Quita tildes y eñes de la fuente: el compilador solo acepta ASCII.
+
+    Los acentos en identificadores (`_capó`) o en comentarios tiraban un turno
+    entero. Se translitera (ó → o, ñ → n) y se cuentan los cambios para decirlo
+    en el informe. No se toca nada más.
+    """
+    salida = []
+    cambiados = 0
+    for caracter in codigo:
+        if ord(caracter) < 128:
+            salida.append(caracter)
+            continue
+        plano = "".join(c for c in unicodedata.normalize("NFKD", caracter)
+                         if not unicodedata.combining(c))
+        plano = "".join(c for c in plano if ord(c) < 128)
+        salida.append(plano or "-")
+        cambiados += 1
+    return "".join(salida), cambiados
+
+
 class Herramientas:
     """Un directorio de trabajo por corrida; aquí viven los turnos y el candidato."""
 
@@ -66,6 +87,7 @@ class Herramientas:
 
     def compilar(self, codigo: str) -> dict:
         """Compila y mide. `ok` exige agua, sin avisos y devuelve el informe."""
+        codigo, acentos = a_ascii(codigo)
         self._turno += 1
         ruta = self.run / f"turno-{self._turno:02d}.forma"
         ruta.write_text(codigo, encoding="utf-8")
@@ -92,16 +114,21 @@ class Herramientas:
             for nombre, v in (informe.get("parts") or {}).items()
         }
         avisos = informe.get("warnings") or []
-        aviso = None if re.search(r"units\s*\(", codigo) else "la fuente no declara units(...)"
-        abiertas = [n for n, pz in piezas.items() if not pz["watertight"]]
         sueltas = [(n, pz["components"]) for n, pz in piezas.items() if pz["components"] > 1]
-        ok = bool(piezas) and not abiertas and not sueltas and not avisos
+        partes_aviso = []
+        if acentos:
+            partes_aviso.append(f"se quitaron {acentos} caracteres no ASCII de la fuente")
+        if not re.search(r"units\s*\(", codigo):
+            partes_aviso.append("la fuente no declara units(...)")
+        if sueltas:
+            partes_aviso.append("solidos separados: "
+                                + ", ".join(f"{n} ({c})" for n, c in sueltas))
+        aviso = "; ".join(partes_aviso) or None
+        abiertas = [n for n, pz in piezas.items() if not pz["watertight"]]
+        ok = bool(piezas) and not abiertas and not avisos
         error = None
         if abiertas:
             error = f"malla no watertight: {', '.join(abiertas)}"
-        elif sueltas:
-            error = ("pieza con varios solidos separados: "
-                     + ", ".join(f"{n} ({c})" for n, c in sueltas))
         elif avisos:
             error = f"avisos del compilador: {avisos[0]}"
         if ok:

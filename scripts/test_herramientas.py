@@ -61,9 +61,22 @@ def test_componentes_separados(tmp: pathlib.Path) -> None:
               '_b = box(10, 10, 10) | move(0, 0, 50)\n'
               'pieza = add(_a, _b) | group("g/pieza")\n')
     r = h.compilar(suelta)
-    assert r["ok"] is False, r
-    assert "separados" in r["error"], r["error"]
+    assert r["ok"] is True, r
+    assert "solidos separados" in (r["aviso"] or ""), r["aviso"]
     assert r["piezas"]["pieza"]["components"] == 2, r["piezas"]
+
+
+def test_acentos_se_normalizan(tmp: pathlib.Path) -> None:
+    h = H.Herramientas(tmp / "run")
+    fuente = ('units("mm")\n'
+              '# pieza con eñe y tilde\n'
+              '_capó = box(10, 10, 10)\n'
+              'pieza = _capó | group("g/pieza")\n')
+    r = h.compilar(fuente)
+    assert r["ok"] is True, r
+    assert "no ASCII" in (r["aviso"] or ""), r["aviso"]
+    assert "ó" not in h.candidato and "_capo" in h.candidato, h.candidato
+    assert "ñ" not in h.candidato
 
 
 def test_especificacion() -> None:

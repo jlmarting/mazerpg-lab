@@ -118,6 +118,22 @@ def test_prompt_con_ejemplo_valido(tmp: pathlib.Path) -> None:
     assert r["ok"] is True, r["error"]
 
 
+SUELTA = ('```pipe\nunits("mm")\n_a = box(10, 10, 10)\n'
+          '_b = box(10, 10, 10) | move(0, 0, 50)\npieza = add(_a, _b)\n```\nENTREGAR pieza\n')
+UNIDA = ('```pipe\nunits("mm")\n_a = box(10, 10, 10)\n'
+         '_b = box(10, 10, 10) | move(0, 0, 5)\npieza = add(_a, _b)\n```\nENTREGAR pieza\n')
+
+
+def test_entrega_con_solidos_sueltos(tmp: pathlib.Path) -> None:
+    hablar = guion({"texto": SUELTA}, {"texto": UNIDA})
+    r = motor.correr("una pieza", run=tmp / "run", hablar=hablar)
+    assert r.estado == "entregado", (r.estado, r.motivo)
+    assert r.traza[0]["entrega"] is None, r.traza[0]
+    assert "solidos" in (r.traza[0]["error"] or ""), r.traza[0]["error"]
+    assert r.traza[1]["entrega"] == "pieza", r.traza[1]
+    assert r.medidas["pieza"]["components"] == 1, r.medidas
+
+
 def main() -> int:
     with tempfile.TemporaryDirectory() as td:
         tmp = pathlib.Path(td)

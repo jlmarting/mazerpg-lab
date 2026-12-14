@@ -58,8 +58,8 @@ Eres el modelador del taller: conviertes una petición en una pieza 3D en Sculta
   ponerla de pie con `| rot(90,0,0)` (la Y pasa a Z).
 - La caja del informe es `[X, Y, Z]`: si una espada de 600 mide 600 en Y y 50 en Z,
   está tumbada.
-- Una pieza es un solo sólido: las partes del ensamblaje se solapan (no flotan).
-  Si el informe dice que hay varios sólidos separados, únelos con solape.
+- Las partes del ensamblaje se tocan o se solapan (no flotan). El informe dice cuántos
+  sólidos tiene cada parte; la que entregues (`ENTREGAR`) tiene que ser un solo sólido.
 
 Ejemplo mínimo completo (una tuerca hexagonal):
 
@@ -189,7 +189,16 @@ def correr(peticion: str, *, modelo: str | None = None, turnos: int = TURNOS,
             entrada["ok"] = informe["ok"]
             entrada["error"] = informe["error"]
             entrada["medidas"] = informe["piezas"] if informe["ok"] else None
-            if informe["ok"] and entrega:
+            entregada = (informe["piezas"].get(entrega)
+                         or informe["piezas"].get(banco.slug(entrega or ""))) if entrega else None
+            if informe["ok"] and entrega and entregada and entregada["components"] > 1:
+                entrada["error"] = (f"la pieza entregada tiene {entregada['components']} "
+                                    "solidos separados")
+                retro = (f"La pieza que entregas ({entrega}) tiene "
+                         f"{entregada['components']} sólidos separados. Las partes se tocan "
+                         "o se solapan; únelas y vuelve a entregar.\n"
+                         "Medidas: " + json.dumps(informe["piezas"], ensure_ascii=False))
+            elif informe["ok"] and entrega:
                 entrada["entrega"] = entrega
                 nombre_final = banco.slug(entrega)
                 estado, motivo = "entregado", None
@@ -202,7 +211,7 @@ def correr(peticion: str, *, modelo: str | None = None, turnos: int = TURNOS,
                     except Exception:  # noqa: BLE001
                         pass
                 break
-            if informe["ok"]:
+            elif informe["ok"]:
                 retro = ("Compila correctamente. Medidas: "
                          + json.dumps(informe["piezas"], ensure_ascii=False)
                          + (f"\nAviso: {informe['aviso']}" if informe["aviso"] else "")
