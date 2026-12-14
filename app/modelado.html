@@ -146,12 +146,14 @@
   function pintarMedidas(dict) {
     const piezas = Object.entries(dict || {});
     if (!piezas.length) { medidas.innerHTML = ''; return; }
-    medidas.innerHTML = '<tr><th>pieza</th><th>volumen</th><th>caja</th><th>malla</th><th>genus</th></tr>' +
+    medidas.innerHTML = '<tr><th>pieza</th><th>volumen</th><th>caja</th><th>malla</th><th>sólidos</th><th>genus</th></tr>' +
       piezas.map(([nombre, p]) => {
         const caja = (p.size || []).map((x) => Number(x).toFixed(2)).join(' × ');
         const agua = p.watertight ? 'cerrada' : 'ABIERTA';
+        const solidos = p.components ?? 1;
         return `<tr><td>${nombre}</td><td>${Number(p.volumen || 0).toFixed(2)}</td>` +
                `<td>${caja}</td><td style="color:${p.watertight ? 'var(--ok)' : 'var(--mal)'}">${agua}</td>` +
+               `<td style="color:${solidos > 1 ? 'var(--mal)' : 'inherit'}">${solidos}</td>` +
                `<td>${p.genus ?? '—'}</td></tr>`;
       }).join('');
   }

@@ -37,6 +37,7 @@ def test_tuerca_valida(tmp: pathlib.Path) -> None:
     assert r["ok"] is True, r
     p = r["piezas"]["tuerca"]
     assert p["watertight"] is True and p["genus"] == 1, p
+    assert p["components"] == 1, p
     assert abs(p["size"][0] - 15.01) < 0.05, p["size"]
     assert h.candidato is not None and h.medidas is not None
     assert (tmp / "run" / "fuente.forma").is_file()
@@ -51,6 +52,18 @@ def test_error_con_linea(tmp: pathlib.Path) -> None:
     # el candidato válido no se pierde
     assert h.candidato == TUERCA
     assert (tmp / "run" / "fuente.forma").read_text() == TUERCA
+
+
+def test_componentes_separados(tmp: pathlib.Path) -> None:
+    h = H.Herramientas(tmp / "run")
+    suelta = ('units("mm")\n'
+              '_a = box(10, 10, 10)\n'
+              '_b = box(10, 10, 10) | move(0, 0, 50)\n'
+              'pieza = add(_a, _b) | group("g/pieza")\n')
+    r = h.compilar(suelta)
+    assert r["ok"] is False, r
+    assert "separados" in r["error"], r["error"]
+    assert r["piezas"]["pieza"]["components"] == 2, r["piezas"]
 
 
 def test_especificacion() -> None:

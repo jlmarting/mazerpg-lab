@@ -87,16 +87,21 @@ class Herramientas:
                 "genus": int(v["genus"]),
                 "watertight": bool(v["watertight"]),
                 "verts": int(v["verts"]),
+                "components": int(v.get("components") or 1),
             }
             for nombre, v in (informe.get("parts") or {}).items()
         }
         avisos = informe.get("warnings") or []
         aviso = None if re.search(r"units\s*\(", codigo) else "la fuente no declara units(...)"
         abiertas = [n for n, pz in piezas.items() if not pz["watertight"]]
-        ok = bool(piezas) and not abiertas and not avisos
+        sueltas = [(n, pz["components"]) for n, pz in piezas.items() if pz["components"] > 1]
+        ok = bool(piezas) and not abiertas and not sueltas and not avisos
         error = None
         if abiertas:
             error = f"malla no watertight: {', '.join(abiertas)}"
+        elif sueltas:
+            error = ("pieza con varios solidos separados: "
+                     + ", ".join(f"{n} ({c})" for n, c in sueltas))
         elif avisos:
             error = f"avisos del compilador: {avisos[0]}"
         if ok:

@@ -51,6 +51,16 @@ Eres el modelador del taller: conviertes una petición en una pieza 3D en Sculta
   Los `_` no se pueden agrupar.
 - `bevel`: no pongas `segs` (equivale a 1); solo lo admite un prisma/rim.
 
+## Orientación y ensamblaje (el taller es Z arriba)
+
+- Z es arriba. Un objeto que se sostiene de pie (espada, poste, botella) lleva su
+  longitud en Z. `extrude2d` extruye en Z: perfila la silueta en XY y gírala para
+  ponerla de pie con `| rot(90,0,0)` (la Y pasa a Z).
+- La caja del informe es `[X, Y, Z]`: si una espada de 600 mide 600 en Y y 50 en Z,
+  está tumbada.
+- Una pieza es un solo sólido: las partes del ensamblaje se solapan (no flotan).
+  Si el informe dice que hay varios sólidos separados, únelos con solape.
+
 Ejemplo mínimo completo (una tuerca hexagonal):
 
 ```pipe
