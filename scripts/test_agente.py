@@ -106,6 +106,18 @@ def test_aviso_de_corte(tmp: pathlib.Path) -> None:
     assert "cortó" in hablar.llamadas[1][-1]["content"], hablar.llamadas[1][-1]["content"]
 
 
+def test_prompt_con_ejemplo_valido(tmp: pathlib.Path) -> None:
+    """El ejemplo del enunciado tiene que compilar: si no, el modelo copia un error."""
+    import re
+
+    from agente import herramientas as banco
+
+    bloque = re.search(r"```pipe\n(.*?)```", motor._INSTRUCCIONES, re.S)
+    assert bloque, "el enunciado no lleva ejemplo ejecutable"
+    r = banco.Herramientas(tmp / "prompt").compilar(bloque.group(1))
+    assert r["ok"] is True, r["error"]
+
+
 def main() -> int:
     with tempfile.TemporaryDirectory() as td:
         tmp = pathlib.Path(td)
