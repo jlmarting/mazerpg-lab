@@ -1,0 +1,14 @@
+units("mm")
+
+_af = 13.0
+_r  = _af / sqrt(3)
+_h  = 6.5
+_bore = 8.0
+
+_hex = cyl(_r, _h, segs=6)
+_hex = _hex | bevel(top_rim, 0.6, segs=2)
+_hex = _hex | bevel(bottom_rim, 0.6, segs=2)
+
+_hole = cyl(_bore/2, _h + 2, segs=48) | move(0,0,-1)
+
+tuerca_m8 = _hex | cut(_hole) | mat("acero", color=(0.62,0.64,0.66), metallic=1.0, roughness=0.35) | smooth(30)

@@ -1,0 +1,23 @@
+[
+ {
+  "nombre": "tuerca-m8",
+  "peticion": "tuerca hexagonal M8, acero, unidades mm",
+  "modelo": "deepseek-v4.1-flash:1017",
+  "fecha": "2026-12-14T21:27:24",
+  "medidas": {
+   "tuerca_m8": {
+    "volumen": 616.27,
+    "size": [
+     15.0111,
+     13.0,
+     6.5
+    ],
+    "genus": 1,
+    "watertight": true,
+    "verts": 132
+   }
+  },
+  "watertight": true,
+  "genus": 1
+ }
+]
